@@ -707,7 +707,15 @@ header{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var
 h1{font-size:20px;margin:0;flex:1}.logo{width:68px;height:68px;max-width:100%;object-fit:contain;display:block;flex-shrink:0}header h1{min-width:0}header .ib{flex:none}h1 em{color:var(--ac);font-style:normal}h1 small{font-size:11px;color:var(--mut);font-weight:400;display:block}
 .ib{border:0;background:var(--ch);color:var(--fg);border-radius:12px;width:40px;height:40px;font-size:18px}
 .view{display:none;flex:1;min-height:0;overflow:auto;padding:12px 14px}.view.on{display:block}
-#fbAreaControls{position:absolute;top:10px;left:10px;right:10px;z-index:1001;display:flex;flex-wrap:wrap;gap:5px;align-items:center;pointer-events:none}#fbAreaControls[hidden],#fbAreaClear[hidden]{display:none!important}#fbAreaControls button,#fbAreaControls select,#fbAreaStatus:not(:empty){pointer-events:auto;background:var(--bg);color:var(--fg);border:1px solid var(--bd);padding:8px 10px;border-radius:12px;font:600 13px system-ui;box-shadow:0 2px 8px #0003}#fbAreaStatus:not(:empty){flex-basis:100%;max-width:max-content;font-size:12px} .fb-live-bus{background:transparent;border:0}.fb-live-bus span{display:grid;place-items:center;width:34px;height:34px;border:2px solid white;border-radius:10px;box-shadow:0 2px 5px #0006;font:800 12px system-ui}
+#fbAreaControls{position:absolute;top:10px;left:10px;right:10px;z-index:1001;display:flex;flex-wrap:wrap;gap:5px;align-items:center;pointer-events:none}#fbAreaControls[hidden],#fbAreaClear[hidden]{display:none!important}#fbAreaControls button,#fbAreaControls select,#fbAreaStatus:not(:empty){pointer-events:auto;background:var(--bg);color:var(--fg);border:1px solid var(--bd);padding:8px 10px;border-radius:12px;font:600 13px system-ui;box-shadow:0 2px 8px #0003}#fbAreaStatus:not(:empty){flex-basis:100%;max-width:max-content;font-size:12px} .fb-vehicle-popup .leaflet-popup-content-wrapper{border-radius:13px}
+.fb-vehicle-popup .leaflet-popup-content{margin:16px 24px 14px;text-align:center;line-height:1.35}
+.fb-vehicle-info{display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center;max-width:100%;color:#28313d}
+.fb-vehicle-title{font-size:13px;font-weight:700;max-width:100%;overflow-wrap:anywhere}
+.fb-vehicle-route{display:flex;align-items:center;justify-content:center;gap:8px;max-width:100%;font-size:13px;font-weight:700}
+.fb-vehicle-code{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:40px;box-sizing:border-box;padding:5px 9px;border-radius:7px;font-size:13px;font-weight:800;line-height:1.2}
+.fb-vehicle-name{min-width:0;text-align:center;overflow-wrap:anywhere}
+.fb-vehicle-time{font-size:12px;font-weight:500;color:#566273;white-space:nowrap}
+.fb-live-bus{background:transparent;border:0}.fb-live-bus span{display:grid;place-items:center;width:34px;height:34px;border:2px solid white;border-radius:10px;box-shadow:0 2px 5px #0006;font:800 12px system-ui}
 #vMap{padding:0;position:relative;overflow:hidden}#map{position:absolute;inset:0;background:var(--ch)}
 [data-theme=dark] #map{background:#e7eaed}
 [data-theme=dark] .leaflet-tile-pane{filter:none}
@@ -1005,7 +1013,7 @@ button.fb-picker-stop{width:100%;display:flex;align-items:center;gap:10px;text-a
 
 
 <dialog id="fbAccountDialog" aria-labelledby="fbAccountTitle"><header><h2 id="fbAccountTitle">Minha conta</h2><button type="button" class="ib" data-a="fbAccountClose" aria-label="Fechar">×</button></header><div id="fbAccountBody"></div><div id="fbAuthStatus" role="status" aria-live="polite"></div></dialog>
-<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar qualquer linha" aria-label="Buscar qualquer linha" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div><button class="chip" data-a="lineMap">🗺️ Mapa de paradas</button></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.4</div></footer></section>
+<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar qualquer linha" aria-label="Buscar qualquer linha" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div><button class="chip" data-a="lineMap">🗺️ Mapa de paradas</button></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.5</div></footer></section>
 <section class="view" id="vMap"><div id="map"></div><button type="button" id="fbLineFit" data-a="lineFit" hidden aria-label="Mostrar todo o percurso e paradas da linha">Ver linha inteira</button><div id="nav3map" hidden aria-label="Mapa de navegação"></div><div id="tripNav" hidden></div><div id="sheet"></div><button id="rtBack" data-a="go" data-v="Route">🧭 Voltar à rota</button><div id="fbAreaControls" hidden><button type="button" id="fbAreaSearch">Paradas nesta área</button><select id="fbAreaRadius" aria-label="Raio da busca de paradas"><option value="100">100 m</option><option value="250" selected>250 m</option><option value="500">500 m</option></select><button type="button" id="fbAreaClear" aria-label="Limpar busca de paradas" hidden>×</button><div id="fbAreaStatus" role="status"></div></div></section>
 <section class="view" id="vNear"><div id="nearTop"><div class="m">📍 Localizando paradas próximas…</div></div><div id="nearBox" class="m"></div></section>
 <section class="view" id="vRoute"></section>
@@ -1968,6 +1976,30 @@ function liveMapActive(){return typeof cur!=='undefined'&&cur?.l&&!cur.l.METRO&&
 function gpsListActive(){
  return ['vLines','vFav','vNear'].some(id=>$(id)?.classList.contains('on'))&&!$('app').classList.contains('navDrive');
 }
+// Prefix-to-operator reference supplied by the user; unfamiliar prefixes are not guessed.
+const VEHICLE_OPERATORS=Object.freeze({
+ A:'Auto Viação Marechal (prefixo histórico)',
+ B:'Transporte Coletivo Glória',
+ C:'Auto Viação Santo Antônio',
+ D:'CCD Transporte Coletivo (Cristo Rei)',
+ E:'Auto Viação São José dos Pinhais',
+ G:'Viação Cidade Sorriso',
+ H:'Auto Viação Redentor',
+ J:'Expresso Azul',
+ K:'Viação Tamandaré',
+ L:'Araucária Transportes Coletivos (prefixo histórico)',
+ M:'Auto Viação Mercês',
+ P:'SPE Via Mobilidade'
+});
+function vehicleOperator(id){
+ const prefix=String(id??'').trim().toUpperCase().charAt(0);
+ return Object.hasOwn(VEHICLE_OPERATORS,prefix)?VEHICLE_OPERATORS[prefix]: 'Operadora não identificada';
+}
+function vehiclePopupHtml(v,line,col,ink){
+ const name=String(line?.NOME||'Linha '+v.line).trim(),stamp=Date.parse(v.timestamp);
+ const time=Number.isFinite(stamp)?timeFmt(stamp):'Horário indisponível';
+ return `<div class="fb-vehicle-info"><div class="fb-vehicle-title">${esc(v.id)} – ${esc(vehicleOperator(v.id))}</div><div class="fb-vehicle-route"><span class="fb-vehicle-code" style="background:${esc(col)};color:${esc(ink)}">${esc(v.line)}</span><span class="fb-vehicle-name">${esc(name)}</span></div><div class="fb-vehicle-time">URBS GPS - ${esc(time)}</div></div>`;
+}
 function renderVehicles(){
  if(!map)return;
  const now=Date.now();
@@ -1988,7 +2020,7 @@ function renderVehicles(){
  liveVehicleSignature=signature;
  for(const v of rows){
   const icon=L.divIcon({className:'fb-live-bus',html:`<span style="background:${col};color:${ink}">${esc(v.line)}</span>`,iconSize:[34,34],iconAnchor:[17,17]});
-  L.marker(coords(v),{icon,zIndexOffset:1500}).bindPopup(`<b>Veículo ${esc(v.id)}</b><br>Linha ${esc(v.line)}<br>GPS URBS · ${timeFmt(Date.parse(v.timestamp))}`).addTo(liveVehicleLayer);
+  L.marker(coords(v),{icon,zIndexOffset:1500}).bindPopup(vehiclePopupHtml(v,cur.l,col,ink),{className:'fb-vehicle-popup',minWidth:180,maxWidth:280}).addTo(liveVehicleLayer);
  }
 }
 // Monitor the selected stop locally; official GPS is the only source of arrival alerts.
