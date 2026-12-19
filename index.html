@@ -865,6 +865,16 @@ nav button b{display:flex;justify-content:center;align-items:center;height:26px;
 .fb-diagram-time.empty{color:#94a3b8}
 .fb-diagram-time small{font-size:10px;font-weight:500;color:#cbd5e1}
 .fb-diagram-time.next:not(.empty){color:#86efac;font-weight:800}
+
+:root{--arrival-ok:#15803d;--arrival-late:#b91c1c;--arrival-uncertain:#946200}
+[data-theme=dark]{--arrival-ok:#4ade80;--arrival-late:#fca5a5;--arrival-uncertain:#fbbf24}
+.fb-time-ok{color:var(--arrival-ok)!important;font-weight:800}
+.fb-time-late{color:var(--arrival-late)!important;font-weight:800}
+.fb-time-uncertain{color:var(--arrival-uncertain)!important;font-weight:800}
+.fb-diagram-time.fb-time-ok{color:#86efac!important}.fb-diagram-time.fb-time-late{color:#fca5a5!important}.fb-diagram-time.fb-time-uncertain{color:#fbbf24!important}
+#sheet .t.nx.fb-time-uncertain,#sheet .r.nx.fb-time-uncertain,#sheet .nxt:not(.rest)>div:first-child.fb-uncertain-row{background:var(--ch);color:var(--fg);border:1px solid var(--arrival-uncertain)}
+#sheet .t.nx.fb-time-uncertain,#sheet .r.nx.fb-time-uncertain b{color:var(--arrival-uncertain)!important}
+.fb-arrival-status{font-size:13px;font-weight:700;line-height:1.4;margin:4px 0 7px}
 </style><style id="footix-line-map-fit">
 #fbLineFit{position:absolute;top:10px;right:10px;z-index:950;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:10px;padding:9px 11px;font:650 12px system-ui,sans-serif;box-shadow:0 2px 8px #0004;cursor:pointer}
 #fbLineFit[hidden]{display:none!important}
@@ -1090,7 +1100,7 @@ function nearStop(c){if(!me)return '';let b='',bd=Infinity;for(const s of stops[
 function autoLoc(){const target=cur;if(!target||!target.auto||target.l.METRO)return;const request=(target.gpsRequest||0)+1;target.gpsRequest=request;target.gpsState='loading';const active=()=>cur===target&&target.gpsRequest===request&&target.auto&&$('sheet').classList.contains('on');const render=()=>{if(cur===target&&['h','r'].includes(target.tab))body()};const fail=()=>{if(!active())return;target.gpsState=me&&nearStop(target.l.COD)?'cached':'unavailable';target.stop=defStop(target.l.COD);render()};if(!navigator.geolocation){fail();return}navigator.geolocation.getCurrentPosition(p=>{if(!active())return;me=[p.coords.latitude,p.coords.longitude];meAcc=Number.isFinite(p.coords.accuracy)?p.coords.accuracy:Infinity;meAt=p.timestamp||Date.now();const b=nearStop(target.l.COD);target.gpsState=b?'ready':'empty';if(b)target.stop=b;render()},fail,{enableHighAccuracy:true,timeout:12000,maximumAge:15000})}
 function defStop(c){const near=nearStop(c);if(near)return near;const pin=ls.g('cb-pin:'+c);if(pin&&(stops[c]||[]).some(s=>s[0]===pin))return pin;return refT(c)||(stops[c]||[])[0]?.[0]||''}
 function scheduleGPSStatus(dd){const c=cur.l.COD,pin=ls.g('cb-pin:'+c),d=dd(cur.stop);const message=cur.auto?cur.gpsState==='loading'?'Localizando o ponto mais próximo…':cur.gpsState==='ready'&&d!=null?'Ponto mais próximo de você · '+fD(d):cur.gpsState==='cached'&&d!=null?'Última localização disponível · '+fD(d):cur.gpsState==='empty'?'Esta linha não tem paradas georreferenciadas.':'GPS indisponível. Selecione uma parada ou tente novamente.':d!=null?'Parada selecionada · '+fD(d):'Parada selecionada manualmente';return `<div class="m" role="status" style="margin:6px 0;line-height:1.45">${esc(message)}</div><div class="chips" style="flex-wrap:wrap"><button class="chip" data-a="nearest" ${cur.auto&&cur.gpsState==='loading'?'disabled':''}>📍 Usar ponto mais próximo</button>${pin&&pin!==cur.stop&&(stops[c]||[]).some(s=>s[0]===pin)?'<button class="chip" data-a="savedStop">Abrir ponto fixado</button>':''}</div>`}
-function fc(c,id,day,dir=''){const l=byCod[c],sp=spdLine(c),groups=new Map();for(const g of mdl(c)){if(g.id!==id||(dir&&g.dir!==dir&&!isRing(c)))continue;const k=isRing(c)?'circular':g.dir;const old=groups.get(k);if(!old||g.meters<old.meters)groups.set(k,g)}const best=new Map();for(const g of groups.values()){let mins=Math.max(1,Math.round(g.meters/1000/sp*60+(calF[c]?0:g.hops*.25)));if(c==='502'&&g.o==='104301'&&g.hops===1)mins=2;const ix=tripIdx(c,day);for(const t of times[c]||[]){if(t[2]!==day||t[3]!==g.o)continue;let mm=mins;if(g.nb&&g.tot>50&&!(c==='502'&&g.o==='104301'&&g.hops===1)){const a=ix[g.nb+'|'+t[4]],t0=toMin(t[0]),nx=a&&a.find(x=>x>t0);if(nx&&nx-t0<=90)mm=Math.max(1,Math.round((nx-t0)*g.meters/g.tot))}const hs=window.FootixHistoricalSpeed?.(c,day,toMin(t[0]));if(hs&&!(c==='502'&&g.o==='104301'&&g.hops===1)){const hm=Math.max(1,g.meters/1000/hs*60);mm=Math.max(1,Math.round(mm*.65+hm*.35))}const m=toMin(t[0])+mm,k=g.o+'|'+t[0]+'|'+t[4],q=best.get(k);if(!q||m<q[0])best.set(k,[m,isRing(c)?(/ANTI/i.test(l.NOME)?'sentido anti-horário':'sentido horário'):g.dir,t[0],g.o])}}const seen=new Set();return [...best.values()].sort((a,b)=>a[0]-b[0]).filter(x=>{const k=x[0]+'|'+x[1];if(seen.has(k))return false;seen.add(k);return true})}
+function fc(c,id,day,dir='',onlyTable=''){const l=byCod[c],sp=spdLine(c),groups=new Map();for(const g of mdl(c)){if(g.id!==id||(dir&&g.dir!==dir&&!isRing(c)))continue;const k=isRing(c)?'circular':g.dir;const old=groups.get(k);if(!old||g.meters<old.meters)groups.set(k,g)}const best=new Map();for(const g of groups.values()){let mins=Math.max(1,Math.round(g.meters/1000/sp*60+(calF[c]?0:g.hops*.25)));if(c==='502'&&g.o==='104301'&&g.hops===1)mins=2;const ix=tripIdx(c,day);for(const t of times[c]||[]){if(t[2]!==day||t[3]!==g.o||(onlyTable&&arrivalTableKey(t[4])!==onlyTable))continue;let mm=mins;if(g.nb&&g.tot>50&&!(c==='502'&&g.o==='104301'&&g.hops===1)){const a=ix[g.nb+'|'+t[4]],t0=toMin(t[0]),nx=a&&a.find(x=>x>t0);if(nx&&nx-t0<=90)mm=Math.max(1,Math.round((nx-t0)*g.meters/g.tot))}const hs=window.FootixHistoricalSpeed?.(c,day,toMin(t[0]));if(hs&&!(c==='502'&&g.o==='104301'&&g.hops===1)){const hm=Math.max(1,g.meters/1000/hs*60);mm=Math.max(1,Math.round(mm*.65+hm*.35))}const m=toMin(t[0])+mm,k=g.o+'|'+t[0]+'|'+t[4],q=best.get(k);if(!q||m<q[0])best.set(k,[m,isRing(c)?(/ANTI/i.test(l.NOME)?'sentido anti-horário':'sentido horário'):g.dir,t[0],g.o])}}const seen=new Set();return [...best.values()].sort((a,b)=>a[0]-b[0]).filter(x=>{const k=x[0]+'|'+x[1];if(seen.has(k))return false;seen.add(k);return true})}
 function voteKey(m,dir){const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate(),cur.l.COD,cur.stop,m,dir].join('|')}
 const itC={},isSt=t=>t==='Estação tubo'||t==='Plataforma',tcs=n=>String(n).toLowerCase().replace(/(^|[\s(\/.-])([a-zà-ú])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\b(Ii|Iii|Iv|Vi|Vii|Viii|Ix)\b/g,x=>x.toUpperCase()).replace(/\b(De|Da|Do|Das|Dos|E)\b/g,x=>x.toLowerCase()).replace(/^(.)/,x=>x.toUpperCase());
 // Integração física: proximidade por si só nunca torna uma troca gratuita.
@@ -1171,8 +1181,10 @@ async function sendCloud(k,actual,estimated){const p=k.split('|'),m=Number(p[5])
 let lastCloudUpdate=null;async function liveRefresh(){await refreshCloud();lastCloudUpdate=new Date();const sb=$('sb');if(!sb||!cur||cur.tab!=='h'||!$('sheet').classList.contains('on'))return;if(sb.querySelector('.realTime')===document.activeElement||sb.querySelector('.fb-status.wait'))return;const scroll=sb.scrollTop;body();sb.scrollTop=scroll;updateLiveLabel()}function updateLiveLabel(){const e=$('liveInfo');if(e)e.textContent=cloudStatus+' · '+(lastCloudUpdate?'Consulta: '+lastCloudUpdate.toLocaleTimeString('pt-BR'):'Aguardando consulta')+' · Sem GPS dos veículos'}liveRefresh();setInterval(liveRefresh,30000);
 const feedbackStatus=new Map();
 function feedbackVisual(k,r){const f=feedbackStatus.get(k);if(!f&&!r?.synced)return '';const state=f?.state||'ok',msg=f?.msg||('Horário '+fmt(r.actual)+' sincronizado · '+(r.delay===0?'No horário':Math.abs(r.delay)+' min '+(r.delay>0?'de atraso':'adiantado')));return `<div class="fb-status ${state}" role="status" aria-live="polite">${state==='ok'?'✓ ':state==='wait'?'⏳ ':state==='error'?'⚠ ':''}${esc(msg)}</div>`}
-function voteCard(m,dir,estimated){if(!cur.stop)return '';const k=voteKey(m,dir),v=ls.g('cb-vote:'+k),r=reports().find(r=>r.key===k),ready=nowMin()>=m,sp=(stops[cur.l.COD]||[]).find(x=>x[0]===cur.stop),l=cur.l,adj=adjustment(dir,m,estimated);return `<section class="arrival"><div class="ah"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(l.COD)}</span><div class="i"><div class="n">${esc(l.NOME)}</div><div class="m">${sp?esc(displayStopName(sp[1])):'Terminal'}</div></div></div><hr><div class="m up">PRÓXIMO ÔNIBUS</div><strong>${fmt(m)}</strong><div class="m">${estimated?'Horário estimado':'Horário da tabela'}${dir?' · → '+esc(dir):''}</div>${adj&&!ready?`<div class="m">Previsão experimental: <b>${fmt(Math.max(0,m+adj.delay))}</b> (${adj.count} relatos online; estimativa)</div>`:''}<hr><p>O ônibus veio nesse horário?</p><div class="voteBtns"><button data-a="vote" data-v="yes" data-k="${esc(k)}" ${!ready||v?'disabled':''}><i>✓</i>Sim</button><button data-a="vote" data-v="no" data-k="${esc(k)}" ${!ready||v?'disabled':''}><i>✕</i>Não</button></div><div class="m">${v?'Resposta registrada neste aparelho.':''}</div><label style="display:block;margin:12px 0 6px">Horário real da passagem (se observou)</label><input type="time" class="realTime" value="${r?fmt(r.actual):fmt(Math.min(nowMin(),1439))}" style="font:inherit;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--ch);color:var(--fg);width:100%"><button class="act" style="margin-top:8px" data-a="report" data-est="${estimated?1:0}" data-k="${esc(k)}" >${r?'Corrigir horário registrado':'Enviar horário real'}</button><div class="fb-result">${feedbackVisual(k,r)}</div><div class="m">${r?'Diferença: '+r.delay+' min.':'Selecione a viagem correta. Atrasos acima de 60 min não entram na previsão.'} ${esc(cloudStatus)}.</div>${integ(m)}</section>`}
+function voteCard(m,dir,estimated){if(!cur.stop)return '';const k=voteKey(m,dir),v=ls.g('cb-vote:'+k),r=reports().find(r=>r.key===k),ready=nowMin()>=m,sp=(stops[cur.l.COD]||[]).find(x=>x[0]===cur.stop),l=cur.l,adj=adjustment(dir,m,estimated);return `<section class="arrival"><div class="ah"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(l.COD)}</span><div class="i"><div class="n">${esc(l.NOME)}</div><div class="m">${sp?esc(displayStopName(sp[1])):'Terminal'}</div></div></div><hr><div class="m up">PRÓXIMO ÔNIBUS</div><strong class="${ready?'':'fb-time-uncertain'}">${fmt(m)}</strong>${!ready?'<div class="fb-arrival-status fb-time-uncertain">Horário de referência · sem confirmação GPS</div>':''}<div class="m">${estimated?'Horário estimado':'Horário da tabela'}${dir?' · → '+esc(dir):''}</div>${adj&&!ready?`<div class="m">Previsão experimental: <b class="fb-time-uncertain">${fmt(Math.max(0,m+adj.delay))}</b> (${adj.count} relatos online; estimativa)</div>`:''}<hr><p>O ônibus veio nesse horário?</p><div class="voteBtns"><button data-a="vote" data-v="yes" data-k="${esc(k)}" ${!ready||v?'disabled':''}><i>✓</i>Sim</button><button data-a="vote" data-v="no" data-k="${esc(k)}" ${!ready||v?'disabled':''}><i>✕</i>Não</button></div><div class="m">${v?'Resposta registrada neste aparelho.':''}</div><label style="display:block;margin:12px 0 6px">Horário real da passagem (se observou)</label><input type="time" class="realTime" value="${r?fmt(r.actual):fmt(Math.min(nowMin(),1439))}" style="font:inherit;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--ch);color:var(--fg);width:100%"><button class="act" style="margin-top:8px" data-a="report" data-est="${estimated?1:0}" data-k="${esc(k)}" >${r?'Corrigir horário registrado':'Enviar horário real'}</button><div class="fb-result">${feedbackVisual(k,r)}</div><div class="m">${r?'Diferença: '+r.delay+' min.':'Selecione a viagem correta. Atrasos acima de 60 min não entram na previsão.'} ${esc(cloudStatus)}.</div>${integ(m)}</section>`}
 function recentVote(rows,n,estimated){const x=[...rows].reverse().find(x=>x[0]<=n&&n-x[0]<=60);return x?`<div class="recentVote">${voteCard(x[0],x[1],estimated).replace('PRÓXIMO ÔNIBUS','ÚLTIMO HORÁRIO')}</div>`:''}
+function arrivalTableKey(value){const s=String(value??'').trim().toUpperCase();return /^[0-9]+(?:-[0-9]+)*$/.test(s)?s.split('-').map(x=>String(Number(x))).join('-'):s}
+function arrivalTimeMarkup(value,status='uncertain',label='Horário de referência · sem confirmação GPS'){return `<span class="fb-time-${status}" title="${esc(label)}" aria-label="${esc(value+' · '+label)}">${esc(value)}</span>`}
 function scheduleArrivalContent(content){
  if(!cur.stop||cur.day!==todayDay())return content;
  return '<section id="urbsGpsPanel" class="arrival" aria-live="polite" hidden></section><div id="urbsArrivalMeta" class="fb-arrival-meta"></div><details id="urbsScheduleFallback" open><summary id="urbsScheduleSummary" hidden>Consultar horários da tabela e enviar feedback</summary><div>'+content+'</div></details>';
@@ -1180,8 +1192,8 @@ function scheduleArrivalContent(content){
 function fcHtml(F,live,n){const s=(stops[cur.l.COD]||[]).find(x=>x[0]===cur.stop),fi=live?F.findIndex(x=>x[0]>=n):-1,fn=fi>=0?F.slice(fi,fi+3):[];
 const ds=[...new Set(F.map(x=>x[1]))],multi=ds.length>1&&!cur.dir,ch=ds.length>1||cur.dir?`<div class="chips" style="padding:0 0 8px;flex-wrap:wrap"><button class="chip ${cur.dir?'':'on'}" data-a="dir" data-v="">Todos os sentidos</button>${[...new Set([...ds,cur.dir].filter(Boolean))].map(d=>`<button class="chip ${cur.dir===d?'on':''}" data-a="dir" data-v="${esc(d)}">→ ${esc(d)}</button>`).join('')}</div>`:'';
 return ch+scheduleArrivalContent(`<div class="m" style="margin:10px 0 6px">⏱️ Previsão estimada · ${esc(s?displayStopName(s[1]):'este ponto')}<br>${F.length} passagens estimadas <button class="chip" data-a="sstop" data-v="">Ver saídas da tabela</button></div>`
-+(live?(fn.length?(rw=>`${voteCard(fn[0][0],fn[0][1],true)}${rw.length>1?`<div class="nxt rest">${rw.slice(1).join('')}</div>`:''}`)(fn.map(x=>`<div><b>${fmt(x[0])}</b><span>em ${x[0]-n} min<br><i>→ ${esc(x[1])}</i></span></div>`))+recentVote(F,n,true):'<p class=m>Sem mais passagens previstas hoje.</p>'+recentVote(F,n,true)):'')
-+`<div class="grid">${F.map((x,i)=>`<div class="t ${live&&(i<fi||fi<0)?'p':''} ${i===fi?'nx':''}">${fmt(x[0])}${multi?`<small style="display:block;font-size:9px;opacity:.7">→${esc(x[1].slice(0,10))}</small>`:''}</div>`).join('')}</div><p class=m>Estimativa calculada pelo TIXBUS a partir dos horários da URBS, do percurso e do tempo de viagem. Pode variar conforme o trânsito.</p>`)}
++(live?(fn.length?(rw=>`${voteCard(fn[0][0],fn[0][1],true)}${rw.length>1?`<div class="nxt rest">${rw.slice(1).join('')}</div>`:''}`)(fn.map(x=>`<div class="fb-uncertain-row"><b class="fb-time-uncertain" title="Previsão estimada · sem GPS">${fmt(x[0])}</b><span>em ${x[0]-n} min<br><i>→ ${esc(x[1])}</i></span></div>`))+recentVote(F,n,true):'<p class=m>Sem mais passagens previstas hoje.</p>'+recentVote(F,n,true)):'')
++`<div class="grid">${F.map((x,i)=>`<div class="t ${live&&(i<fi||fi<0)?'p':''} ${i===fi?'nx':''} ${!live||fi>=0&&i>=fi?'fb-time-uncertain':''}">${fmt(x[0])}${multi?`<small style="display:block;font-size:9px;opacity:.7">→${esc(x[1].slice(0,10))}</small>`:''}</div>`).join('')}</div><p class=m>Estimativa calculada pelo TIXBUS a partir dos horários da URBS, do percurso e do tempo de viagem. Pode variar conforme o trânsito.</p>`)}
 function displayStopName(n){n=String(n??'').trim();if(/^Terminal\b/i.test(n)){n=n.replace(/\s*[-–(].*$/,'').replace(/\s+\d.*$/,'').replace(/[\s.,]+$/,'');return /^Terminal cic$/i.test(n)?'Terminal CIC':n}if(/^Esta[çc][ãa]o\b/i.test(n))return n.replace(/\s*-\s*(?:[A-Z]?\d{2,3}\b|Inter\s*2\b).*$/i,'').trim();return n;}
 // Seletor dos horários: respeita a ordem registrada de cada trajeto,
 // sem reordenar pela distância. A geolocalização permanece apenas na seleção inicial e nas etiquetas.
@@ -1262,10 +1274,10 @@ const nearId=nearStop(cur.l.COD),nx=ni>=0?a.slice(ni,ni+3):[],dd=id=>{if(!me)ret
 let h=`<button class="chip" data-a="share">↗ Compartilhar horários</button><div class="m" id="liveInfo" role="status">Atualizando previsões colaborativas…</div><div class="seg">${[1,2,3].map(d=>`<button data-a="day" data-v="${d}" class="${cur.day==d?'on':''}">${dayName[d]}</button>`).join('')}</div>${schedulePickerButton()}${scheduleGPSStatus(dd)}${cur.stop?photoButton(cur.stop):''}${cur.stop?`<button class="chip" data-a="pin">${isPinned()?'📌 Ponto fixado · remover':'📌 Fixar nos favoritos'}</button>`:''}`;
 if(cur.stop&&!a.length){const F=fc(cur.l.COD,cur.stop,cur.day,cur.dir);if(F.length)return h+fcHtml(F,live,n)}
 let content="";
- if(live){const rv=cur.stop?recentVote(a.map(t=>[toMin(t[0]),t[1]]),n,false):'';if(nx.length){const rw=nx.map(t=>`<div><b>${t[0]}</b><span>em ${toMin(t[0])-n} min<br><i>📍 Saída: ${esc(t[1])}</i></span></div>`);content+=`${cur.stop?voteCard(toMin(nx[0][0]),nx[0][1],false):`<div class="nxt">${rw[0]}</div>`}${rw.length>1?`<div class="nxt rest">${rw.slice(1).join('')}</div>`:''}${rv}`}else content+='<p class=m>Sem mais saídas hoje neste filtro.</p>'+rv}
+ if(live){const rv=cur.stop?recentVote(a.map(t=>[toMin(t[0]),t[1]]),n,false):'';if(nx.length){const rw=nx.map(t=>`<div class="fb-uncertain-row"><b class="fb-time-uncertain" title="Horário programado · sem confirmação GPS">${t[0]}</b><span>em ${toMin(t[0])-n} min<br><i>📍 Saída: ${esc(t[1])}</i></span></div>`);content+=`${cur.stop?voteCard(toMin(nx[0][0]),nx[0][1],false):`<div class="nxt">${rw[0]}</div>`}${rw.length>1?`<div class="nxt rest">${rw.slice(1).join('')}</div>`:''}${rv}`}else content+='<p class=m>Sem mais saídas hoje neste filtro.</p>'+rv}
 content+=`<div class="m" style="margin-bottom:6px">${a.length} horários programados</div>`;
-if(cur.stop)content+=`<div class="grid">${a.map((t,i)=>`<div class="t ${live&&i<ni||live&&ni<0?'p':''} ${i===ni?'nx':''}">${t[0]}</div>`).join('')}</div>`;
-else content+=a.map((t,i)=>`<div class="r ${live&&(i<ni||ni<0)?'p':''} ${i===ni?'nx':''}"><b>${t[0]}</b><span>${esc(t[1])}</span></div>`).join('')||'<p class=m>Sem tabela para esta seleção.</p>';
+if(cur.stop)content+=`<div class="grid">${a.map((t,i)=>`<div class="t ${live&&i<ni||live&&ni<0?'p':''} ${i===ni?'nx fb-time-uncertain':''}">${t[0]}</div>`).join('')}</div>`;
+else content+=a.map((t,i)=>`<div class="r ${live&&(i<ni||ni<0)?'p':''} ${i===ni?'nx fb-time-uncertain':''}"><b>${t[0]}</b><span>${esc(t[1])}</span></div>`).join('')||'<p class=m>Sem tabela para esta seleção.</p>';
 return h+scheduleArrivalContent(content)}
 function stopsOf(){return(stops[cur.l.COD]||[]).filter(s=>!cur.dir||s[5]===cur.dir).sort((a,b)=>a[7].localeCompare(b[7])||Number(a[4])-Number(b[4]))}
 function stRows(){const nz=x=>String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),q=nz(cur.sq||'').trim(),a=stopsOf().filter(s=>!q||nz(s[1]+' '+s[4]+' '+s[5]).includes(q));return`<div class="m">${a.length} paradas · toque para ver no mapa · ⏱️ próxima passagem (previsão média)</div>`+(a.map(s=>`<div class="stp" data-a="focus" data-v="${s[0]}"><b>${s[4]}</b> · ${esc(displayStopName(s[1]))}<div class="m">→ ${esc(s[5])}<br>⏱️ ${nextAt(cur.l.COD,s[0])}</div></div>`).join('')||'<p class=m>Nenhuma parada encontrada.</p>')}
@@ -1335,11 +1347,13 @@ function diagramArrivalRows(code,id,dir,n=nowMin(),day=todayDay(),tomorrow){
  return [...seen.values()].sort((a,b)=>a.m-b.m).slice(0,3);
 }
 function diagramArrivalHtml(code,id,dir){
- const a=diagramArrivalRows(code,id,dir);
+ const gps=window.TixBusArrivalRows?.(code,id,dir)||[];
+ const a=gps.length?gps:diagramArrivalRows(code,id,dir);
  return Array.from({length:3},(_,i)=>{
   const r=a[i];if(!r)return '<span class="fb-diagram-time empty" aria-label="Sem próximo horário disponível">—</span>';
-  const nextDay=r.m>=1440,txt=fmt(r.m);
-  return `<span class="fb-diagram-time ${r.estimated?'estimated':''} ${i===0?'next':''}" title="${r.estimated?'Previsão estimada':'Horário da tabela'}${nextDay?' · amanhã':''}">${esc(txt)}${nextDay?'<small> amanhã</small>':''}</span>`;
+  const nextDay=r.m>=1440,txt=r.time||fmt(r.m),status=r.status||'uncertain';
+  const label=r.label||(r.estimated?'Previsão estimada · sem GPS':'Horário programado · sem confirmação GPS');
+  return `<span class="fb-diagram-time ${i===0?'next':''} fb-time-${status}" title="${esc(label)}${nextDay?' · amanhã':''}" aria-label="${esc(txt+' · '+label+(nextDay?' · amanhã':''))}">${esc(txt)}${nextDay?'<small> amanhã</small>':''}</span>`;
  }).join('');
 }
 function refreshDiagramArrivals(){
@@ -1446,13 +1460,13 @@ function buildStops(){
  allStops=[...m.values()];transferStops=[...all.values()];
 }
 const dist=(a,b)=>Math.hypot((a[1]-b[1])*Math.cos(a[0]*Math.PI/180)*111320,(a[0]-b[0])*110540);
-function nextAt(c,id){const n=nowMin(),d=todayDay();let b=1e9;for(const t of times[c]||[])if(t[3]===id&&t[2]===d){const m=toMin(t[0]);if(m>=n&&m<b)b=m}if(b<1e9)return fmt(b)+` (${b-n}min)`;const x=fc(c,id,d).find(y=>y[0]>=n);return x?`${fmt(x[0])} (${x[0]-n}min)`:'—'}
+function nextAt(c,id){const live=window.TixBusArrivalRows?.(c,id,'')?.[0];if(live)return arrivalTimeMarkup(live.time+' ('+live.minutes+' min)',live.status,live.label);const n=nowMin(),d=todayDay();let b=1e9;for(const t of times[c]||[])if(t[3]===id&&t[2]===d){const m=toMin(t[0]);if(m>=n&&m<b)b=m}if(b<1e9)return arrivalTimeMarkup(fmt(b)+` (${b-n} min)`);const x=fc(c,id,d).find(y=>y[0]>=n);return x?arrivalTimeMarkup(`${fmt(x[0])} (${x[0]-n} min)`,'uncertain','Previsão estimada · sem GPS'):'—'}
 function locate(){if(!navigator.geolocation){$('nearTop').innerHTML='<p class=m>Localização indisponível neste aparelho.</p>';return}navigator.geolocation.getCurrentPosition(p=>{me=[p.coords.latitude,p.coords.longitude];meAcc=Number.isFinite(p.coords.accuracy)?p.coords.accuracy:Infinity;meAt=p.timestamp||Date.now();showNear()},()=>{$('nearTop').innerHTML='<div class="m">Não consegui sua localização. Ative o GPS e permita o acesso ao app.</div><button class="chip" data-a="locate">tentar de novo</button>'},{enableHighAccuracy:true,timeout:12000})}
 function nxt(c,id,w){const n=nowMin(),d=todayDay();let b=1e9,p='';for(const t of times[c]||[])if(t[3]===id&&t[2]===d){const m=toMin(t[0]);if(m>=n+w&&m<b){b=m;p=t[1]}}if(b<1e9)return{m:b-n,est:0,dir:p?'saída de '+p:''};const x=fc(c,id,d).find(y=>y[0]>=n+w);return x?{m:x[0]-n,est:1,dir:'→ '+x[1]}:null}
 function nearStopArt(s){return `<img class="near-stop-art" src="${STOP_ICON_ASSETS[stopKind(s)]}" alt="" width="64" height="64" decoding="async">`}
 function feed(a){const near=a.filter((o,i)=>o.d<=700||i<3).slice(0,8),mp=new Map();for(const{s,d}of near){const w=Math.max(1,Math.round(d/80));for(const c of s.lines){const x=nxt(c,s.id,w);if(!x)continue;const k=c+'|'+x.dir,o=mp.get(k);if(!o||d<o.d)mp.set(k,{c,s,d,w,x})}}
 const r=[...mp.values()].sort((p,q)=>p.x.m-q.x.m);if(!r.length)return'<p class=m>Sem mais ônibus previstos hoje nas paradas próximas.</p>';
-return`<div class="m" style="margin:4px 0">🚌 Próximos ônibus que dá para pegar andando até a parada (alguns horários são previsão média)</div>`+r.slice(0,15).map(({c,s,w,x})=>`<div class="card" data-a="line" data-v="${c}" data-s="${s.id}"><span class="code" style="background:${lc(byCod[c])};color:${fg(byCod[c])}">${esc(c)}</span><div class="i"><div class="n">${esc(byCod[c].NOME)}</div><div class="m near-feed-detail">${esc(x.dir)}<div class="near-feed-stop">${nearStopArt(s)}<span>${esc(displayStopName(s.name))} · 🚶 ${w} min</span></div></div></div><b class="ok">${x.m<1?'agora':x.m+' min'}</b></div>`).join('')+'<div class="m" style="margin:10px 0 4px">📍 Paradas próximas</div>'}
+return`<div class="m" style="margin:4px 0">🚌 Próximos ônibus que dá para pegar andando até a parada (alguns horários são previsão média)</div>`+r.slice(0,15).map(({c,s,w,x})=>`<div class="card" data-a="line" data-v="${c}" data-s="${s.id}"><span class="code" style="background:${lc(byCod[c])};color:${fg(byCod[c])}">${esc(c)}</span><div class="i"><div class="n">${esc(byCod[c].NOME)}</div><div class="m near-feed-detail">${esc(x.dir)}<div class="near-feed-stop">${nearStopArt(s)}<span>${esc(displayStopName(s.name))} · 🚶 ${w} min</span></div></div></div><b class="fb-time-uncertain" title="Horário de referência · sem confirmação GPS">${x.m<1?'agora':x.m+' min'}</b></div>`).join('')+'<div class="m" style="margin:10px 0 4px">📍 Paradas próximas</div>'}
 const KS=['Convencional','Ligeirão','Ligeirinho','Expresso/Troncal'],KI={'Convencional':'🚌','Ligeirão':'🚇','Ligeirinho':'⚡','Expresso/Troncal':'🚍'};
 const kindOf=c=>{const k=byCod[c].CATEGORIA_SERVICO;if(k==='JARDINEIRA'||k==='SERVIÇO AOS OPERADORES')return null;return k==='LIGEIRÃO'?'Ligeirão':k==='LINHA DIRETA'?'Ligeirinho':k==='EXPRESSO'||k==='TRONCAL'?'Expresso/Troncal':'Convencional'};
 function kinds(){const g={};for(const s of allStops){const d=dist(me,[s.lat,s.lng]);for(const k of new Set([...s.lines].map(kindOf).filter(Boolean)))if(!g[k]||d<g[k].d)g[k]={s,d}}
@@ -1631,7 +1645,7 @@ function optHtml(r,i){const ni=r.legs.length-1,tag=i===0?(r.paid===1?'Primeiro �
  h+=`<div class="rt-st">🚶 Caminhe ${fD(r.w1)} (${wmin(r.w1)} min) até <b>${sn(r.legs[0].board)}</b></div>`;
  r.legs.forEach((g,j)=>{const l=byCod[g.p.c],col=lc(l);
   if(j)h+=g.free?`<div class="rt-st free">🔁 Integração em <b>${sn(r.legs[j-1].alight)}</b> · sem pagar nova passagem</div>`:`<div class="rt-st paid">💲 Troque de ponto${g.gap>25?` (${fD(g.gap)} a pé)`:''} em <b>${sn(g.board)}</b> · nova passagem na troca física</div>`;
-  h+=`<div class="rt-leg" style="border-left-color:${col}"><div class="rt-lh"><span class="code" style="background:${col};color:${fg(l)}">${esc(g.p.c)}</span><b>${esc(tcs(l.NOME))}</b></div><div class="m">sentido ${esc(g.p.dir)}</div><div class="rt-depart"><b>${fmt(g.depart%1440)}</b> · ${g.estimated?'Passagem estimada':'Horário programado'} · espera ${Math.ceil(g.wait)} min após chegar ao ponto</div><div>🟢 Embarque: <b>${sn(g.board)}</b>${photoButton(g.board[0])}</div><div>🔴 Desça em: <b>${sn(g.alight)}</b>${photoButton(g.alight[0])}</div><div class="m">${g.a-g.b} parada${g.a-g.b>1?'s':''} · ${Math.max(1,Math.round(g.min))} min de viagem</div><button class="chip" data-a="line" data-v="${esc(g.p.c)}" data-s="${esc(g.board[0])}">🕒 Horários e linha</button></div>`});
+  h+=`<div class="rt-leg" style="border-left-color:${col}"><div class="rt-lh"><span class="code" style="background:${col};color:${fg(l)}">${esc(g.p.c)}</span><b>${esc(tcs(l.NOME))}</b></div><div class="m">sentido ${esc(g.p.dir)}</div><div class="rt-depart"><b class="fb-time-uncertain" title="Planejamento de rota · sem confirmação GPS">${fmt(g.depart%1440)}</b> · ${g.estimated?'Passagem estimada':'Horário programado'} · espera ${Math.ceil(g.wait)} min após chegar ao ponto</div><div>🟢 Embarque: <b>${sn(g.board)}</b>${photoButton(g.board[0])}</div><div>🔴 Desça em: <b>${sn(g.alight)}</b>${photoButton(g.alight[0])}</div><div class="m">${g.a-g.b} parada${g.a-g.b>1?'s':''} · ${Math.max(1,Math.round(g.min))} min de viagem</div><button class="chip" data-a="line" data-v="${esc(g.p.c)}" data-s="${esc(g.board[0])}">🕒 Horários e linha</button></div>`});
  h+=`<div class="rt-st">🚶 Caminhe ${fD(r.w2)} (${wmin(r.w2)} min) até o destino</div><button class="act" data-a="rtMap" data-v="${i}">🗺️ Ver esta rota no mapa</button><button class="act" data-a="rtNav" data-v="${i}">🧭 Iniciar navegação GPS</button><button class="chip" data-a="rtShare" data-v="${i}">↗ Compartilhar rota</button></div>`;return h}
 function lab(x,ph){return !x?ph:x.me?'📍 Minha localização':esc(x.name)}
 function editHtml(){return `<div class="rt-edit">${savedQuickHtml()}<input class="s" id="rtq" placeholder="Rua, número, supermercado, loja…" autocomplete="off" enterkeyhint="search">${RT.edit==='from'?'<button class="chip" data-a="rtMine">📍 Usar minha localização</button> ':''}<button class="chip" data-a="rtMapPick">🗺️ Escolher no mapa</button> <button class="chip" data-a="rtCancel">Cancelar</button><button class="act" data-a="rtAddressSearch" style="margin-top:8px">Buscar endereço ou local no mapa</button><div class="m">Digite o nome de uma rua ou estabelecimento. Busque qualquer local, não apenas paradas. A pesquisa online consulta LocationIQ e OpenStreetMap; toque em Buscar para pesquisar o endereço completo também no cadastro municipal. O texto da busca é enviado aos serviços de geocodificação. Não informe nomes de moradores.</div><div id="rtGeo" aria-live="polite"></div><div class="m" style="margin:6px 0">Busca geográfica: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer" style="color:inherit">LocationIQ</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" style="color:inherit">© OpenStreetMap contributors</a></div><details id="rtStops"><summary class="rh">Paradas e terminais (opcional)</summary><div id="rtList"></div></details></div>`}
@@ -1819,7 +1833,7 @@ const _ol=openLine;openLine=function(c,s){mapSection='Lines';cancelRoutePick();r
 /* Private passenger account. Independent of anonymous arrival-feedback authentication. */
 const placeNames={home:'Casa',work:'Trabalho'},placeIcons={home:'⌂',work:'▣'};
 const guestStorageKey='fb-passenger-places-v1';
-let guestPlaces={},accountPlaces={},passenger=null,passengerClient=null,authEpoch=0,authReady=false,authBusy=false,placesReady=false,placeBusy=false,placeApply=null,authInit=null,authNotice='',authMode='email',phoneDraft='',phonePending='',phoneLastSend=0,emailDraft='',emailPending='',emailLastSend=0;
+let guestPlaces={},accountPlaces={},passenger=null,passengerClient=null,authEpoch=0,authReady=false,authBusy=false,placesReady=false,placeBusy=false,placeApply=null,authInit=null,authNotice='',emailDraft='',emailPending='',emailLastSend=0;
 try{const stored=JSON.parse(localStorage.getItem(guestStorageKey)||'{}');for(const k of Object.keys(placeNames)){const p=validPlace(stored[k]);if(p)guestPlaces[k]=p}}catch{}
 function validPlace(p){if(!p||typeof p.name!=='string'||!p.name.trim()||!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||Math.abs(p.lat)>90||Math.abs(p.lng)>180)return null;return {name:p.name.trim().slice(0,300),lat:p.lat,lng:p.lng}}
 const currentPlaces=()=>passenger?(placesReady?accountPlaces:{}):guestPlaces;
@@ -1839,48 +1853,22 @@ const sdkUrl='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1';
 function accountView(){
  const d=$('fbAccountDialog'),body=$('fbAccountBody');if(!body)return;
  if($('fbLoginEmail'))emailDraft=$('fbLoginEmail').value;
- if($('fbLoginPhone'))phoneDraft=$('fbLoginPhone').value;
  if(passenger){
-  phoneDraft=phonePending=emailDraft=emailPending='';
+  emailDraft=emailPending='';
   body.innerHTML='<div class="fb-account-user"><b>Conta conectada</b><small>'+esc(passenger.email||passenger.phone||'Usuário autenticado')+'</small></div><p class="m">'+(placesReady?'Seus endereços são privados e sincronizados.':'Carregando seus lugares…')+'</p><button class="act" data-a="fbMyPlaces">Meus lugares</button><button class="chip" data-a="fbLogout">Sair da conta</button>';
  }else{
   const disabled=authBusy?'disabled':'';
-  body.innerHTML=`<p class="m">Entre para sincronizar seus lugares. A consulta aos ônibus não exige conta.</p><div class="fb-auth-methods"><button type="button" class="chip ${authMode==='email'?'on':''}" data-a="fbAuthMethod" data-v="email" aria-pressed="${authMode==='email'}" ${disabled}>${uiIcon('mail')} E-mail</button><button type="button" class="chip ${authMode==='phone'?'on':''}" data-a="fbAuthMethod" data-v="phone" aria-pressed="${authMode==='phone'}" ${disabled}>${uiIcon('phone')} Telefone</button></div>`+
-  (authMode==='email'?(emailPending?`<form id="fbEmailCodeForm"><label for="fbEmailCode">Código recebido por e-mail</label><input class="s" type="text" id="fbEmailCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" minlength="6" maxlength="10" required><button class="act" type="submit" ${disabled}>Verificar código</button></form><p class="m">Enviado para ${esc(emailPending)}. Verifique também o spam. Se receber um link em vez do código, pode abrir o link neste mesmo navegador.</p><button class="chip" data-a="fbEmailReset" ${disabled}>Alterar e-mail</button> <button class="chip" data-a="fbEmailResend" ${disabled}>Reenviar código</button>`:`<form id="fbEmailForm"><label for="fbLoginEmail">Seu e-mail</label><input class="s" type="email" id="fbLoginEmail" placeholder="nome@exemplo.com" autocomplete="email" required><button class="act" type="submit" ${disabled}>Receber código de acesso</button></form><p class="m">Se já tinha conta, use o mesmo e-mail.</p>`):
-   phonePending?`<form id="fbPhoneCodeForm"><label for="fbPhoneCode">Código de 6 dígitos recebido por SMS</label><input class="s" type="text" id="fbPhoneCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required><button class="act" type="submit" ${disabled}>Verificar código</button></form><button class="chip" data-a="fbPhoneReset" ${disabled}>Alterar número</button> <button class="chip" data-a="fbPhoneResend" ${disabled}>Reenviar código</button>`:
-   `<form id="fbPhoneForm"><label for="fbLoginPhone">Celular com DDD</label><input class="s" type="tel" id="fbLoginPhone" placeholder="(41) 99999-9999" autocomplete="tel" required><button class="act" type="submit" ${disabled}>Receber código por SMS</button></form><p class="m">Um telefone não vinculado a uma conta existente poderá criar uma nova conta. Se já possui conta, prefira o mesmo e-mail.</p>`)+
+  body.innerHTML=`<p class="m">Entre com seu e-mail para sincronizar seus lugares. A consulta aos ônibus não exige conta.</p>`+
+  (emailPending?`<form id="fbEmailCodeForm"><label for="fbEmailCode">Código recebido por e-mail</label><input class="s" type="text" id="fbEmailCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" minlength="6" maxlength="10" required><button class="act" type="submit" ${disabled}>Verificar código</button></form><p class="m">Enviado para ${esc(emailPending)}. Verifique também o spam. Se receber um link em vez do código, pode abrir o link neste mesmo navegador.</p><button class="chip" data-a="fbEmailReset" ${disabled}>Alterar e-mail</button> <button class="chip" data-a="fbEmailResend" ${disabled}>Reenviar código</button>`:`<form id="fbEmailForm"><label for="fbLoginEmail">Seu e-mail</label><input class="s" type="email" id="fbLoginEmail" placeholder="nome@exemplo.com" autocomplete="email" required><button class="act" type="submit" ${disabled}>Receber código de acesso</button></form><p class="m">Se já tinha conta, use o mesmo e-mail.</p>`)+
    '<p class="m">Seus lugares permanecem neste aparelho quando você usa o app sem conta.</p>';
   if($('fbLoginEmail')){$('fbLoginEmail').value=emailDraft;$('fbEmailForm').onsubmit=e=>{e.preventDefault();emailLogin($('fbLoginEmail').value.trim())}}
   if($('fbEmailCodeForm'))$('fbEmailCodeForm').onsubmit=e=>{e.preventDefault();emailVerify($('fbEmailCode').value)};
-  if($('fbLoginPhone')){$('fbLoginPhone').value=phoneDraft;$('fbPhoneForm').onsubmit=e=>{e.preventDefault();phoneLogin($('fbLoginPhone').value)}}
-  if($('fbPhoneCodeForm'))$('fbPhoneCodeForm').onsubmit=e=>{e.preventDefault();phoneVerify($('fbPhoneCode').value)};
  }
  $('fbAuthStatus').textContent=authNotice||(authBusy?'Aguarde…':'');d.setAttribute('aria-busy',String(authBusy));
 }
 function redirectUrl(){if(location.protocol!=='https:')throw Error('Abra o TixBus publicado em HTTPS para entrar.');return location.origin+location.pathname}
 function loginError(e){if(/provider is not enabled|unsupported provider|provider not enabled/i.test(e?.message||''))return 'Este login ainda não foi habilitado pelo administrador.';if(/rate limit|too many/i.test(e?.message||''))return 'Muitas tentativas. Aguarde alguns minutos.';if(/not authorized|email address.*not|smtp|sending.*email/i.test(e?.message||''))return 'O envio de e-mail ainda precisa ser configurado pelo administrador.';if(/HTTPS/.test(e?.message||''))return e.message;return 'Não foi possível entrar agora. Confira a conexão ou a configuração do login.'}
 async function initPassenger(){if(passengerClient)return passengerClient;if(authInit)return authInit;authInit=(async()=>{if(!window.supabase?.createClient)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=sdkUrl;s.async=true;s.onload=resolve;s.onerror=()=>{s.remove();reject(Error('SDK indisponível'))};document.head.appendChild(s)});const client=window.supabase.createClient(cloudURL,cloudKey,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'fb-passenger-auth-v1'}});passengerClient=client;client.auth.onAuthStateChange((event,session)=>{setTimeout(async()=>{if(!session){authIdentity(null);authReady=true;savedUpdate();return}if(passenger?.id===session.user?.id&&authReady)return;const {data,error}=await client.auth.getUser();if(error){authIdentity(null);authNotice='Não foi possível verificar a sessão. Entre novamente.';authReady=true;savedUpdate();return}if(authIdentity(data.user)||!placesReady)await loadPassengerPlaces();authReady=true;savedUpdate()},0)});return client})().catch(e=>{authInit=null;throw e});return authInit}
-function normalizedPhone(value){
- const raw=String(value||'').trim();if(!/^\+?[0-9() .-]+$/.test(raw))return '';
- let digits=raw.replace(/\D/g,'');if(!raw.startsWith('+')){if(digits.length===10||digits.length===11)digits='55'+digits;else if(!(digits.startsWith('55')&&(digits.length===12||digits.length===13)))return ''}
- return /^[1-9][0-9]{7,14}$/.test(digits)?'+'+digits:'';
-}
-function phoneError(e){const m=String(e?.message||'');if(/phone.*(disabled|not enabled)|sms.*(provider|not configured|not enabled)|unsupported provider|provider.*not enabled/i.test(m))return 'Login por telefone ainda não está habilitado. Use o e-mail até a configuração do SMS.';
- if(/expired|invalid.*(otp|token)|otp.*invalid/i.test(m))return 'Código incorreto ou expirado. Confira o SMS ou solicite outro código.';
- return loginError(e)}
-async function phoneLogin(value){
- if(authBusy)return;const phone=normalizedPhone(value);if(!phone){authNotice='Informe um número válido com DDD ou código do país.';accountView();return}
- if(Date.now()-phoneLastSend<60000){authNotice='Aguarde 60 segundos antes de solicitar outro código.';accountView();return}
- phoneDraft=value;authBusy=true;authNotice='';accountView();
- try{const client=await initPassenger();const {error}=await client.auth.signInWithOtp({phone,options:{channel:'sms'}});if(error)throw error;phonePending=phone;phoneLastSend=Date.now();authNotice='Digite o código enviado ao seu celular.'}
- catch(e){authNotice=phoneError(e)}finally{authBusy=false;accountView()}
-}
-async function phoneVerify(token){
- if(authBusy||!phonePending)return;if(!/^\d{6}$/.test(String(token))){authNotice='Digite os seis números do código.';accountView();return}
- authBusy=true;authNotice='';accountView();
- try{const client=await initPassenger();const {data,error}=await client.auth.verifyOtp({phone:phonePending,token:String(token),type:'sms'});if(error)throw error;if(!data.session)throw Error('session unavailable');phonePending=phoneDraft='';authNotice='Código confirmado. Entrando…'}
- catch(e){authNotice=phoneError(e)}finally{authBusy=false;accountView()}
-}
 function emailError(e){const m=String(e?.message||'');if(/expired|invalid.*(otp|token)|otp.*invalid/i.test(m))return 'Código incorreto ou expirado. Verifique o e-mail ou solicite outro código.';return loginError(e)}
 async function emailLogin(value){
  if(authBusy)return;const email=String(value||'').trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){authNotice='Informe um e-mail válido.';accountView();return}
@@ -1897,7 +1885,7 @@ async function emailVerify(value){
 }
 Object.assign(act,{
  fbAccount(){authNotice='';accountView();const d=$('fbAccountDialog');if(!d.open)d.showModal()},
- fbAccountClose(){$('fbAccountDialog').close()},fbAuthMethod(v){if(authBusy||!['email','phone'].includes(v))return;authMode=v;authNotice='';accountView()},fbPhoneReset(){if(authBusy)return;phonePending='';authNotice='';accountView()},fbPhoneResend(){if(phonePending)phoneLogin(phonePending)},fbEmailReset(){if(authBusy)return;emailPending='';authNotice='';accountView()},fbEmailResend(){if(emailPending)emailLogin(emailPending)},
+ fbAccountClose(){$('fbAccountDialog').close()},fbEmailReset(){if(authBusy)return;emailPending='';authNotice='';accountView()},fbEmailResend(){if(emailPending)emailLogin(emailPending)},
  async fbLogout(){if(authBusy)return;authBusy=true;accountView();try{const {error}=await passengerClient.auth.signOut({scope:'local'});if(error)throw error;authIdentity(null);authNotice='Você saiu da conta.';savedUpdate()}catch{authNotice='Não foi possível sair. Tente novamente.'}finally{authBusy=false;accountView()}},
  fbMyPlaces(){$('fbAccountDialog').close();RT.edit=null;placeApply=null;go('Route')},
  fbRetry(){loadPassengerPlaces()},
@@ -1938,11 +1926,40 @@ function project(p,shape){let best=null,along=0;const k=111320*Math.cos(p[0]*Mat
 function predict(code,stop,dir,rows,now=Date.now(),groupKey=''){
  const all=stops[code]||[], variants=Object.values(shapes[code]||{}), targets=all.filter(s=>s[0]===stop&&(!dir||s[5]===dir)&&(!groupKey||s[5]+'|'+s[7]===groupKey));
  const routes=[];for(const target of targets){const group=all.filter(s=>s[7]===target[7]).sort((a,b)=>Number(a[4])-Number(b[4])),i=group.indexOf(target),other=group[i+1]||group[i-1];if(!other)continue;
- for(const shape of variants){if(shape.length<2)continue;const t=project([target[2],target[3]],shape),o=project([other[2],other[3]],shape);if(!t||!o||t.off>75||o.off>75||Math.abs(o.pos-t.pos)<25||Math.abs(o.pos-t.pos)>3500)continue;routes.push({shape,t,sign:Math.sign(o.pos-t.pos)*(group[i+1]?1:-1),dir:target[5]});}}
+ for(const shape of variants){if(shape.length<2)continue;const t=project([target[2],target[3]],shape),o=project([other[2],other[3]],shape);if(!t||!o||t.off>75||o.off>75||Math.abs(o.pos-t.pos)<25||Math.abs(o.pos-t.pos)>3500)continue;routes.push({shape,t,sign:Math.sign(o.pos-t.pos)*(group[i+1]?1:-1),dir:target[5],groupKey:target[5]+'|'+target[7]});}}
  const out=[];for(const v of rows){if(v.line!==code||!v.previous||!Number.isFinite(v.lat)||!Number.isFinite(v.lon)||!Number.isFinite(v.previous.lat)||!Number.isFinite(v.previous.lon))continue;const ts=Date.parse(v.timestamp),pt=Date.parse(v.previous.timestamp),dt=ts-pt,age=now-ts;if(!Number.isFinite(age)||age< -10000||age>MAX_AGE||dt<30000||dt>300000)continue;const choices=[];
- for(const r of routes){const a=project(coords(v.previous),r.shape),b=project(coords(v),r.shape);if(!a||!b||a.off>70||b.off>70)continue;const movement=(b.pos-a.pos)*r.sign,remaining=(r.t.pos-b.pos)*r.sign,speed=kmh(movement,dt);if(movement<45||speed<4||speed>75||remaining<35||remaining>4000)continue;const historical=window.FootixHistoricalSpeed(code,todayDay(),dayHour(ts));const effective=historical?0.7*speed+0.3*historical:speed;const eta=ts+remaining/Math.min(40,effective)*3600000/1000;if(eta<now+15000||eta>now+25*60000)continue;choices.push({eta,dir:r.dir,score:a.off+b.off+r.t.off,id:v.id,ts,remaining});}
- choices.sort((a,b)=>a.score-b.score);if(choices.length&& !choices.some(c=>c.score<choices[0].score+40&&Math.abs(c.eta-choices[0].eta)>120000))out.push(choices[0]);}
+ for(const r of routes){const a=project(coords(v.previous),r.shape),b=project(coords(v),r.shape);if(!a||!b||a.off>70||b.off>70)continue;const movement=(b.pos-a.pos)*r.sign,remaining=(r.t.pos-b.pos)*r.sign,speed=kmh(movement,dt);if(movement<45||speed<4||speed>75||remaining<35||remaining>4000)continue;const historical=window.FootixHistoricalSpeed(code,todayDay(),dayHour(ts));const effective=historical?0.7*speed+0.3*historical:speed;const eta=ts+remaining/Math.min(40,effective)*3600000/1000;if(eta<now+15000||eta>now+25*60000)continue;choices.push({eta,dir:r.dir,groupKey:r.groupKey,score:a.off+b.off+r.t.off,id:v.id,table:v.table,ts,remaining});}
+ choices.sort((a,b)=>a.score-b.score);if(choices.length&& !choices.some(c=>c.score<choices[0].score+40&&Math.abs(c.eta-choices[0].eta)>120000)){const best=choices[0];best.directionAmbiguous=choices.some(c=>c.score<best.score+40&&c.groupKey!==best.groupKey);out.push(best);}}
  return out.sort((a,b)=>a.eta-b.eta).slice(0,3);
+}
+const DELAY_MINUTES=3,ESTIMATED_DELAY_MINUTES=8,CONFIDENT_GPS_AGE=180000;
+function arrivalReference(r,code,stop){
+ const table=arrivalTableKey(r.table);if(!table||!r.dir||r.directionAmbiguous)return null;
+ const targets=(stops[code]||[]).filter(s=>s[0]===stop);
+ if(!targets.length||targets.some(s=>s[5]!==r.dir)||new Set(targets.map(s=>s[5]+'|'+s[7])).size!==1)return null;
+ // Repeated stops on loops have an ambiguous scheduled occurrence.
+ if(targets.length!==1||r.groupKey&&r.groupKey!==targets[0][5]+'|'+targets[0][7])return null;
+ const etaDate=new Date(r.eta),local=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(etaDate).map(p=>[p.type,p.value]));
+ const dayBase=Date.UTC(+local.year,+local.month-1,+local.day),etaMin=+local.hour*60+ +local.minute+ +local.second/60;
+ const candidates=new Map();
+ for(const shift of [-1,0,1]){
+  const weekday=new Date(dayBase+shift*86400000).getUTCDay(),day=weekday===0?'3':weekday===6?'2':'1';
+  const all=(times[code]||[]).filter(t=>String(t[2])===day&&t[3]===stop),direct=all.filter(t=>arrivalTableKey(t[4])===table);
+  // If the point has official times, never substitute a different vehicle's schedule or a modeled value.
+  const rows=all.length?direct.map(t=>({m:toMin(t[0]),estimated:false})):fc(code,stop,day,r.dir,table).map(x=>({m:x[0],estimated:true}));
+  for(const x of rows){if(!Number.isFinite(x.m)||x.m<0||x.m>=2880)continue;const ref=x.m+shift*1440,delta=etaMin-ref;if(delta < -10||delta>45)continue;const prev=candidates.get(ref);if(!prev||prev.estimated&&!x.estimated)candidates.set(ref,{delta,estimated:x.estimated})}
+ }
+ return candidates.size===1?[...candidates.values()][0]:null;
+}
+function classifyArrival(r,code,stop,now){
+ if(!r||!Number.isFinite(r.eta)||!Number.isFinite(r.ts)||r.eta<=now||now-r.ts>CONFIDENT_GPS_AGE||r.ts>now+10000||r.directionAmbiguous||r.score>120)return {status:'uncertain',label:'Previsão incerta · GPS desatualizado ou trajeto ambíguo'};
+ const ref=arrivalReference(r,code,stop);
+ if(!ref)return {status:'uncertain',label:'Previsão GPS · sem correspondência segura com a tabela'};
+ const minutes=Math.round(ref.delta);
+ if(!ref.estimated&&ref.delta>=DELAY_MINUTES)return {status:'late',label:'Atraso previsto · +'+minutes+' min em relação à tabela'};
+ if(ref.estimated&&ref.delta>=ESTIMATED_DELAY_MINUTES)return {status:'late',label:'Atraso provável · +'+minutes+' min em relação à passagem estimada'};
+ if(ref.estimated||ref.delta>=2&&ref.delta<DELAY_MINUTES||ref.delta < -5)return {status:'uncertain',label:ref.estimated?'Previsão GPS · passagem de referência estimada':'Previsão GPS · diferença ainda incerta'};
+ return {status:'ok',label:'Previsão GPS atualizada · horário compatível com a tabela'};
 }
 let liveVehicleLayer=null;
 function validVehicle(v,now){const t=Date.parse(v?.timestamp);return v&&typeof v.id==='string'&&v.id.length<=40&&typeof v.line==='string'&&Number.isFinite(v.lat)&&Number.isFinite(v.lon)&&v.lat>=-25.95&&v.lat<=-25.05&&v.lon>=-49.85&&v.lon<=-48.85&&Number.isFinite(t)&&t<=now+10000&&now-t<=MAX_AGE;}
@@ -2116,13 +2133,24 @@ function active(){return alertTargetActive()&&cur.tab==='h';}
   let groupKey='';
   try{const v=JSON.parse(cur.scheduleChoice||'null');if(Array.isArray(v)&&String(v[2])===String(cur.stop)&&(stops[cur.l.COD]||[]).some(s=>s[0]===cur.stop&&s[5]+'|'+s[7]===v[0]))groupKey=v[0]}catch{}
   const selected=selectedAlertStop(cur.l.COD),dir=selected?.dir||cur.dir||'';
-  const key=[cur.l.COD,cur.stop,dir,groupKey].join('|');
-  if(arrivalRowsCache?.feed!==feed||arrivalRowsCache?.key!==key){
-   arrivalRowsCache={feed,key,rows:predict(cur.l.COD,cur.stop,dir,feed.vehicles.filter(v=>validVehicle(v,now)),now,groupKey)};
-  }
-  // Neither an old GPS observation nor an elapsed ETA may stay on the display.
-  return arrivalRowsCache.rows.filter(r=>Number.isFinite(r.eta)&&r.eta>now+15000&&Number.isFinite(r.ts)&&r.ts<=now+10000&&now-r.ts<=MAX_AGE).sort((a,b)=>a.eta-b.eta);
+  return cachedStopArrivals(cur.l.COD,cur.stop,dir,now,groupKey);
  }
+ let arrivalStopCache={feed:null,rows:new Map()};
+ function cachedStopArrivals(code,stop,dir,now,groupKey=''){
+  if(!validFeed(now))return [];
+  if(arrivalStopCache.feed!==feed)arrivalStopCache={feed,rows:new Map()};
+  const key=[code,stop,dir,groupKey].join('|');
+  if(!arrivalStopCache.rows.has(key)){
+   const rows=predict(code,stop,dir,feed.vehicles.filter(v=>v.line===code&&validVehicle(v,now)),now,groupKey);
+   arrivalStopCache.rows.set(key,rows.map(r=>({...r,...classifyArrival(r,code,stop,now)})));
+  }
+  return arrivalStopCache.rows.get(key).filter(r=>Number.isFinite(r.eta)&&r.eta>now+15000&&Number.isFinite(r.ts)&&r.ts<=now+10000&&now-r.ts<=MAX_AGE).map(r=>({...r,...(now-r.ts>CONFIDENT_GPS_AGE?{status:'uncertain',label:'Previsão incerta · GPS sem atualização recente'}:{}),time:timeFmt(r.eta),minutes:Math.max(1,Math.ceil((r.eta-now)/60000))})).sort((a,b)=>a.eta-b.eta);
+ }
+ window.TixBusArrivalRows=(code,stop,dir='')=>{
+  if(typeof cur==='undefined'||!cur?.l||code!==cur.l.COD)return [];
+  return cachedStopArrivals(code,stop,dir,Date.now());
+ };
+
  function render(){
   const el=$('urbsGpsPanel'),fallback=$('urbsScheduleFallback'),summary=$('urbsScheduleSummary'),meta=$('urbsArrivalMeta');
   if(!el||!fallback||!summary||!meta)return;
@@ -2137,16 +2165,16 @@ function active(){return alertTargetActive()&&cur.tab==='h';}
   if(r){
    const minutes=Math.max(1,Math.ceil((r.eta-now)/60000));
    const l=cur.l,sp=(stops[l.COD]||[]).find(x=>x[0]===cur.stop&&(!r.dir||x[5]===r.dir))||(stops[l.COD]||[]).find(x=>x[0]===cur.stop);
-   const html=`<div class="ah"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(l.COD)}</span><div class="i"><div class="n">${esc(l.NOME)}</div><div class="m">${sp?esc(displayStopName(sp[1])):'Parada selecionada'}</div></div></div><hr><div class="m up">PRÓXIMO ÔNIBUS · GPS URBS</div><strong>${timeFmt(r.eta)}</strong><div><b>Em cerca de ${minutes} min</b></div><div class="m">${r.dir?'→ '+esc(r.dir)+' · ':''}Atualizado às ${timeFmt(r.ts)}</div>`;
+   const html=`<div class="ah"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(l.COD)}</span><div class="i"><div class="n">${esc(l.NOME)}</div><div class="m">${sp?esc(displayStopName(sp[1])):'Parada selecionada'}</div></div></div><hr><div class="m up">PRÓXIMO ÔNIBUS · GPS URBS</div><strong class="fb-time-${r.status}" aria-label="${esc(timeFmt(r.eta)+' · '+r.label)}">${timeFmt(r.eta)}</strong><div class="fb-arrival-status fb-time-${r.status}" role="status">${esc(r.label)}</div><div><b>Em cerca de ${minutes} min</b></div><div class="m">${r.dir?'→ '+esc(r.dir)+' · ':''}Atualizado às ${timeFmt(r.ts)}</div>`;
    if(el.dataset.rendered!==html){el.innerHTML=html;el.dataset.rendered=html}
   }else if(el.dataset.rendered){el.innerHTML='';delete el.dataset.rendered}
-  const state=r?'':pending?'Consultando GPS da URBS · estimativa provisória.':'Sem previsão GPS confiável · usando horários de referência.';
+  const state=r?'':pending?'Consultando GPS da URBS · estimativa provisória.':'Sem previsão GPS confiável · horários de referência em amarelo.';
   const html=(state?'<div class="m" role="status">'+state+'</div>':'')+'<div class="m">Dados de operação: URBS · Previsões: TIXBUS</div>'+alertSettingsHtml();
   // Preserve keyboard focus and avoid recreating the notification button every tick.
   if(meta.dataset.rendered!==html){meta.innerHTML=html;meta.dataset.rendered=html}
  }
 
-async function refresh(){if(!GPS_URBS_ENABLED||!liveMapActive()||pending||document.hidden||Date.now()-lastTry<PERIOD)return;lastTry=Date.now();pending=true;render();try{const res=await fetch(FEED,{headers:{apikey:cloudKey},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(25000)});if(!res.ok)throw Error('HTTP');const x=await res.json();if(!Array.isArray(x.vehicles)||x.vehicles.length>10000||(x.generated_at!==null&&!Number.isFinite(Date.parse(x.generated_at))))throw Error('Formato');feed=x;failed=false;}catch(e){failed=true;feed=null;}finally{pending=false;render();renderVehicles();renderBusNotice();}}
+async function refresh(){if(!GPS_URBS_ENABLED||!liveMapActive()||pending||document.hidden||Date.now()-lastTry<PERIOD)return;lastTry=Date.now();pending=true;render();try{const res=await fetch(FEED,{headers:{apikey:cloudKey},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(25000)});if(!res.ok)throw Error('HTTP');const x=await res.json();if(!Array.isArray(x.vehicles)||x.vehicles.length>10000||(x.generated_at!==null&&!Number.isFinite(Date.parse(x.generated_at))))throw Error('Formato');feed=x;failed=false;}catch(e){failed=true;feed=null;}finally{pending=false;render();renderVehicles();renderBusNotice();if(cur?.tab==='r')refreshDiagramArrivals();}}
  // All original timetable/feedback controls remain in the optional disclosure.
  const oldSched=sched;sched=function(){
   const h=oldSched();
@@ -2161,7 +2189,7 @@ async function refresh(){if(!GPS_URBS_ENABLED||!liveMapActive()||pending||docume
 
 const liveObs=new MutationObserver(()=>{renderVehicles();renderBusNotice();refresh()});for(const id of ['vMap','sheet','app'])liveObs.observe($(id),{attributes:true,attributeFilter:['class']});
 const openWithGPS=openLine;openLine=function(c,s){hideBusNotice();alertRowsCache=null;openWithGPS(c,s);renderVehicles();renderBusNotice();refreshAlertLocation();refresh()};
-render();setInterval(()=>{render();renderVehicles();refreshAlertLocation();refresh();},15000);setInterval(()=>{render();renderBusNotice()},4000);
+render();setInterval(()=>{render();renderVehicles();if(cur?.tab==='r')refreshDiagramArrivals();refreshAlertLocation();refresh();},15000);setInterval(()=>{render();renderBusNotice()},4000);
 })();
 
 </script>
