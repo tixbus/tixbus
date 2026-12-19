@@ -1037,7 +1037,7 @@ button.fb-picker-stop{width:100%;display:flex;align-items:center;gap:10px;text-a
 
 
 <dialog id="fbAccountDialog" aria-labelledby="fbAccountTitle"><header><h2 id="fbAccountTitle">Minha conta</h2><button type="button" class="ib" data-a="fbAccountClose" aria-label="Fechar">×</button></header><div id="fbAccountBody"></div><div id="fbAuthStatus" role="status" aria-live="polite"></div></dialog>
-<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.8</div></footer></section>
+<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.9</div></footer></section>
 <section class="view" id="vMap"><div id="map"></div><button type="button" id="fbLineFit" data-a="lineFit" hidden aria-label="Mostrar todo o percurso e paradas da linha">Ver linha inteira</button><div id="nav3map" hidden aria-label="Mapa de navegação"></div><div id="tripNav" hidden></div><div id="sheet"></div><button id="rtBack" data-a="go" data-v="Route">🧭 Voltar à rota</button><div id="fbAreaControls" hidden><button type="button" id="fbAreaSearch">Paradas nesta área</button><select id="fbAreaRadius" aria-label="Raio da busca de paradas"><option value="100">100 m</option><option value="250" selected>250 m</option><option value="500">500 m</option></select><button type="button" id="fbAreaClear" aria-label="Limpar busca de paradas" hidden>×</button><div id="fbAreaStatus" role="status"></div></div></section>
 <section class="view" id="vNear"><div id="nearTop"><div class="m">📍 Localizando paradas próximas…</div></div><div id="nearBox" class="m"></div></section>
 <section class="view" id="vRoute"></section>
@@ -1134,16 +1134,17 @@ function terminalPatterns(code){
   const v=[...rr].sort((a,b)=>Number(a[4])-Number(b[4])),dir=String(v[0][5]??'').trim(),itinerary=String(v[0][7]??'');
   // Itinerários registrados como vazios não transportam passageiros.
   if(/\b(?:vazio|vazia|recolhimento|garagem|sem passageiros)\b/.test(lineSearchNorm(dir)))continue;
-  const loop=v.length>2&&String(v[0][0])===String(v[v.length-1][0]);
+  const loop=v.length>2&&String(v[0][0])===String(v[v.length-1][0]),pathIds=v.map(r=>String(r[0]));
   for(let i=0;i<v.length;i++){
-   const row=v[i],g=stationSearchIdentity(row);if(g?.type!=='terminal')continue;
+   const row=v[i],g=stationSearchIdentity(row);if(!g)continue;
    const next=v.slice(i+1).find(r=>stationSearchIdentity(r)?.key!==g.key&&String(r[0])!==String(row[0]));
    if(!next)continue; // Última parada ou continuação apenas entre plataformas do mesmo terminal.
-   const id=String(row[0]),dirNorm=lineSearchNorm(dir.replace(/\([^)]*\)/g,'')).replace(/^sentido\s+/,'').replace(/^(?:terminal|term)\s+/,'');
-   const same=dirNorm===g.bare,rawPrefix=dir.split(/\s+[-–]\s+/),prefixMatches=rawPrefix.length>1&&lineSearchNorm(rawPrefix[0]).replace(/^sentido\s+/,'').replace(/^(?:terminal|term)\s+/,'')===g.bare;
+   const id=String(row[0]),destinationName=x=>lineSearchNorm(x).replace(/^sentido\s+/,'').replace(/^(?:terminal|term|estacao(?: tubo)?|tubo)\s+/,'');
+   const dirNorm=destinationName(dir.replace(/\([^)]*\)/g,'')),bare=destinationName(g.bare);
+   const same=dirNorm===bare,rawPrefix=dir.split(/\s+[-–]\s+/),prefixMatches=rawPrefix.length>1&&destinationName(rawPrefix[0])===bare;
    const display=prefixMatches?'Sentido '+rawPrefix.slice(1).join(' - '):same?(loop?'Circuito circular':'Até '+displayStopName(v[v.length-1][1])):dir?'Sentido '+dir.replace(/^sentido\s+/i,''):'Ver horários';
    const rawKey=String(row[5]??'')+'|'+String(row[7]??'');
-   const entry={code,id,dir,itinerary,display,same,loop,nextId:String(next[0]),length:v.length,groupKey:rawKey,choice:JSON.stringify([rawKey,i,id])};
+   const entry={code,id,dir,itinerary,display,same,loop,nextId:String(next[0]),length:v.length,pathIds,groupKey:rawKey,choice:JSON.stringify([rawKey,i,id])};
    const bkey=id+'|'+key;if(!boardings.has(bkey))boardings.set(bkey,entry);
   }
  }
@@ -1158,8 +1159,22 @@ function terminalCircuitCaption(code,g,o){
  }
  return n?'Sentido '+n:(o.same||!o.dir?'Circuito circular':'Circuito · '+o.dir.replace(/^sentido\s+/i,''));
 }
+function rotatedCircuitAlias(o,l){
+ if(o.id!==l.id||!o.pathIds||!l.pathIds)return false;
+ // Explicit special services keep their own option, even when they share the main path.
+ if(/\b(?:especial|atendimento|desvio|expresso|via|parcial|extra)\b/.test(lineSearchNorm(o.dir)))return false;
+ const cycle=l.pathIds.slice(0,-1),other=o.pathIds;
+ if(!cycle.length||other.length<cycle.length*.6||other.length>cycle.length+1)return false;
+ // Same ordered traversal (allow missing stops in the registry), at any rotation of the loop.
+ for(let i=0;i<cycle.length;i++){
+  if(cycle[i]!==other[0])continue;
+  let j=1;
+  for(let step=1;step<cycle.length&&j<other.length;step++)if(cycle[(i+step)%cycle.length]===other[j])j++;
+  if(j===other.length)return true;
+ }
+ return false;
+}
 function terminalOptions(g,code,options){
- if(g.type!=='terminal')return [...options.values()];
  const valid=[...options.values()],loops=valid.filter(o=>o.loop),result=[];
  // A URBS registra rotações do mesmo circuito com nomes de vários terminais.
  // Preferir o itinerário circular completo por plataforma/sentido e descartar rotações redundantes.
@@ -1170,17 +1185,18 @@ function terminalOptions(g,code,options){
   result.push({...o,display:terminalCircuitCaption(code,g,o)});
  }
  for(const o of valid.filter(o=>!o.loop)){
-  if(loops.some(l=>l.id===o.id&&l.nextId===o.nextId))continue;
+  if(loops.some(l=>l.id===o.id&&(l.nextId===o.nextId||rotatedCircuitAlias(o,l))))continue;
   if(o.same&&valid.some(x=>!x.same&&x.id===o.id&&x.nextId===o.nextId))continue;
   result.push(o);
  }
  // Variantes com o mesmo destino na mesma plataforma não precisam repetir o botão.
- const seen=new Set();return result.filter(o=>{const k=o.id+'|'+lineSearchNorm(o.display);if(seen.has(k))return false;seen.add(k);return true});
+ const seen=new Set(),clean=o=>String(o.display||'').replace(/\s*\((?:chegada|desativar[^)]*)\)\s*$/i,'').trim(),rank=o=>/\bdesativar\b/i.test(o.dir)?1:0;
+ return result.sort((a,b)=>rank(a)-rank(b)).filter(o=>{const k=o.id+'|'+lineSearchNorm(clean(o));if(seen.has(k))return false;seen.add(k);return true}).map(o=>({...o,display:clean(o)}));
 }
 function stationLineDirections(g,code){
  const m=g.lines.get(code);if(!m)return [];
  const names=new Map();
- for(const o of m.values()){const d=stationDirectionName(o.dir);if(d&&!names.has(lineSearchNorm(d)))names.set(lineSearchNorm(d),d)}
+ for(const o of terminalOptions(g,code,m)){const d=stationDirectionName(o.dir);if(d&&!names.has(lineSearchNorm(d)))names.set(lineSearchNorm(d),d)}
  return [...names.values()];
 }
 function stationAllDirections(g){
@@ -1222,8 +1238,8 @@ function stationSearchIndex(){
   if(!byCod[code]||byCod[code].METRO)continue;
   for(const row of rows){
    const info=stationSearchIdentity(row);if(!info||!row[0])continue;
-   const boarding=info.type==='terminal'?terminalBoardingInfo(code,row[0],row[5],row[7]):null;
-   if(info.type==='terminal'&&!boarding)continue;
+   const boarding=terminalBoardingInfo(code,row[0],row[5],row[7]);
+   if(!boarding)continue;
    let g=byKey.get(info.key);
    if(!g){
     g={...info,explicitDirections:new Set(),lines:new Map()};byKey.set(g.key,g);
@@ -1491,7 +1507,7 @@ function currentStopLabel(){
 }
 function schedulePickerButton(){
  const row=(stops[cur.l.COD]||[]).find(r=>String(r[0])===String(cur.stop)&&String(r[5]??'')===String(cur.dir||''));
- const g=row&&stationSearchIdentity(row),option=g?.type==='terminal'?stationSearchChoices(stationSearchIndex().byKey.get(g.key)||{lines:new Map(),type:'terminal'}).find(x=>x.code===cur.l.COD)?.options.find(o=>o.id===String(cur.stop)&&o.dir===String(cur.dir||'').trim()):null;
+ const g=row&&stationSearchIdentity(row),option=g?stationSearchChoices(stationSearchIndex().byKey.get(g.key)||{lines:new Map(),type:'terminal'}).find(x=>x.code===cur.l.COD)?.options.find(o=>o.id===String(cur.stop)&&o.dir===String(cur.dir||'').trim()):null;
  const dir=option?.display||(cur.dir?'Sentido '+String(cur.dir).replace(/^sentido\s+/i,''):'');
  return `<button type="button" class="fb-stop-select" data-a="openStopPicker" aria-haspopup="dialog"><span><small>Parada de embarque</small><b>${esc(currentStopLabel())}</b>${dir?`<small>${esc(dir)}</small>`:''}</span>${uiIcon('chevron')}</button>`;
 }
@@ -1514,11 +1530,23 @@ function renderStopPicker(){
  }).join('')}).join('')+(total?'':'<p class="m fb-picker-empty">Nenhuma parada corresponde à busca.</p>')+`<button type="button" class="fb-picker-stop" data-a="chooseScheduleStop" data-v="-1"><span>${uiIcon('clock')}</span><b>Todos os terminais (saídas)</b></button>`;
 }
 function boardingPickerGroups(code,groups){
+ const present=new Set(),records=new Map(),rows=stops[code]||[],canonical=new Map();
+ for(const group of groups)for(const it of group.items){
+  let key;try{key=JSON.parse(it.choice)[0]}catch{continue}
+  if(key==='tabela')continue;
+  const row=rows.find(x=>String(x[0])===it.id&&String(x[5]??'')+'|'+String(x[7]??'')===key),station=row&&stationSearchIdentity(row);
+  if(!station)continue;
+  const info=terminalBoardingInfo(code,it.id,row[5],row[7]);records.set(it,{station,info,key});
+  if(info)present.add(station.key+'|'+it.id+'|'+key);
+ }
+ const choicesFor=(station,id)=>{
+  const k=station.key+'|'+id;if(canonical.has(k))return canonical.get(k);
+  const g=stationSearchIndex().byKey.get(station.key),opts=g?.lines.get(code),filtered=opts?terminalOptions(g,code,opts).filter(o=>o.id===id&&present.has(station.key+'|'+id+'|'+o.groupKey)):[];
+  canonical.set(k,filtered);return filtered;
+ };
  return groups.map(g=>({...g,items:g.items.filter(it=>{
-  let key;try{key=JSON.parse(it.choice)[0]}catch{return true}
-  if(key==='tabela')return true;
-  const row=(stops[code]||[]).find(x=>String(x[0])===it.id&&String(x[5]??'')+'|'+String(x[7]??'')===key);
-  return !row||stationSearchIdentity(row)?.type!=='terminal'||!!terminalBoardingInfo(code,it.id,row[5],row[7]);
+  const r=records.get(it);if(!r)return true;if(!r.info)return false;
+  const preferred=choicesFor(r.station,it.id);return !preferred.length||preferred.some(o=>o.groupKey===r.key);
  })})).filter(g=>g.items.length);
 }
 function openStopPicker(){
@@ -1753,16 +1781,16 @@ function nearbyPlaceGroups(points,position){
  for(const s of points){
   if(s.lat==null||s.lng==null||!Number.isFinite(Number(s.lat))||!Number.isFinite(Number(s.lng)))continue;
   const d=dist(position,[s.lat,s.lng]),identity=stationSearchIdentity([s.id,s.name,s.lat,s.lng,'','',s.type]);
-  const terminal=identity?.type==='terminal',key=terminal?identity.key:'stop|'+s.id;
+  const terminal=identity?.type==='terminal',key=identity?.key||'stop|'+s.id;
   let g=groups.get(key);
-  if(!g){g={key,terminal,s,d,platforms:[]};groups.set(key,g)}
+  if(!g){g={key,terminal,station:!!identity,s,d,platforms:[]};groups.set(key,g)}
   g.platforms.push({s,d});
   if(d<g.d){g.s=s;g.d=d}
  }
  return [...groups.values()].sort((a,b)=>a.d-b.d);
 }
 function nearbyPlaceArrivals(group,n=nowMin(),day=todayDay()){
- if(!group.terminal)return [...group.s.lines].slice(0,8).map(code=>({code,...nearArrival(code,group.s.id,n,day)}));
+ if(!group.terminal&&!group.station)return [...group.s.lines].slice(0,8).map(code=>({code,...nearArrival(code,group.s.id,n,day)}));
  const best=new Map(),station=stationSearchIndex().byKey.get(group.key);
  if(!station)return [];
  const platforms=new Map(group.platforms.map(({s,d})=>[String(s.id),{s,d}]));
@@ -1771,7 +1799,8 @@ function nearbyPlaceArrivals(group,n=nowMin(),day=todayDay()){
   const a={code,d:p.d,choice:o.choice,...nearArrival(code,o.id,n,day,o.dir)},old=best.get(code);
   if(!old||a.minutes<old.minutes||(a.minutes===old.minutes&&a.d<old.d))best.set(code,a);
  }
- return [...best.values()].sort((a,b)=>a.minutes-b.minutes||a.code.localeCompare(b.code,'pt-BR',{numeric:true}));
+ const sorted=[...best.values()].sort((a,b)=>a.minutes-b.minutes||a.code.localeCompare(b.code,'pt-BR',{numeric:true}));
+ return group.terminal?sorted:sorted.slice(0,8);
 }
 function showNear(){
  nearTop();const a=nearbyPlaceGroups(allStops,me).slice(0,10),n=nowMin(),day=todayDay();
