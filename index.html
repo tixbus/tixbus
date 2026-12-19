@@ -1037,7 +1037,7 @@ button.fb-picker-stop{width:100%;display:flex;align-items:center;gap:10px;text-a
 
 
 <dialog id="fbAccountDialog" aria-labelledby="fbAccountTitle"><header><h2 id="fbAccountTitle">Minha conta</h2><button type="button" class="ib" data-a="fbAccountClose" aria-label="Fechar">×</button></header><div id="fbAccountBody"></div><div id="fbAuthStatus" role="status" aria-live="polite"></div></dialog>
-<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.6</div></footer></section>
+<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.8</div></footer></section>
 <section class="view" id="vMap"><div id="map"></div><button type="button" id="fbLineFit" data-a="lineFit" hidden aria-label="Mostrar todo o percurso e paradas da linha">Ver linha inteira</button><div id="nav3map" hidden aria-label="Mapa de navegação"></div><div id="tripNav" hidden></div><div id="sheet"></div><button id="rtBack" data-a="go" data-v="Route">🧭 Voltar à rota</button><div id="fbAreaControls" hidden><button type="button" id="fbAreaSearch">Paradas nesta área</button><select id="fbAreaRadius" aria-label="Raio da busca de paradas"><option value="100">100 m</option><option value="250" selected>250 m</option><option value="500">500 m</option></select><button type="button" id="fbAreaClear" aria-label="Limpar busca de paradas" hidden>×</button><div id="fbAreaStatus" role="status"></div></div></section>
 <section class="view" id="vNear"><div id="nearTop"><div class="m">📍 Localizando paradas próximas…</div></div><div id="nearBox" class="m"></div></section>
 <section class="view" id="vRoute"></section>
@@ -1122,6 +1122,61 @@ function stationDirectionName(raw){
  const d=String(raw??'').replace(/^sentido\s+/i,'').replace(/\s*\([^)]*\)/g,'').replace(/\s{2,}/g,' ').trim();
  return d&&!/^(atendimento|vazio|recolhe|especial|fora de opera)/i.test(d)?d:'';
 }
+// Embarque por itinerário, não pelo nome da linha ou pela localização do usuário.
+let terminalPatternSource=null;
+const terminalPatternCache=new Map();
+function terminalPatterns(code){
+ if(terminalPatternSource!==stops){terminalPatternSource=stops;terminalPatternCache.clear()}
+ if(terminalPatternCache.has(code))return terminalPatternCache.get(code);
+ const groups=new Map(),boardings=new Map();
+ for(const row of stops[code]||[]){const key=String(row[5]??'').trim()+'|'+String(row[7]??'');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row)}
+ for(const [key,rr] of groups){
+  const v=[...rr].sort((a,b)=>Number(a[4])-Number(b[4])),dir=String(v[0][5]??'').trim(),itinerary=String(v[0][7]??'');
+  // Itinerários registrados como vazios não transportam passageiros.
+  if(/\b(?:vazio|vazia|recolhimento|garagem|sem passageiros)\b/.test(lineSearchNorm(dir)))continue;
+  const loop=v.length>2&&String(v[0][0])===String(v[v.length-1][0]);
+  for(let i=0;i<v.length;i++){
+   const row=v[i],g=stationSearchIdentity(row);if(g?.type!=='terminal')continue;
+   const next=v.slice(i+1).find(r=>stationSearchIdentity(r)?.key!==g.key&&String(r[0])!==String(row[0]));
+   if(!next)continue; // Última parada ou continuação apenas entre plataformas do mesmo terminal.
+   const id=String(row[0]),dirNorm=lineSearchNorm(dir.replace(/\([^)]*\)/g,'')).replace(/^sentido\s+/,'').replace(/^(?:terminal|term)\s+/,'');
+   const same=dirNorm===g.bare,rawPrefix=dir.split(/\s+[-–]\s+/),prefixMatches=rawPrefix.length>1&&lineSearchNorm(rawPrefix[0]).replace(/^sentido\s+/,'').replace(/^(?:terminal|term)\s+/,'')===g.bare;
+   const display=prefixMatches?'Sentido '+rawPrefix.slice(1).join(' - '):same?(loop?'Circuito circular':'Até '+displayStopName(v[v.length-1][1])):dir?'Sentido '+dir.replace(/^sentido\s+/i,''):'Ver horários';
+   const rawKey=String(row[5]??'')+'|'+String(row[7]??'');
+   const entry={code,id,dir,itinerary,display,same,loop,nextId:String(next[0]),length:v.length,groupKey:rawKey,choice:JSON.stringify([rawKey,i,id])};
+   const bkey=id+'|'+key;if(!boardings.has(bkey))boardings.set(bkey,entry);
+  }
+ }
+ terminalPatternCache.set(code,boardings);return boardings;
+}
+function terminalBoardingInfo(code,id,dir,itinerary){return terminalPatterns(code).get(String(id)+'|'+String(dir??'').trim()+'|'+String(itinerary??''))}
+function terminalCircuitCaption(code,g,o){
+ const d=lineSearchNorm(o.dir),name=lineSearchNorm(byCod[code]?.NOME),n= /anti horario/.test(d)?'anti-horário':/\bhorario\b/.test(d)?'horário':/anti horario/.test(name)?'anti-horário':/\bhorario\b/.test(name)?'horário':'';
+ if(code==='502'||code==='602'){
+  const ref=g.bare==='portao'?'Terminal Sítio Cercado':g.bare==='sitio cercado'?'Terminal Portão':code==='502'?'Terminal Portão':'Terminal Sítio Cercado';
+  return 'Sentido '+(code==='502'?'horário':'anti-horário')+' · via '+ref;
+ }
+ return n?'Sentido '+n:(o.same||!o.dir?'Circuito circular':'Circuito · '+o.dir.replace(/^sentido\s+/i,''));
+}
+function terminalOptions(g,code,options){
+ if(g.type!=='terminal')return [...options.values()];
+ const valid=[...options.values()],loops=valid.filter(o=>o.loop),result=[];
+ // A URBS registra rotações do mesmo circuito com nomes de vários terminais.
+ // Preferir o itinerário circular completo por plataforma/sentido e descartar rotações redundantes.
+ const directionKey=o=>{const d=lineSearchNorm(o.dir);return /anti horario/.test(d)?'anti':/\bhorario\b/.test(d)?'horario':lineSearchNorm(o.dir)};
+ const loopSeen=new Set();
+ for(const o of [...loops].sort((a,b)=>b.length-a.length)){
+  const k=o.id+'|'+directionKey(o);if(loopSeen.has(k))continue;loopSeen.add(k);
+  result.push({...o,display:terminalCircuitCaption(code,g,o)});
+ }
+ for(const o of valid.filter(o=>!o.loop)){
+  if(loops.some(l=>l.id===o.id&&l.nextId===o.nextId))continue;
+  if(o.same&&valid.some(x=>!x.same&&x.id===o.id&&x.nextId===o.nextId))continue;
+  result.push(o);
+ }
+ // Variantes com o mesmo destino na mesma plataforma não precisam repetir o botão.
+ const seen=new Set();return result.filter(o=>{const k=o.id+'|'+lineSearchNorm(o.display);if(seen.has(k))return false;seen.add(k);return true});
+}
 function stationLineDirections(g,code){
  const m=g.lines.get(code);if(!m)return [];
  const names=new Map();
@@ -1167,6 +1222,8 @@ function stationSearchIndex(){
   if(!byCod[code]||byCod[code].METRO)continue;
   for(const row of rows){
    const info=stationSearchIdentity(row);if(!info||!row[0])continue;
+   const boarding=info.type==='terminal'?terminalBoardingInfo(code,row[0],row[5],row[7]):null;
+   if(info.type==='terminal'&&!boarding)continue;
    let g=byKey.get(info.key);
    if(!g){
     g={...info,explicitDirections:new Set(),lines:new Map()};byKey.set(g.key,g);
@@ -1175,8 +1232,8 @@ function stationSearchIndex(){
    for(const dir of info.explicitDirections)g.explicitDirections.add(dir);
    let directions=g.lines.get(code);if(!directions){directions=new Map();g.lines.set(code,directions)}
    const id=String(row[0]),dir=String(row[5]??'').trim(),itinerary=String(row[7]??'');
-   const k=id+'|'+lineSearchNorm(dir);
-   if(!directions.has(k))directions.set(k,{code,id,dir,itinerary});
+   const k=id+'|'+lineSearchNorm(dir)+(boarding?'|'+itinerary:'');
+   if(!directions.has(k))directions.set(k,boarding||{code,id,dir,itinerary});
    if(info.kind==='prisma')g.kind='prisma';
   }
  }
@@ -1212,7 +1269,7 @@ function stationSearchDialog(){
  document.body.append(d);return d;
 }
 function stationSearchChoices(g){
- return [...g.lines].sort((a,b)=>lineAlpha(byCod[a[0]],byCod[b[0]])).map(([code,options])=>({code,options:[...options.values()].sort((a,b)=>a.dir.localeCompare(b.dir,'pt-BR',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id,'pt-BR',{numeric:true}))}));
+ return [...g.lines].sort((a,b)=>lineAlpha(byCod[a[0]],byCod[b[0]])).map(([code,options])=>({code,options:terminalOptions(g,code,options).sort((a,b)=>(a.display||a.dir).localeCompare(b.display||b.dir,'pt-BR',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id,'pt-BR',{numeric:true}))})).filter(x=>x.options.length);
 }
 function openStationSearch(key){
  const g=stationSearchIndex().byKey.get(key);if(!g)return;
@@ -1221,7 +1278,7 @@ function openStationSearch(key){
  $('fbStationSearchSubtitle').textContent=g.lines.size+' linha'+(g.lines.size===1?'':'s')+' · Escolha o sentido';
  $('fbStationSearchRows').innerHTML=stationSearchChoices(g).map(({code,options})=>{
   const l=byCod[code];
-  return `<div class="fb-station-line"><div class="fb-station-line-head"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(code)}</span><b>${esc(l.NOME)}</b></div>${options.map(o=>{const index=stationChoiceEntries.push(o)-1,duplicates=options.filter(x=>lineSearchNorm(x.dir)===lineSearchNorm(o.dir)).length>1,dir=String(o.dir||'Horários').replace(/^sentido\s+/i,'');return `<button type="button" class="fb-station-choice" data-a="searchStationLine" data-v="${index}"><span>${o.dir?'Sentido '+esc(dir):'Ver horários'}${duplicates?' · Ponto '+esc(o.id):''}</span>${uiIcon('chevron')}</button>`}).join('')}</div>`;
+  return `<div class="fb-station-line"><div class="fb-station-line-head"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(code)}</span><b>${esc(l.NOME)}</b></div>${options.map(o=>{const index=stationChoiceEntries.push(o)-1,duplicates=options.filter(x=>lineSearchNorm(x.display||x.dir)===lineSearchNorm(o.display||o.dir)).length>1,dir=String(o.dir||'Horários').replace(/^sentido\s+/i,'');return `<button type="button" class="fb-station-choice" data-a="searchStationLine" data-v="${index}"><span>${o.display?esc(o.display):o.dir?'Sentido '+esc(dir):'Ver horários'}${duplicates?' · Ponto '+esc(o.id):''}</span>${uiIcon('chevron')}</button>`}).join('')}</div>`;
  }).join('');
  $('fbStationSearchRows').scrollTop=0;if(!d.open)d.showModal();
 }
@@ -1230,7 +1287,7 @@ function openStationSearchLine(index){
  const row=(stops[x.code]||[]).find(s=>String(s[0])===x.id&&String(s[5]??'').trim()===x.dir&&String(s[7]??'')===x.itinerary);
  if(!row)return;
  const groupKey=row[5]+'|'+row[7],groups=scheduleStopGroups(x.code,times[x.code]||[]);
- const choice=groups.flatMap(g=>g.items).find(i=>{try{return i.id===x.id&&JSON.parse(i.choice)[0]===groupKey}catch{return false}})?.choice||JSON.stringify([groupKey,0,x.id]);
+ const choice=x.choice||groups.flatMap(g=>g.items).find(i=>{try{return i.id===x.id&&JSON.parse(i.choice)[0]===groupKey}catch{return false}})?.choice||JSON.stringify([groupKey,0,x.id]);
  $('fbStationSearch')?.close();
  openLine(x.code,x.id);
  if(cur?.l?.COD===x.code)act.sstop(x.id,{selectedOptions:[{dataset:{choice}}]});
@@ -1433,8 +1490,10 @@ function currentStopLabel(){
  return st?stopShortAddress(st[1]).main:compactStopName((times[cur.l.COD]||[]).find(x=>x[3]===cur.stop)?.[1]||'Parada selecionada');
 }
 function schedulePickerButton(){
- const dir=String(cur.dir||'').replace(/^sentido\s+/i,'');
- return `<button type="button" class="fb-stop-select" data-a="openStopPicker" aria-haspopup="dialog"><span><small>Parada de embarque</small><b>${esc(currentStopLabel())}</b>${dir?`<small>Sentido ${esc(dir)}</small>`:''}</span>${uiIcon('chevron')}</button>`;
+ const row=(stops[cur.l.COD]||[]).find(r=>String(r[0])===String(cur.stop)&&String(r[5]??'')===String(cur.dir||''));
+ const g=row&&stationSearchIdentity(row),option=g?.type==='terminal'?stationSearchChoices(stationSearchIndex().byKey.get(g.key)||{lines:new Map(),type:'terminal'}).find(x=>x.code===cur.l.COD)?.options.find(o=>o.id===String(cur.stop)&&o.dir===String(cur.dir||'').trim()):null;
+ const dir=option?.display||(cur.dir?'Sentido '+String(cur.dir).replace(/^sentido\s+/i,''):'');
+ return `<button type="button" class="fb-stop-select" data-a="openStopPicker" aria-haspopup="dialog"><span><small>Parada de embarque</small><b>${esc(currentStopLabel())}</b>${dir?`<small>${esc(dir)}</small>`:''}</span>${uiIcon('chevron')}</button>`;
 }
 let pickerLine='',pickerGroups=[],pickerEntries=[];
 function pickerDialog(){
@@ -1454,9 +1513,17 @@ function renderStopPicker(){
  return `<button class="fb-picker-stop ${selected?'selected':''}" data-a="chooseScheduleStop" data-v="${index}" type="button"><span>${uiIcon('pin')}</span><span class="fb-picker-address"><b>${esc(ad.main)}</b>${ad.sub?`<small>${esc(ad.sub)}</small>`:''}</span>${Number.isFinite(d)?`<small class="fb-picker-distance">${esc(fD(d))}${it.id===closest?' · mais próxima':''}</small>`:''}${selected?uiIcon('check'):''}</button>`
  }).join('')}).join('')+(total?'':'<p class="m fb-picker-empty">Nenhuma parada corresponde à busca.</p>')+`<button type="button" class="fb-picker-stop" data-a="chooseScheduleStop" data-v="-1"><span>${uiIcon('clock')}</span><b>Todos os terminais (saídas)</b></button>`;
 }
+function boardingPickerGroups(code,groups){
+ return groups.map(g=>({...g,items:g.items.filter(it=>{
+  let key;try{key=JSON.parse(it.choice)[0]}catch{return true}
+  if(key==='tabela')return true;
+  const row=(stops[code]||[]).find(x=>String(x[0])===it.id&&String(x[5]??'')+'|'+String(x[7]??'')===key);
+  return !row||stationSearchIdentity(row)?.type!=='terminal'||!!terminalBoardingInfo(code,it.id,row[5],row[7]);
+ })})).filter(g=>g.items.length);
+}
 function openStopPicker(){
  if(!cur?.l||cur.l.METRO)return;
- const d=pickerDialog();pickerLine=cur.l.COD;pickerGroups=scheduleStopGroups(pickerLine,times[pickerLine]||[]);pickerEntries=pickerGroups.flatMap(g=>g.items);
+ const d=pickerDialog();pickerLine=cur.l.COD;pickerGroups=boardingPickerGroups(pickerLine,scheduleStopGroups(pickerLine,times[pickerLine]||[]));pickerEntries=pickerGroups.flatMap(g=>g.items);
  $('fbStopPickerLine').textContent=pickerLine+' · '+cur.l.NOME;$('fbStopPickerQuery').value='';
  $('fbStopPickerDirections').innerHTML=`<label for="fbStopDirection">Sentido</label><select id="fbStopDirection"><option value="">Todos os sentidos</option>${pickerGroups.map((g,i)=>`<option value="${i}">${esc(g.label)}</option>`).join('')}</select>`;
  const j=pickerGroups.findIndex(g=>g.items.some(x=>x.choice===cur.scheduleChoice));if(j>=0)$('fbStopDirection').value=String(j);
@@ -1658,7 +1725,16 @@ function buildStops(){
  allStops=[...m.values()];transferStops=[...all.values()];
 }
 const dist=(a,b)=>Math.hypot((a[1]-b[1])*Math.cos(a[0]*Math.PI/180)*111320,(a[0]-b[0])*110540);
-function nextAt(c,id){const live=window.TixBusArrivalRows?.(c,id,'')?.[0];if(live)return live.time+' ('+live.minutes+'min)';const n=nowMin(),d=todayDay();let b=1e9;for(const t of times[c]||[])if(t[3]===id&&t[2]===d){const m=toMin(t[0]);if(m>=n&&m<b)b=m}if(b<1e9)return fmt(b)+` (${b-n}min)`;const x=fc(c,id,d).find(y=>y[0]>=n);return x?`${fmt(x[0])} (${x[0]-n}min)`:'—'}
+// A previsão mantém o identificador da plataforma real, inclusive dentro de terminais.
+function nearArrival(c,id,n=nowMin(),day=todayDay(),dir=''){
+ const live=window.TixBusArrivalRows?.(c,id,dir)?.[0];
+ if(live&&Number.isFinite(Number(live.minutes))&&Number(live.minutes)>=0&&live.time)return {id,minutes:Number(live.minutes),text:live.time+' ('+live.minutes+'min)'};
+ let b=Infinity;for(const t of times[c]||[])if(t[3]===id&&t[2]===day){const m=toMin(t[0]);if(m>=n&&m<b)b=m}
+ if(Number.isFinite(b))return {id,minutes:b-n,text:fmt(b)+' ('+(b-n)+'min)'};
+ const x=fc(c,id,day,dir).find(y=>y[0]>=n);
+ return x?{id,minutes:x[0]-n,text:fmt(x[0])+' ('+(x[0]-n)+'min)'}:{id,minutes:Infinity,text:'—'};
+}
+function nextAt(c,id){return nearArrival(c,id).text}
 function locate(){if(!navigator.geolocation){$('nearTop').innerHTML='<p class=m>Localização indisponível neste aparelho.</p>';return}navigator.geolocation.getCurrentPosition(p=>{me=[p.coords.latitude,p.coords.longitude];meAcc=Number.isFinite(p.coords.accuracy)?p.coords.accuracy:Infinity;meAt=p.timestamp||Date.now();showNear()},()=>{$('nearTop').innerHTML='<div class="m">Não consegui sua localização. Ative o GPS e permita o acesso ao app.</div><button class="chip" data-a="locate">tentar de novo</button>'},{enableHighAccuracy:true,timeout:12000})}
 function nxt(c,id,w){const n=nowMin(),d=todayDay();let b=1e9,p='';for(const t of times[c]||[])if(t[3]===id&&t[2]===d){const m=toMin(t[0]);if(m>=n+w&&m<b){b=m;p=t[1]}}if(b<1e9)return{m:b-n,est:0,dir:p?'saída de '+p:''};const x=fc(c,id,d).find(y=>y[0]>=n+w);return x?{m:x[0]-n,est:1,dir:'→ '+x[1]}:null}
 function nearStopArt(s){return `<img class="near-stop-art" src="${STOP_ICON_ASSETS[stopKind(s)]}" alt="" width="64" height="64" decoding="async">`}
@@ -1670,13 +1746,44 @@ const kindOf=c=>{const k=byCod[c].CATEGORIA_SERVICO;if(k==='JARDINEIRA'||k==='SE
 function kinds(){const g={};for(const s of allStops){const d=dist(me,[s.lat,s.lng]);for(const k of new Set([...s.lines].map(kindOf).filter(Boolean)))if(!g[k]||d<g[k].d)g[k]={s,d}}
 return`<div class="m" style="margin:4px 0">📍 Parada mais próxima de você, por tipo de ônibus</div>`+KS.filter(k=>g[k]).map(k=>{const{s,d}=g[k],lz=[...s.lines].filter(c=>kindOf(c)===k).slice(0,4).join(', ');return`<div class="stp near-kind-row" data-a="see" data-v="${s.id}">${nearStopArt(s)}<div class="near-stop-info"><b>${KI[k]} ${k}</b> · ${esc(displayStopName(s.name))}<div class="m">${d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km'} · linhas ${esc(lz)}</div></div></div>`}).join('')}
 function nearTop(){$('nearTop').innerHTML='<div class="fb-near-heading"><div><h2>Paradas próximas</h2><small>Ordenadas pela distância</small></div><button class="chip" data-a="locate">📍 Atualizar</button></div>'}
-function showNear(){nearTop();const a=allStops.map(s=>({s,d:dist(me,[s.lat,s.lng])})).sort((x,y)=>x.d-y.d).slice(0,10);
-$('nearBox').innerHTML=a.map(({s,d})=>`<div class="card" style="display:block"><div class="near-stop-head">${nearStopArt(s)}<div class="near-stop-info"><div class="n near-stop-title ${stopKind(s)!=='chap'?'station':''}">${esc(stationNearLabel(s))}</div><div class="m near-stop-actions"><span class="ok">${d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km'}</span><button type="button" class="near-map-link" data-a="see" data-v="${esc(s.id)}">Ver no mapa</button>${photoButton(s.id)}</div></div></div><div class="chips near-arrivals">${[...s.lines].slice(0,8).map(c=>`<button class="chip" data-a="line" data-v="${c}" data-s="${s.id}"><b style="color:${lc(byCod[c])}">${c}</b> ${nextAt(c,s.id)}</button>`).join('')}</div></div>`).join('')}
+// Agrupa somente os terminais por identidade oficial de nome, antes de limitar a lista.
+ // Estações-tubo, estações prisma e paradas comuns mantêm cada ponto/sentido separado.
+function nearbyPlaceGroups(points,position){
+ const groups=new Map();
+ for(const s of points){
+  if(s.lat==null||s.lng==null||!Number.isFinite(Number(s.lat))||!Number.isFinite(Number(s.lng)))continue;
+  const d=dist(position,[s.lat,s.lng]),identity=stationSearchIdentity([s.id,s.name,s.lat,s.lng,'','',s.type]);
+  const terminal=identity?.type==='terminal',key=terminal?identity.key:'stop|'+s.id;
+  let g=groups.get(key);
+  if(!g){g={key,terminal,s,d,platforms:[]};groups.set(key,g)}
+  g.platforms.push({s,d});
+  if(d<g.d){g.s=s;g.d=d}
+ }
+ return [...groups.values()].sort((a,b)=>a.d-b.d);
+}
+function nearbyPlaceArrivals(group,n=nowMin(),day=todayDay()){
+ if(!group.terminal)return [...group.s.lines].slice(0,8).map(code=>({code,...nearArrival(code,group.s.id,n,day)}));
+ const best=new Map(),station=stationSearchIndex().byKey.get(group.key);
+ if(!station)return [];
+ const platforms=new Map(group.platforms.map(({s,d})=>[String(s.id),{s,d}]));
+ for(const {code,options} of stationSearchChoices(station))for(const o of options){
+  const p=platforms.get(o.id);if(!p||!p.s.lines.has(code))continue;
+  const a={code,d:p.d,choice:o.choice,...nearArrival(code,o.id,n,day,o.dir)},old=best.get(code);
+  if(!old||a.minutes<old.minutes||(a.minutes===old.minutes&&a.d<old.d))best.set(code,a);
+ }
+ return [...best.values()].sort((a,b)=>a.minutes-b.minutes||a.code.localeCompare(b.code,'pt-BR',{numeric:true}));
+}
+function showNear(){
+ nearTop();const a=nearbyPlaceGroups(allStops,me).slice(0,10),n=nowMin(),day=todayDay();
+ $('nearBox').innerHTML=a.map(g=>{const {s,d}=g,arr=nearbyPlaceArrivals(g,n,day);
+ return `<div class="card" style="display:block"><div class="near-stop-head">${nearStopArt(s)}<div class="near-stop-info"><div class="n near-stop-title ${stopKind(s)!=='chap'?'station':''}">${esc(stationNearLabel(s))}</div><div class="m near-stop-actions"><span class="ok">${d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km'}</span><button type="button" class="near-map-link" data-a="see" data-v="${esc(s.id)}">Ver no mapa</button>${photoButton(s.id)}</div></div></div><div class="chips near-arrivals">${arr.map(({code,id,text,choice})=>`<button class="chip" data-a="line" data-v="${esc(code)}" data-s="${esc(id)}"${choice?` data-choice="${esc(choice)}"`:''}><b style="color:${lc(byCod[code])}">${esc(code)}</b> ${esc(text)}</button>`).join('')}</div>${g.terminal?`<div class="near-arrivals" style="margin-top:8px"><button type="button" class="chip" data-a="searchStation" data-v="${esc(g.key)}">Ver todos os sentidos</button></div>`:''}</div>`
+ }).join('')
+}
 const act={async report(v,e){const k=e.dataset.k,field=e.closest('.arrival').querySelector('.realTime'),m=Number(k.split('|')[5]),actual=toMin(field.value),delay=actual-m;const show=(state,msg)=>{feedbackStatus.set(k,{state,msg});const el=e.closest('.arrival')?.querySelector('.fb-result');if(el)el.innerHTML=feedbackVisual(k,null)};if(!field.value||!Number.isFinite(actual)||actual>nowMin()||delay>60||delay< -10){show('error','Confira o horário: não pode ser futuro, mais de 10 min adiantado ou 60 min atrasado.');return}if(cloudBusy)return;cloudBusy=true;e.disabled=true;const original=e.textContent;e.textContent='Enviando…';show('wait','Aguardando confirmação do servidor…');try{await sendCloud(k,actual,e.dataset.est==='1');const msg='Horário '+fmt(actual)+' sincronizado · '+(delay===0?'No horário':Math.abs(delay)+' min '+(delay>0?'de atraso':'adiantado'));show('ok',msg);const a=reports(),idx=a.findIndex(r=>r.key===k),record={key:k,actual,delay,synced:true};if(idx>=0)a[idx]=record;else a.push(record);try{ls.s('fb-reports',JSON.stringify(a.slice(-500)))}catch(_){}e.textContent='✓ Horário enviado com sucesso';}catch(err){show(err.message==='cancelled'?'neutral':'error',err.message==='cancelled'?'Correção cancelada.':err.status===400?'Horário inválido ou fora da margem aceita.':err.status===401||err.status===403?'Sem autorização para enviar ou corrigir.':err.message==='correction unavailable'?'Correção indisponível para este registro.':'Não foi possível confirmar o envio. Tente novamente.');e.textContent=original}finally{cloudBusy=false;e.disabled=false}},pin(){const p=selectedPin();if(!p)return;const remove=isPinned();updatePinned(p,remove);toast(remove?'Ponto removido dos favoritos':'Ponto salvo em Favoritas');renderFav();body()},
 moreLines(){lineLimit+=80;renderList()},openStopPicker,closeStopPicker(){pickerDialog().close()},chooseScheduleStop,
 openPinnedStop(v){const p=resolvePinned(v);if(!p)return;openLine(p.code,p.stop);if(p.choice)act.sstop(p.stop,{selectedOptions:[{dataset:{choice:p.choice}}]});else if(p.dir){cur.dir=p.dir;draw(false);body()}},
 removePinnedStop(v){const p=resolvePinned(v);if(p){updatePinned(p,true);renderFav();if(cur&&cur.l.COD===p.code&&$('sheet').classList.contains('on'))body();toast('Ponto removido dos favoritos')}},vote(v,e){if(e.disabled||ls.g('cb-vote:'+e.dataset.k))return;ls.s('cb-vote:'+e.dataset.k,v);toast('Obrigado pela confirmação!');body()},theme(){const d=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=d?'dark':'light';syncThemeButton();ls.s('cb-theme',d?'dark':'light')},
-go:(v)=>go(v),locate,cfg(){renderCfg();$('cfg').classList.add('on')},cfgx(){$('cfg').classList.remove('on')},line:(v,e)=>{$('cfg').classList.remove('on');openLine(v,e.dataset.s)},
+go:(v)=>go(v),locate,cfg(){renderCfg();$('cfg').classList.add('on')},cfgx(){$('cfg').classList.remove('on')},line:(v,e)=>{$('cfg').classList.remove('on');openLine(v,e.dataset.s);if(e.dataset.choice&&cur?.l?.COD===v)act.sstop(e.dataset.s,{selectedOptions:[{dataset:{choice:e.dataset.choice}}]})},
 fav(v){fav.has(v)?fav.delete(v):fav.add(v);ls.s('cb-fav',JSON.stringify([...fav]));toast(fav.has(v)?'Linha favoritada':'Removida dos favoritos');if(cur)sheetHead(),body();renderList()},
 close(){$('sheet').className='';cur=null;go('Lines')},big(){const s=$('sheet');setSheetExpanded(!s.classList.contains('big'))},
 tab(v){if(v==='p'&&!me&&!cur.asked){cur.asked=1;act.locline()}cur.tab=v;if(v==='r'&&hasLineDiagram(cur.l))setSheetExpanded(true);sheetHead();body()},diagramVariant(v){if(!cur||cur.tab!=='r'||!hasLineDiagram(cur.l))return;cur.diagramKey=v;body()},diagramScroll(v){const e=$('sb')?.querySelector('.fb-diagram-scroll');if(e)e.scrollBy({left:Number(v)*Math.max(110,e.clientWidth-70),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})},diagramJump(){centerDiagram(true)},day(v){cur.day=v;body();document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))},
