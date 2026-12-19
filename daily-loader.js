@@ -1,0 +1,89 @@
+/* TIXBUS daily static data. The server downloads from URBS once per day; the
+   browser only reads the server's snapshot and keeps a last validated patch. */
+(()=>{
+ 'use strict';
+ const BASELINE='2026-12-16',DB='tixbus-static-v1',STORE='snapshot';
+ const day=()=>{const x=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));return x.year+'-'+x.month+'-'+x.day};
+ function openDB(){return new Promise((resolve,reject)=>{if(!window.indexedDB)return reject(Error('no_idb'));const req=indexedDB.open(DB,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE)};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('blocked'))})}
+ async function read(){let db;try{db=await openDB();return await new Promise((resolve,reject)=>{const r=db.transaction(STORE).objectStore(STORE).get('current');r.onsuccess=()=>resolve(r.result||{});r.onerror=()=>reject(r.error)})}catch{return{}}finally{db?.close()}}
+ async function write(v){let db;try{db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(v,'current');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});return true}catch{return false}finally{db?.close()}}
+ const timeout=(ms,value)=>new Promise(r=>setTimeout(()=>r(value),ms));
+ const dateLabel=d=>{const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:''};
+ const dateOK=d=>typeof d==='string'&&/^20\d{2}-\d{2}-\d{2}$/.test(d);
+ const acceptable=m=>m&&/^[a-f0-9]{64}$/.test(m.version||'')&&m.path==='gtfs-'+m.version+'.zip'&&dateOK(m.feed_date)&&m.feed_date>=BASELINE&&m.feed_date<=day()&&Number(m.bytes)>0&&Number(m.bytes)<=31457280;
+ const status=(txt)=>{const el=document.getElementById('fbDailyStatus');if(el)el.textContent=txt};
+ const safeCatalog=meta=>meta?.catalog&&Array.isArray(meta.catalog.lines)&&meta.catalog.lines.length>=100&&meta.catalog.lines.length<=1000?meta.catalog:null;
+ function applyCatalog(data,catalog){
+  const entries=new Map((catalog?.lines||[]).map(x=>[String(x.COD),x]));
+  const allowed=new Set(['EXPRESSO','LIGEIRÃO','LINHA DIRETA','TRONCAL','INTERBAIRROS','CONVENCIONAL','ALIMENTADOR','MADRUGUEIRO','JARDINEIRA']);
+  const validColors=new Set(['VERMELHA','AZUL','PRATA','LARANJA','VERDE','AMARELA','MADRUGUEIRO','TURISMO','VINHO']);
+  let count=0;
+  for(const l of data[0]){
+   if(l.METRO)continue;const n=entries.get(l.COD);if(!n||typeof n.NOME!=='string'||!n.NOME.trim())continue;
+   l.NOME=n.NOME.replace(/[<>\u0000-\u001F]/g,'').slice(0,160);if(['S','N','F'].includes(n.SOMENTE_CARTAO))l.SOMENTE_CARTAO=n.SOMENTE_CARTAO;
+   if(allowed.has(n.CATEGORIA_SERVICO))l.CATEGORIA_SERVICO=n.CATEGORIA_SERVICO;
+   if(l.CATEGORIA_SERVICO==='MADRUGUEIRO')l.NOME_COR='MADRUGUEIRO';else if(validColors.has(n.NOME_COR))l.NOME_COR=n.NOME_COR;
+   count++;
+  }return count;
+ }
+ function applyPatch(data,p){
+  if(!p||typeof p!=='object')return 0;
+  const [lines,shapes,stops,times]=data,allowedCodes=new Set(lines.filter(l=>!l.METRO).map(l=>l.COD)),touched=new Set();
+  const validPt=x=>Array.isArray(x)&&x.length===2&&Number.isFinite(x[0])&&Number.isFinite(x[1])&&x[0]>-25.95&&x[0]<-25.05&&x[1]>-49.85&&x[1]<-48.85;
+  for(const [code,byDay] of Object.entries(p.updates||{})){
+    if(!allowedCodes.has(code)||!stops[code]||!byDay||typeof byDay!=='object')continue;
+    const ids=new Set(stops[code].map(s=>s[0]));let v=times[code]||[];
+    for(const [d,rows] of Object.entries(byDay)){if(!['1','2','3'].includes(d)||!Array.isArray(rows)||!rows.length||rows.length>100000||!rows.every(r=>Array.isArray(r)&&r.length===5&&r[2]===d&&ids.has(r[3])&&/^\d\d:[0-5]\d$/.test(r[0])))continue;v=v.filter(r=>r[2]!==d).concat(rows);touched.add(code)}
+    times[code]=v;
+  }
+  for(const [code,rows] of Object.entries(stops)){if(!allowedCodes.has(code))continue;for(const s of rows){const pt=p.pointUpdates?.[s[0]];if(validPt(pt)){s[2]=pt[0];s[3]=pt[1]}}}
+  for(const [code,dict] of Object.entries(p.shapeUpdates||{})){if(!allowedCodes.has(code)||!shapes[code])continue;for(const [id,route] of Object.entries(dict)){if(shapes[code][id]&&Array.isArray(route)&&route.length>1&&route.length<=20000&&route.every(validPt))shapes[code][id]=route}}
+  window.FootixDailyTouched=touched;return touched.size;
+ }
+ function show(meta,cache,n,catalogCount){
+  const label=dateLabel(meta?.checked_at),date=dateLabel(meta?.manifest?.feed_date),cat=dateLabel(cache?.catalog?.checked_at);
+  const base=catalogCount?'Cadastro URBS '+(cat||label||'sincronizado'):'Cadastro local';
+  if(n)return status(base+' · GTFS '+dateLabel(cache?.feedDate)+' · '+n+' linhas atualizadas; demais preservadas.');
+  if(date&&meta.manifest.feed_date<BASELINE)return status(base+' · GTFS oficial de '+date+'; horários mais recentes preservados.');
+  if(meta?.status==='blocked')return status(base+' · Sincronização pausada pelo servidor; base preservada.');
+  if(!meta)return status(base+' · Base local disponível.');
+  status(base+' · Horários da última base validada. '+(label?'Consulta '+label+'.':''));
+ }
+ async function fetchMeta(config){
+  try{const r=await fetch(config.url+'/functions/v1/urbs-static',{headers:{apikey:config.key},credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)return null;const m=await r.json();return m&&typeof m==='object'?m:null}catch{return null}
+ }
+ function workerPatch(args){
+  return new Promise((resolve,reject)=>{let worker,t;try{worker=new Worker('./gtfs-worker.js',{type:'module'});t=setTimeout(()=>{worker.terminate();reject(Error('worker_timeout'))},90000);worker.onmessage=e=>{clearTimeout(t);worker.terminate();e.data?.ok?resolve(e.data.patch):reject(Error(e.data?.status||'invalid_gtfs'))};worker.onerror=()=>{clearTimeout(t);worker.terminate();reject(Error('worker_error'))};worker.postMessage(args)}catch(e){clearTimeout(t);worker?.terminate();reject(e)}})
+ }
+ async function refresh(config,cache,metaPromise,applied){
+  try{
+   const meta=await metaPromise;if(!meta)return;
+   const catalog=safeCatalog(meta);if(catalog){cache.catalog=catalog;await write(cache)}
+   const m=meta.manifest;
+   if(!acceptable(m)||(cache.feedDate&&m.feed_date<cache.feedDate))return;
+   if(cache.version===m.version&&cache.date===day()&&cache.patch)return;
+   // Do not process a large archive until after the app has opened.
+   const base=JSON.parse(document.getElementById('data').textContent);
+   const url=config.url+'/storage/v1/object/public/tixbus-gtfs/'+m.path;
+   const patch=await workerPatch({url,version:m.version,date:day(),base});
+   if(!patch?.stats||!Number.isFinite(patch.stats.matchedLines)||!patch.stats.matchedLines)return;
+   // Persist a complete validated patch before advertising the update.
+   const next={...cache,version:m.version,feedDate:m.feed_date,date:day(),patch};
+   if(await write(next))status('Base URBS atualizada · '+patch.stats.matchedLines+' linhas conciliadas. Será usada na próxima abertura.');
+  }catch{/* The previously validated data is retained. */}
+ }
+ window.FootixDailyBase={
+  async prepare(data,config){
+   const cache=await Promise.race([read(),timeout(500,{})]);const metaPromise=fetchMeta(config);
+   const meta=await Promise.race([metaPromise,timeout(2200,null)]);const catalog=safeCatalog(meta)||cache.catalog;
+   if(catalog)cache.catalog=catalog;
+   const catalogCount=applyCatalog(data,catalog);
+   let n=0;if(cache.patch&&dateOK(cache.feedDate)&&cache.feedDate>=BASELINE&&cache.feedDate<=day())n=applyPatch(data,cache.patch);
+   show(meta,cache,n,catalogCount);
+   // Refresh is asynchronous and only applies new schedules on the next opening,
+   // so a route already in use never changes under a passenger.
+   setTimeout(()=>refresh(config,cache,metaPromise,n),0);
+   return data;
+  }
+ };
+})();
