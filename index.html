@@ -1064,7 +1064,7 @@ button.fb-picker-stop{width:100%;display:flex;align-items:center;gap:10px;text-a
 
 
 <dialog id="fbAccountDialog" aria-labelledby="fbAccountTitle"><header><h2 id="fbAccountTitle">Minha conta</h2><button type="button" class="ib" data-a="fbAccountClose" aria-label="Fechar">×</button></header><div id="fbAccountBody"></div><div id="fbAuthStatus" role="status" aria-live="polite"></div></dialog>
-<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.17 · AMEP/Mobilibus: base de horários e itinerários consultada em 19/12/2026</div></footer></section>
+<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.18 · AMEP/Mobilibus: base de horários e itinerários consultada em 19/12/2026</div></footer></section>
 <section class="view" id="vMap"><div id="map"></div><button type="button" id="fbLineFit" data-a="lineFit" hidden aria-label="Mostrar todo o percurso e paradas da linha">Ver linha inteira</button><div id="nav3map" hidden aria-label="Mapa de navegação"></div><div id="tripNav" hidden></div><div id="sheet"></div><button id="rtBack" data-a="go" data-v="Route">🧭 Voltar à rota</button><div id="fbAreaControls" hidden><button type="button" id="fbAreaSearch">Paradas nesta área</button><select id="fbAreaRadius" aria-label="Raio da busca de paradas"><option value="100">100 m</option><option value="250" selected>250 m</option><option value="500">500 m</option></select><button type="button" id="fbAreaClear" aria-label="Limpar busca de paradas" hidden>×</button><div id="fbAreaStatus" role="status"></div></div></section>
 <section class="view" id="vNear"><div id="nearTop"><div class="m">📍 Localizando paradas próximas…</div></div><div id="nearBox" class="m"></div></section>
 <section class="view" id="vRoute"></section>
@@ -2041,79 +2041,15 @@ function resizeLineMarkers(){
  const z=map.getZoom();
  for(const m of Object.values(mk)){if(!m.fbKind||!markers.hasLayer(m))continue;const sz=lineStopSize(m.fbKind,z);if(m.fbSize!==sz){m.setIcon(stopIcon(m.fbKind,sz));m.fbSize=sz}}
 }
-// Initial service-line viewport: center the neighborhood of the selected boarding stop.
-// The official municipal polygon dataset is public, requested once as a whole and cached.
-// No user coordinates are sent to the neighborhood service.
-const FB_BAIRRO_URL='https://geocuritiba.ippuc.org.br/server/rest/services/GeoCuritiba/Publico_GeoCuritiba_MapaCadastral/MapServer/2/query';
-const FB_BAIRRO_CACHE='tixbus-ippuc-bairros-v1',FB_BAIRRO_AGE=7*86400000;
-let fbBairroData=null,fbBairroPending=null,fbBairroRetryAt=0,fbBairroLayer=null,fbBairroAttribution=false,fbBairroApplying=false;
-const FB_BAIRRO_ATTR='Limites de bairros: IPPUC/GeoCuritiba';
-function fbBairroFeatures(data){
- if(data?.type!=='FeatureCollection'||!Array.isArray(data.features))return null;
- const result=[];
- for(const f of data.features){
-  if(!f||!['Polygon','MultiPolygon'].includes(f.geometry?.type)||!Array.isArray(f.geometry.coordinates))continue;
-  const polygons=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;
-  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity,valid=true;
-  for(const polygon of polygons){
-   if(!Array.isArray(polygon)||!polygon.length){valid=false;break}
-   for(const ring of polygon){
-    if(!Array.isArray(ring)||ring.length<4){valid=false;break}
-    for(const p of ring){
-     if(!Array.isArray(p)||!Number.isFinite(p[0])||!Number.isFinite(p[1])||p[0]<-50||p[0]>-48||p[1]<-26||p[1]>-24){valid=false;break}
-     minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minY=Math.min(minY,p[1]);maxY=Math.max(maxY,p[1]);
-    }
-   }
-  }
-  if(valid&&Number.isFinite(minX)&&maxX>minX&&maxY>minY)result.push({f,polygons,bounds:[minX,minY,maxX,maxY]});
- }
- // Avoid treating a partial response as all neighborhoods.
- return result.length>=70&&result.length<=100?result:null;
+// Initial street-level framing, centered on the boarding stop and corrected
+// for the bottom sheet. No municipal polygon requests or boundary overlay.
+let fbBairroApplying=false;
+function fbBairroClear(){/* retained for existing line/navigation lifecycle calls; no overlay */}
+function fbBairroCancel(mode='manual',clear=false){
+ if(cur){cur.mapFraming=mode;cur.bairroRequest=(cur.bairroRequest||0)+1}
 }
-function fbBairroCached(){
- if(fbBairroData)return fbBairroData;
- try{
-  const item=JSON.parse(localStorage.getItem(FB_BAIRRO_CACHE)||'null');
-  if(item&&Number.isFinite(item.ts)&&Date.now()-item.ts<=FB_BAIRRO_AGE){
-   const data=fbBairroFeatures(item.data);if(data)fbBairroData=data;
-  }
- }catch{}
- return fbBairroData;
-}
-function fbBairroLoad(){
- const cached=fbBairroCached();if(cached)return Promise.resolve(cached);
- if(fbBairroPending)return fbBairroPending;
- if(Date.now()<fbBairroRetryAt)return Promise.resolve(null);
- const params=new URLSearchParams({where:'1=1',outFields:'codigo,nome',returnGeometry:'true',outSR:'4326',f:'geojson',geometryPrecision:'5',maxAllowableOffset:'0.0001'});
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
- fbBairroPending=fetch(FB_BAIRRO_URL+'?'+params.toString(),{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'})
- .then(r=>{if(!r.ok)throw Error('Bairros indisponíveis');return r.json()})
- .then(data=>{
-  const parsed=fbBairroFeatures(data);if(!parsed)throw Error('Limites incompletos');
-  fbBairroData=parsed;
-  try{localStorage.setItem(FB_BAIRRO_CACHE,JSON.stringify({ts:Date.now(),data}))}catch{}
-  return parsed;
- })
- .catch(()=>{fbBairroRetryAt=Date.now()+10*60000;return null})
- .finally(()=>{clearTimeout(timer);fbBairroPending=null});
- return fbBairroPending;
-}
-function fbBairroInsideRing(x,y,ring){
- let inside=false;
- for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-  const a=ring[j],b=ring[i],dx=b[0]-a[0],dy=b[1]-a[1],px=x-a[0],py=y-a[1],l2=dx*dx+dy*dy;
-  if(l2>0&&Math.abs(dx*py-dy*px)<1e-10&&px*dx+py*dy>=-1e-10&&px*dx+py*dy<=l2+1e-10)return true;
-  if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])inside=!inside;
- }
- return inside;
-}
-function fbBairroFind(data,lat,lng){
- for(const item of data||[]){
-  const [x0,y0,x1,y1]=item.bounds;
-  if(lng<x0||lng>x1||lat<y0||lat>y1)continue;
-  for(const poly of item.polygons)if(fbBairroInsideRing(lng,lat,poly[0])&&!poly.slice(1).some(r=>fbBairroInsideRing(lng,lat,r)))return item;
- }
- return null;
+function fbBairroUserMoved(){
+ if(!fbBairroApplying&&lineMapActive()&&cur.mapFraming==='near')fbBairroCancel();
 }
 function fbBairroStop(target){
  const id=target?.l?.METRO?target.amepStop:target?.stop;
@@ -2124,61 +2060,28 @@ function fbBairroStop(target){
  if(row&&Number.isFinite(row[2])&&Number.isFinite(row[3]))return {id:String(id),lat:row[2],lng:row[3]};
  return null;
 }
-function fbBairroClear(){
- if(fbBairroLayer){fbBairroLayer.remove();fbBairroLayer=null}
- if(fbBairroAttribution&&map?.attributionControl){map.attributionControl.removeAttribution(FB_BAIRRO_ATTR);fbBairroAttribution=false}
-}
-function fbBairroCancel(mode='manual',clear=false){
- if(cur){cur.mapFraming=mode;cur.bairroRequest=(cur.bairroRequest||0)+1}
- if(clear)fbBairroClear();
-}
-function fbBairroUserMoved(){
- if(!fbBairroApplying&&lineMapActive()&&cur.mapFraming==='near')fbBairroCancel();
-}
-function fbBairroAreaBounds(p,area){
- if(area){
-  const [x0,y0,x1,y1]=area.bounds;return L.latLngBounds([[y0,x0],[y1,x1]]);
- }
- // Outside Curitiba, or when the official service is unavailable, show an
- // approximate neighborhood-sized view, without drawing a fictitious boundary.
- const radius=950,latDelta=radius/111195,lngDelta=radius/(111195*Math.cos(p.lat*Math.PI/180));
- return L.latLngBounds([[p.lat-latDelta,p.lng-lngDelta],[p.lat+latDelta,p.lng+lngDelta]]);
-}
-function fbBairroApply(target,p,area){
- if(cur!==target||target.mapFraming!=='near'||!lineMapActive()||$('sheet').classList.contains('big'))return false;
- map.invalidateSize({pan:false,animate:false});
- const sp=lineMapSpace();if(sp.w<10||sp.visible<10)return false;
- fbBairroApplying=true;
- try{
-  fbBairroClear();
-  if(area){
-   fbBairroLayer=L.geoJSON(area.f,{interactive:false,style:{color:'#526c86',weight:2.4,opacity:.9,dashArray:'6 5',fillColor:'#6489ad',fillOpacity:.045}}).addTo(map);
-   fbBairroLayer.bringToBack();
-   if(map.attributionControl){map.attributionControl.addAttribution(FB_BAIRRO_ATTR);fbBairroAttribution=true}
-  }
-  map.closePopup();
-  map.fitBounds(fbBairroAreaBounds(p,area),{paddingTopLeft:[sp.x,sp.y],paddingBottomRight:[sp.x,sp.covered+sp.y],maxZoom:16,animate:false});
-  resizeLineMarkers();syncLineMapControl();
-  target.bairroApplied=area?.f?.properties?.nome||'';
-  return true;
- }finally{fbBairroApplying=false}
+function fbInitialStreetZoom(space){
+ // At Curitiba's latitude, z16 has a ~2.2 m/px scale. On broad desktop
+ // displays use z17 to keep blocks, stop markers and moving buses legible.
+ return space.w>=1000&&space.visible>=220?17:16;
 }
 function fitLineNeighborhood(target=cur){
  if(!target||target!==cur||target.mapFraming!=='near'||!lineMapActive()||$('sheet').classList.contains('big'))return false;
  const p=fbBairroStop(target);if(!p)return false;
- const request=(target.bairroRequest||0)+1;target.bairroRequest=request;
- const cached=fbBairroCached();
- const found=fbBairroFind(cached,p.lat,p.lng);
- const applied=fbBairroApply(target,p,found);
- // Public municipal dataset is relevant only in Curitiba, not remote AMEP stops.
- if(!cached&&p.lat>=-25.65&&p.lat<=-25.30&&p.lng>=-49.43&&p.lng<=-49.18){
-  fbBairroLoad().then(data=>{
-   if(cur!==target||target.bairroRequest!==request||target.mapFraming!=='near'||!data)return;
-   const latest=fbBairroStop(target);if(!latest||latest.id!==p.id)return;
-   const area=fbBairroFind(data,p.lat,p.lng);if(area)fbBairroApply(target,p,area);
-  });
- }
- return applied;
+ map.invalidateSize({pan:false,animate:false});
+ const sp=lineMapSpace();if(sp.w<10||sp.visible<10)return false;
+ const zoom=fbInitialStreetZoom(sp);
+ fbBairroApplying=true;
+ try{
+  // Move the Leaflet map center below the selected point by half the area
+  // covered by the panel, so the stop appears in the visible map's center.
+  const projected=map.project([p.lat,p.lng],zoom).add([0,Math.round(sp.covered/2)]);
+  const center=map.unproject(projected,zoom);
+  map.closePopup();
+  map.setView(center,zoom,{animate:false});
+  resizeLineMarkers();syncLineMapControl();
+  return true;
+ }finally{fbBairroApplying=false}
 }
 function fbBairroInitialFit(target){
  if(!fitLineNeighborhood(target)){
