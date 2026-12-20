@@ -1052,7 +1052,7 @@ button.fb-picker-stop{width:100%;display:flex;align-items:center;gap:10px;text-a
 
 
 <dialog id="fbAccountDialog" aria-labelledby="fbAccountTitle"><header><h2 id="fbAccountTitle">Minha conta</h2><button type="button" class="ib" data-a="fbAccountClose" aria-label="Fechar">×</button></header><div id="fbAccountBody"></div><div id="fbAuthStatus" role="status" aria-live="polite"></div></dialog>
-<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.10 · AMEP/Mobilibus: base de horários e itinerários consultada em 19/12/2026</div></footer></section>
+<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.11 · AMEP/Mobilibus: base de horários e itinerários consultada em 19/12/2026</div></footer></section>
 <section class="view" id="vMap"><div id="map"></div><button type="button" id="fbLineFit" data-a="lineFit" hidden aria-label="Mostrar todo o percurso e paradas da linha">Ver linha inteira</button><div id="nav3map" hidden aria-label="Mapa de navegação"></div><div id="tripNav" hidden></div><div id="sheet"></div><button id="rtBack" data-a="go" data-v="Route">🧭 Voltar à rota</button><div id="fbAreaControls" hidden><button type="button" id="fbAreaSearch">Paradas nesta área</button><select id="fbAreaRadius" aria-label="Raio da busca de paradas"><option value="100">100 m</option><option value="250" selected>250 m</option><option value="500">500 m</option></select><button type="button" id="fbAreaClear" aria-label="Limpar busca de paradas" hidden>×</button><div id="fbAreaStatus" role="status"></div></div></section>
 <section class="view" id="vNear"><div id="nearTop"><div class="m">📍 Localizando paradas próximas…</div></div><div id="nearBox" class="m"></div></section>
 <section class="view" id="vRoute"></section>
@@ -1102,140 +1102,306 @@ const FDS='sáb., dom. e feriados',DOM='dom. e feriados',IT=[
 const itBtn=(x,g)=>`<button class="pc chip" data-a="line" data-v="${x}" style="background:#7B1E3A;color:#fff">${x}${g.o&&g.o[x]?'*':''}</button>`;
 function tempo(c){const h=IT.map(g=>{const all=g.a?[...g.a,...g.b]:g.l;if(!all.includes(c))return '';const p=g.a?(g.a.includes(c)?g.b:g.a):all.filter(x=>x!==c);return `<p class=m><b>${g.t}</b>${g.e?'<br>📍 '+g.e:''}${g.r?'<br>'+g.r:''}${g.o&&g.o[c]?'<br>Esta linha: só '+g.o[c]+'.':''}</p><div class="tch">${p.map(x=>itBtn(x,g)).join('')}</div>${p.some(x=>g.o&&g.o[x])?'<p class=m>* só em fins de semana e/ou feriados</p>':''}`}).join('');return h?`<p class=m><b>🔁 Integração Temporal</b>: só pagando com Metrocard, a 2ª linha sai sem nova tarifa em até 2h30.</p>`+h:''}
 function tempoPop(n){return /^terminal guadalupe/i.test(n)?`<div class="ph">🔁 Integração Temporal metropolitana: Metrocard, até 2h30, só chegando ao Guadalupe</div>${IT[0].l.map(x=>itBtn(x,IT[0])).join('')}`:''}
-// Base estática metropolitana: mantida separada do GPS e da estimativa URBS.
+// Metropolitan schedules are independent of urban GPS, tariff and feedback data.
 const AMEP_BASE=JSON.parse($('amep-data').textContent);
-const amepRecord=l=>AMEP_BASE.routes[l.AMEP_CODE||l.COD];
+const amepRecord=l=>AMEP_BASE.routes[l?.AMEP_CODE||l?.COD];
 const amepCode=l=>l.AMEP_CODE||l.COD;
 const amepClean=s=>String(s??'').trim().replace(/\s+/g,' ');
-function amepServiceDay(){
- const w=new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',weekday:'short'}).format(new Date());
- const id=w==='Sat'?'Sábados':w==='Sun'?'Domingos e Feriados':'Dias Úteis';
- return id;
+const AMEP_DAYS={'1':'Dias úteis','2':'Sábado','3':'Domingo/feriado'};
+function amepClock(date=new Date()){
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date).map(p=>[p.type,p.value]));
+ const y=+parts.year,m=+parts.month,d=+parts.day;
+ return {key:parts.year+'-'+parts.month+'-'+parts.day,day:parts.weekday==='Sat'?'2':parts.weekday==='Sun'?'3':'1',minute:+parts.hour*60+ +parts.minute,y,m,d}
 }
-function amepSelectTrip(r){
- if(!r?.p?.length)return null;
- return r.p.find(p=>String(p.i)===String(cur.amepTrip))||null;
-}
+function amepDayType(s){const n=lineSearchNorm(s);return /doming|feriad/.test(n)?'3':/sabado/.test(n)?'2':/dia.*ut/i.test(n)?'1':''}
+function amepTripTitle(p){return amepClean(p?.n||p?.t?.at(-1)?.[1]||'Itinerário')}
+function amepSelectTrip(r){return r?.p?.find(p=>String(p.i)===String(cur.amepTrip))||null}
+function amepStopAt(p,id){return p?.t?.find((s,i)=>String(s[0])===String(id)&&(i<p.t.length-1||p.t.length===1))}
+function amepStopRow(r,pid,id){return r?.p?.find(p=>p.i===pid)?.t?.find(s=>String(s[0])===String(id))}
+function amepBoarding(p){return p.t.length>1?p.t.slice(0,-1):p.t}
 function amepPoly(code){
  let i=0,a=0,b=0,pts=[];
  while(i<code.length){let pair=[];for(let n=0;n<2;n++){let r=0,shift=0,x;do{if(i>=code.length||shift>30)return [];x=code.charCodeAt(i++)-63;r|=(x&31)<<shift;shift+=5}while(x>=32);pair.push(r&1?~(r>>1):r>>1)}a+=pair[0];b+=pair[1];const pt=[a/1e5,b/1e5];if(Math.abs(pt[0])>90||Math.abs(pt[1])>180)return [];pts.push(pt)}return pts
 }
+const amepDepIndex=new WeakMap();
+function amepDepartures(r,day){
+ if(!r)return [];
+ if(!amepDepIndex.has(r)){
+  const idx={'1':[],'2':[],'3':[]};
+  const seen=new Set();
+  for(const [service,groups] of r.s||[]){const d=amepDayType(service);if(!d)continue;for(const [dir,deps] of groups)for(const [time,id,accessible] of deps){
+   const m=time.match(/^(\d{1,2}):([0-5]\d)$/);if(!m||+m[1]>=24)continue;
+   const k=[d,id,time].join('|');if(seen.has(k))continue;seen.add(k);
+   idx[d].push({id:String(id),dir,depart:+m[1]*60+ +m[2],accessible})
+  }}
+  amepDepIndex.set(r,idx);
+ }
+ return amepDepIndex.get(r)[day]||[];
+}
+// A passage is scheduled departure + the public planned travel offset to this exact stop.
+// Missing offsets/entry-only terminal cases never acquire a fictitious estimate.
+function amepRows(r,day,pid='',sid=''){
+ const map=new Map((r?.p||[]).map(p=>[p.i,p])),rows=[];
+ for(const d of amepDepartures(r,day)){
+  if(pid&&d.id!==pid)continue;
+  const trip=map.get(d.id);if(!trip&&sid)continue;
+  const st=sid?amepStopAt(trip,sid):null;if(sid&&!st)continue;
+  if(st&&(!Number.isFinite(st[4])||st[4]<0))continue;
+  const off=st?Math.round(st[4]/60):0;
+  rows.push({...d,m:d.depart+off,est:off>0,trip,stop:st,destination:trip?amepTripTitle(trip):d.dir})
+ }
+ return rows.sort((a,b)=>a.m-b.m||a.destination.localeCompare(b.destination,'pt-BR'))
+}
+function amepTimeRows(r){return amepRows(r,cur.day,cur.amepTrip,cur.amepStop)}
+function amepTime(m){const n=((m%1440)+1440)%1440;return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')+(m>=1440?' (+1 dia)':'')}
+function amepCurrentRows(r,pid='',sid='',clock=amepClock(),day=clock.day){
+ // Last-day services that cross midnight belong to yesterday's actual calendar.
+ // Don't display later today's times as now if the user explicitly chose another day type.
+ if(day!==clock.day)return [];
+ const prevDate=new Date(Date.UTC(clock.y,clock.m-1,clock.d-1,15)),prev=amepClock(prevDate);
+ const yesterday=amepRows(r,prev.day,pid,sid).filter(x=>x.m>=1440).map(x=>({...x,m:x.m-1440,prev:true,date:prev.key}));
+ return [...yesterday,...amepRows(r,day,pid,sid).map(x=>({...x,date:clock.key}))].sort((a,b)=>a.m-b.m)
+}
+function amepUpcoming(r,pid='',sid='',clock=amepClock(),day=clock.day){return amepCurrentRows(r,pid,sid,clock,day).filter(x=>x.m>=clock.minute)}
+function amepBestStop(r,where,day){
+ if(!where)return null;
+ const clock=amepClock(),active=new Set(amepDepartures(r,day).map(x=>x.id));let best=null;
+ for(const p of r?.p||[])for(const st of amepBoarding(p)){
+  if(!Number.isFinite(st[2])||!Number.isFinite(st[3]))continue;
+  const d=dist(where,[st[2],st[3]]),available=active.has(p.i);
+  if(best&&d>best.d+15)continue;
+  const next=day===clock.day?amepUpcoming(r,p.i,st[0],clock,day)[0]?.m??Infinity:Infinity;
+  if(!best||d<best.d-15||Math.abs(d-best.d)<=15&&(available&&!best.available||available===best.available&&(next<best.next||next===best.next&&d<best.d))){best={p,st,d,available,next}}
+ }
+ return best
+}
+function amepFallback(r,day){
+ const active=new Set(amepDepartures(r,day).map(d=>d.id));
+ return r?.p?.find(p=>active.has(p.i)&&amepBoarding(p).length)||r?.p?.find(p=>amepBoarding(p).length)||null
+}
+function amepSetStop(pid,sid,auto=false){
+ const r=amepRecord(cur.l),p=r?.p?.find(p=>p.i===String(pid));
+ if(!p||!amepStopAt(p,sid))return false;
+ cur.amepTrip=p.i;cur.amepStop=String(sid);cur.amepAuto=auto;return true
+}
 function amepInit(l,stop){
- const r=amepRecord(l);if(!r)return;
- cur.amepService=(r.s||[]).find(s=>s[0].trim()===amepServiceDay())?.[0]||amepServiceDay();
- cur.amepTrip='';cur.amepStop='';
- if(stop){const p=r.p?.find(p=>p.t.some(t=>String(t[0])===String(stop)));if(p){cur.amepTrip=String(p.i);cur.amepStop=String(stop)}}
+ const r=amepRecord(l);cur.day=amepClock().day;cur.amepTrip='';cur.amepStop='';cur.amepAuto=!stop;cur.amepLoc='manual';if(!r)return;
+ if(stop){const p=r.p?.find(p=>amepStopAt(p,stop));if(p){amepSetStop(p.i,stop);return}}
+ if(me){const n=amepBestStop(r,me,cur.day);if(n){amepSetStop(n.p.i,n.st[0],true);cur.amepLoc='cached';return}}
+ const p=amepFallback(r,cur.day);if(p)amepSetStop(p.i,p.t[0][0],true);
+}
+function amepLocate(){
+ if(!cur?.l.METRO)return;
+ const target=cur;target.amepAuto=true;
+ if(!navigator.geolocation){target.amepLoc='error';body();return}
+ target.amepLoc='loading';body();
+ navigator.geolocation.getCurrentPosition(pos=>{
+  me=[pos.coords.latitude,pos.coords.longitude];meAcc=Number.isFinite(pos.coords.accuracy)?pos.coords.accuracy:Infinity;meAt=pos.timestamp||Date.now();
+  if(cur!==target||!target.amepAuto)return;
+  const n=amepBestStop(amepRecord(target.l),me,target.day);
+  if(n){amepSetStop(n.p.i,n.st[0],true);target.amepLoc='ready';draw(false);if(cur.tab==='h')focusLineStop(n.st[0],16,false)}else target.amepLoc='error';
+  body();
+ },()=>{if(cur===target&&target.amepAuto){target.amepLoc=me?'cached':'error';body()}},{enableHighAccuracy:true,timeout:12000,maximumAge:30000})
 }
 function amepDocs(l,r){
  const links=r?.docs?.length?r.docs:(l.LINKS||[]).map(([label,url])=>[label,url]);
  return '<details class="amep-docs"><summary>Documentos e horários oficiais</summary>'+links.map(([t,u])=>`<a class="amep-doc" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`).join('')+'<a class="amep-doc" href="https://www.amep.pr.gov.br/linhasehorarios" target="_blank" rel="noopener noreferrer">Portal AMEP · avisos e alterações</a></details>'
 }
-function amepTripTitle(p){return p?amepClean(p.n||p.t.at(-1)?.[1]||'Itinerário'):'Todos os itinerários'}
-function amepTimeRows(r){
- const service=r?.s?.find(s=>s[0]===cur.amepService);if(!service)return [];
- const p=amepSelectTrip(r),st=p?.t.find(s=>String(s[0])===String(cur.amepStop));const rows=[];
- for(const [dir,deps] of service[1])for(const [time,id,accessible] of deps){
-  if(p&&String(id)!==String(p.i))continue;
-  const trip=r.p?.find(t=>String(t.i)===String(id));
-  const v=time.match(/^(\d{1,2}):(\d{2})$/);if(!v)continue;
-  let m=Number(v[1])*60+Number(v[2]),est=false;
-  if(st){
-   if(p.t.at(-1)===st&&p.t.length>1)continue;
-   if(!Number.isFinite(st[4])||st[4]<0)continue;
-   if(st[4]>0){m+=Math.round(st[4]/60);est=true}
-  }
-  rows.push({m,est,dir,trip,time,id,accessible});
- }
- return rows.sort((a,b)=>a.m-b.m||a.dir.localeCompare(b.dir,'pt-BR'));
-}
-function amepNext(rows){
- if(cur.amepService!==amepServiceDay())return null;
- const q=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).split(':');
- const now=Number(q[0])*60+Number(q[1]);return rows.find(x=>x.m>=now)||null
-}
-function amepTime(m){return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')+(m>=1440?' (+1 dia)':'')}
-function amepStatus(r){
- const p=amepSelectTrip(r),st=p?.t.find(x=>String(x[0])===String(cur.amepStop));
- return st&&st[4]>0?'Passagens estimadas com o tempo de percurso cadastrado, sem GPS ao vivo.':'Horários programados de saída. Sem GPS ao vivo.'
-}
+
 function amepMeta(r){
  const a=[];if(r?.historicTerminals?.length)a.push(`<p class="m">Terminais no cadastro histórico da AMEP: ${r.historicTerminals.map(esc).join('; ')}. Consulte o percurso atual.</p>`);if(r?.meta)a.push(`<p class="m">Cadastro 01/02/2024: ${esc(r.meta[0])} · ${esc(r.meta[1])} · ${esc(r.meta[2])}</p>`);
  if(r?.fleet?.length)a.push(`<p class="m">Frota operacional informada no arquivo AMEP (sem data identificada): ${r.fleet.map(x=>esc(x[0])+' · '+x[1]+' veículos'+(x.slice(2).some(Boolean)?' ('+x.slice(2).map((n,i)=>n?n+' '+['micro','comum','semipadron','padron','articulado','biarticulado'][i]:'').filter(Boolean).join(', ')+')':'')).join('; ')}. Não indica ônibus em circulação agora.</p>`);
  return a.length?`<details class="amep-docs"><summary>Informações de cadastro e frota</summary>${a.join('')}</details>`:''
 }
-function metroTab(l){
- const r=amepRecord(l);
- if(!r)return `<p class="m">AMEP · ${esc(l.CIDADE||'Região Metropolitana')}. Consulte os documentos oficiais.</p>${amepDocs(l,null)}`;
- const p=amepSelectTrip(r),hasTrips=!!r.p?.length,hasTime=!!r.s?.length;
- const routeSelect=hasTrips?`<label class="amep-label">Sentido / itinerário<select data-a="amepTrip"><option value="">Todos os itinerários</option>${r.p.map(t=>`<option value="${esc(t.i)}" ${String(t.i)===String(cur.amepTrip)?'selected':''}>${esc(amepTripTitle(t))}${t.d?' · '+esc(t.d):''}</option>`).join('')}</select></label>`:'';
- const stopSelect=p?.t.length?`<label class="amep-label">Parada de embarque<select data-a="amepStop"><option value="">Saída do ponto inicial</option>${p.t.map((t,i)=>`<option value="${esc(t[0])}" ${String(t[0])===String(cur.amepStop)?'selected':''}>${i+1}. ${esc(t[1])}</option>`).join('')}</select></label>`:'';
- const intro=`<p class="amep-source">AMEP · ${esc(l.CIDADE||'Região Metropolitana')}<br><small>Base Mobilibus consultada em ${esc(AMEP_BASE.date)} · sem localização ao vivo. Confira alterações e tabelas especiais nos documentos.</small></p>`;
- if(cur.tab==='r'){
-  return intro+routeSelect+(hasTrips?`<p class="m">Selecione um itinerário para ver as paradas na ordem do percurso. A posição da parada é a cadastrada pela AMEP.</p>`+(p?[p]:r.p).map(t=>`<section class="amep-block"><h3>${esc(amepTripTitle(t))}</h3>${t.t.map((s,i)=>`<button class="amep-stop" data-a="amepFocus" data-v="${esc(t.i+'|'+s[0])}"><span>${i+1}</span><span>${esc(s[1])}</span><span aria-hidden="true">›</span></button>`).join('')}</section>`).join(''):'<p class="m">Itinerário não disponibilizado no mapa público desta linha.</p>')+amepDocs(l,r)
+
+function amepPickerButton(r){
+ const p=amepSelectTrip(r),s=amepStopAt(p,cur.amepStop);
+ return `<button type="button" class="fb-stop-select" data-a="amepOpenPicker" aria-haspopup="dialog"><span><small>Parada de embarque</small><b>${esc(s?stopShortAddress(s[1]).main:'Todos os terminais (saídas)')}</b>${p?`<small>Sentido ${esc(amepTripTitle(p))}</small>`:''}</span>${uiIcon('chevron')}</button>`
+}
+let amepPickerEntries=[];
+function amepOpenPicker(){
+ if(!cur?.l.METRO)return;
+ const d=pickerDialog(),r=amepRecord(cur.l);
+ $('fbStopPickerLine').textContent=amepCode(cur.l)+' · '+cur.l.NOME;$('fbStopPickerQuery').value='';
+ $('fbStopPickerDirections').innerHTML=`<label for="fbStopDirection">Sentido</label><select id="fbStopDirection"><option value="">Todos os sentidos</option>${(r?.p||[]).map(p=>`<option value="${esc(p.i)}">${esc(amepTripTitle(p))}${p.d?' · '+esc(p.d):''}</option>`).join('')}</select>`;
+ $('fbStopDirection').value=cur.amepTrip||'';amepRenderPicker();if(!d.open)d.showModal();
+}
+function amepRenderPicker(){
+ const r=amepRecord(cur.l),field=$('fbStopPickerQuery'),select=$('fbStopDirection'),node=$('fbStopPickerRows');
+ if(!r||!field||!node)return;
+ const q=lineSearchNorm(field.value).split(' ').filter(Boolean),pid=select?.value||'',n=me?amepBestStop(r,me,cur.day):null;
+ let html='';amepPickerEntries=[];
+ for(const p of r.p||[]){
+  if(pid&&p.i!==pid)continue;
+  const chosen=amepBoarding(p).filter(s=>q.every(t=>lineSearchNorm(s[1]+' '+amepTripTitle(p)).includes(t)));
+  if(!chosen.length)continue;
+  html+=`<h3 class="fb-picker-group">Sentido ${esc(amepTripTitle(p))}</h3>`+chosen.map(s=>{
+   const i=amepPickerEntries.push([p.i,s[0]])-1,ad=stopShortAddress(s[1]),selected=cur.amepTrip===p.i&&String(cur.amepStop)===String(s[0]),d=me?dist(me,[s[2],s[3]]):null;
+   return `<button class="fb-picker-stop ${selected?'selected':''}" data-a="amepPickStop" data-v="${i}" type="button"><span>${uiIcon('pin')}</span><span class="fb-picker-address"><b>${esc(ad.main)}</b>${ad.sub?`<small>${esc(ad.sub)}</small>`:''}</span>${Number.isFinite(d)?`<small class="fb-picker-distance">${esc(fD(d))}${n?.p.i===p.i&&n.st[0]===s[0]?' · mais próxima':''}</small>`:''}${selected?uiIcon('check'):''}</button>`
+  }).join('')
  }
- const serviceSelect=hasTime?`<label class="amep-label">Dia de operação<select data-a="amepService">${!r.s.some(s=>s[0]===cur.amepService)?`<option selected value="${esc(cur.amepService)}">${esc(cur.amepService)} · sem tabela</option>`:''}${r.s.map(s=>`<option value="${esc(s[0])}" ${s[0]===cur.amepService?'selected':''}>${esc(s[0])}</option>`).join('')}</select></label>`:'';
- const rows=amepTimeRows(r),groups=new Map();
- for(const row of rows){const k=p?amepTripTitle(p):row.dir;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(row)}
- const schedule=hasTime?(rows.length?`<p class="m">${esc(amepStatus(r))}</p>`+[...groups].map(([name,rs])=>{const next=amepNext(rs);return `<section class="amep-block"><h3>${esc(name)}</h3><div class="amep-grid">${rs.map(x=>`<span class="amep-hour ${x===next?'amep-next':''}" title="${esc(x.est?'Estimativa de passagem':(x.trip?amepTripTitle(x.trip):x.dir))}">${amepTime(x.m)}${x.est?' <small>est.</small>':''}</span>`).join('')}</div></section>`}).join(''):'<p class="m">Não há horários cadastrados para este itinerário no dia selecionado.</p>'):'<p class="m">O sistema público não forneceu uma tabela estruturada para esta linha. Consulte o documento oficial abaixo.</p>';
- return intro+(r.notice?`<p class="amep-notice">${esc(r.notice)}</p>`:'')+serviceSelect+routeSelect+stopSelect+schedule+amepDocs(l,r)+amepMeta(r)+tempo(amepCode(l))
+ node.innerHTML=(html||'<p class="m fb-picker-empty">Nenhuma parada corresponde à busca.</p>')+`<button type="button" class="fb-picker-stop" data-a="amepPickStop" data-v="-1"><span>${uiIcon('clock')}</span><b>Todos os terminais (saídas)</b></button>`
+}
+function amepPickStop(v){
+ if(!cur?.l.METRO)return;const x=amepPickerEntries[Number(v)];
+ if(Number(v)===-1){cur.amepTrip='';cur.amepStop='';cur.amepAuto=false}else if(!x||!amepSetStop(x[0],x[1]))return;
+ $('fbStopPicker')?.close();draw(!cur.amepStop);if(cur.amepStop)focusLineStop(cur.amepStop,16,false);body()
+}
+function amepLocationStatus(r){
+ const st=amepStopAt(amepSelectTrip(r),cur.amepStop),d=me&&st?dist(me,[st[2],st[3]]):null;
+ const msg=cur.amepLoc==='loading'?'Localizando o ponto mais próximo…':cur.amepAuto&&cur.amepLoc==='ready'&&d!=null?'Ponto mais próximo de você · '+fD(d):cur.amepAuto&&cur.amepLoc==='cached'&&d!=null?'Última localização disponível · '+fD(d):cur.amepLoc==='error'&&!me?'GPS indisponível. Selecione a parada de embarque.':d!=null?'Parada selecionada · '+fD(d):'Parada selecionada manualmente';
+ return `<div class="m" role="status" style="margin:6px 0;line-height:1.45">${esc(msg)}</div><div class="chips" style="flex-wrap:wrap"><button class="chip" data-a="amepLocate" ${cur.amepLoc==='loading'?'disabled':''}>${uiIcon('pin')} Usar ponto mais próximo</button>${st?`<button class="chip" data-a="pin">${uiIcon('pinpoint')} ${isPinned()?'Ponto fixado · remover':'Fixar nos favoritos'}</button>`:''}</div>`
+}
+function amepStatus(r){return cur.amepStop?'Previsão baseada no horário de saída e no tempo de percurso cadastrado pela AMEP. Sem GPS dos veículos.':'Horários programados de saída. Sem GPS dos veículos.'}
+function amepArrivalCard(r,item,clock,previous=false){
+ const l=cur.l,p=item.trip,st=item.stop,wait=Math.max(0,item.m-clock.minute);
+ const feedback=previous&&st&&clock.minute-item.m<=60&&item.date===clock.key?amepFeedbackCard(item,clock):'';
+ return `<section class="arrival ${previous?'amep-past':''}"><div class="ah"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(amepCode(l))}</span><div class="i"><div class="n">${esc(l.NOME)}</div><div class="m">${esc(st?displayStopName(st[1]):'Saída do ponto inicial')}</div></div></div><hr><div class="m up">${previous?'ÚLTIMO HORÁRIO':'PRÓXIMO ÔNIBUS'}</div><strong>${esc(amepTime(item.m))}</strong><div class="m">${item.est?'Previsão estimada':'Horário da tabela'} · → ${esc(item.destination)}</div>${!previous?`<div class="m">em ${wait} min · sem GPS ao vivo</div>`:''}${feedback}</section>`
+}
+const AMEP_FEEDBACK_KEY='tixbus-amep-feedback-v1';
+function amepFeedbackRecords(){try{return JSON.parse(ls.g(AMEP_FEEDBACK_KEY)||'[]').filter(x=>x&&typeof x.key==='string')}catch{return []}}
+function amepFeedbackKey(x){return [amepCode(cur.l),x.id,x.stop?.[0],x.date,x.depart].join('|')}
+function amepFeedbackCard(item,clock){
+ const key=amepFeedbackKey(item),saved=amepFeedbackRecords().find(x=>x.key===key);
+ return `<hr><p>O ônibus veio nesse horário?</p><div class="voteBtns"><button data-a="amepVote" data-v="yes" data-k="${esc(key)}" ${saved?'disabled':''}><i>✓</i>Sim</button><button data-a="amepVote" data-v="no" data-k="${esc(key)}" ${saved?'disabled':''}><i>✕</i>Não</button></div><div class="m">${saved?'Resposta registrada neste aparelho.':'Feedback local; não é enviado ao sistema URBS.'}</div>`
+}
+function amepVote(v,e){
+ if(e.disabled||!cur?.l.METRO||!['yes','no'].includes(v))return;
+ const key=e.dataset.k,arr=amepFeedbackRecords();if(arr.some(x=>x.key===key))return;
+ const clock=amepClock(),r=amepRecord(cur.l),item=amepCurrentRows(r,cur.amepTrip,cur.amepStop,clock,cur.day).find(x=>x.m<=clock.minute&&clock.minute-x.m<=60&&amepFeedbackKey(x)===key);
+ if(!item)return;
+ try{ls.s(AMEP_FEEDBACK_KEY,JSON.stringify([...arr,{key,v}].slice(-500)));toast('Resposta registrada neste aparelho');amepRefresh()}catch{toast('Não foi possível salvar o feedback')}
+}
+function amepScheduleContent(r){
+ const clock=amepClock(),live=cur.day===clock.day,table=amepTimeRows(r),actual=live?amepCurrentRows(r,cur.amepTrip,cur.amepStop,clock,cur.day):table,up=live?actual.filter(x=>x.m>=clock.minute).slice(0,3):[];
+ const prev=live?[...actual].reverse().find(x=>x.m<clock.minute&&clock.minute-x.m<=60):null,first=up[0];
+ let h='';
+ if(live&&first){h+=amepArrivalCard(r,first,clock);if(up.length>1)h+=`<div class="nxt rest">${up.slice(1).map(x=>`<div><b>${esc(amepTime(x.m))}</b><span>em ${x.m-clock.minute} min<br><i>→ ${esc(x.destination)}</i></span></div>`).join('')}</div>`}
+ else if(live)h+='<p class="m">Sem mais passagens previstas hoje neste filtro.</p>';
+ if(prev&&prev.stop)h+=`<div class="recentVote">${amepArrivalCard(r,prev,clock,true)}</div>`;
+ const rows=live?actual:table,est=rows.some(x=>x.est);
+ h+=`<div class="m" style="margin:10px 0 6px">${rows.length} ${est?'passagens estimadas':'horários programados'}</div>`;
+ if(cur.amepStop)h+=`<div class="grid">${rows.map(x=>`<div class="t ${live&&x.m<clock.minute?'p':''} ${first===x?'nx':''}">${esc(amepTime(x.m))}</div>`).join('')}</div>`;
+ else h+=rows.map(x=>`<div class="r ${live&&x.m<clock.minute?'p':''} ${first===x?'nx':''}"><b>${esc(amepTime(x.m))}</b><span>${esc(x.destination)}</span></div>`).join('');
+ if(!rows.length)h+='<p class="m">Sem tabela disponível para esta seleção. Consulte os documentos oficiais.</p>';
+ return h+`<p class="m">${esc(amepStatus(r))} A chegada pode variar conforme o trânsito. Confira feriados e tabelas especiais nos documentos.</p>`
+}
+function metroTab(l){
+ const r=amepRecord(l);if(!r)return '<p class="m">Sem cadastro estruturado desta linha.</p>'+amepDocs(l,null);
+ if(cur.tab==='r')return amepRouteTab(l,r)+amepDocs(l,r);
+ return `<button class="chip" data-a="share">${uiIcon('share')} Compartilhar horários</button><div class="m" style="margin:6px 0">AMEP · horários e percurso Mobilibus · base de ${esc(AMEP_BASE.date)}</div><div class="seg">${['1','2','3'].map(d=>`<button data-a="day" data-v="${d}" class="${cur.day===d?'on':''}">${dayName[d]}</button>`).join('')}</div>${amepPickerButton(r)}${amepLocationStatus(r)}<div id="amepSchedule" aria-live="polite">${amepScheduleContent(r)}</div>${r.notice?`<p class="m">${esc(r.notice)}</p>`:''}${amepDocs(l,r)}${amepMeta(r)}${tempo(amepCode(l))}`
+}
+function amepRefresh(){
+ if(document.hidden)return;
+ const node=$('amepSchedule');if(cur?.l.METRO&&cur.tab==='h'&&$('vMap').classList.contains('on')&&node)node.innerHTML=amepScheduleContent(amepRecord(cur.l));
+ if($('vNear')?.classList.contains('on')&&me){const a=$('amepNearSection');if(a)a.innerHTML=amepNearby()}
+}
+function amepDiagramTimes(r,p,s,clock){
+ const active=amepUpcoming(r,p.i,s[0],clock,clock.day).slice(0,3);
+ return active.length?active.map(x=>`<span>${esc(amepTime(x.m))}</span>`).join(''):'<span>—</span>'
+}
+function amepRouteTab(l,r){
+ const p=amepSelectTrip(r)||amepFallback(r,cur.day);if(!p)return '<p class="m">Sem percurso cadastrado para esta linha.</p>';
+ const c=lc(l),clock=amepClock(),v=p.t;let near=-1,nd=Infinity;
+ if(me)v.forEach((s,i)=>{const d=dist(me,[s[2],s[3]]);if(d<nd){near=i;nd=d}});
+ const cells=v.map((s,i)=>{const t=stopKind({name:s[1]})==='terminal';return `<li class="${t?'fb-diagram-terminal':''} ${i===near?'fb-diagram-near':''}"><button type="button" class="fb-diagram-station" data-a="amepFocus" data-v="${esc(p.i+'|'+s[0])}"><span class="fb-diagram-name" title="${esc(s[1])}"><span>${esc(displayStopName(s[1]))}</span></span><span class="fb-diagram-node"><span class="fb-diagram-dot"></span></span><span class="fb-diagram-arrivals">${i===v.length-1?'<span>Fim</span>':amepDiagramTimes(r,p,s,clock)}</span></button></li>`}).join('');
+ const rows=v.map((s,i)=>{const k=stopKind({name:s[1]});return `<div class="rs ${k==='terminal'?'t':''}" data-a="amepFocus" data-v="${esc(p.i+'|'+s[0])}"><div style="display:flex;align-items:center;gap:9px"><img src="${STOP_ICON_ASSETS[k]||STOP_ICON_ASSETS.chap}" alt="" loading="lazy" style="width:32px;height:32px;object-fit:contain;flex:none"><div style="min-width:0">${esc(displayStopName(s[1]))}<small>${i===near?'Mais próxima · '+esc(fD(nd))+' · ':''}Parada ${i+1}</small></div></div><span class="bd">${uiIcon('pin')}</span></div>`}).join('');
+ const term=new Map();for(const s of v)if(stopKind({name:s[1]})==='terminal')term.set(displayStopName(s[1]),s[0]);
+ return `<section class="fb-diagram" style="--rc:${c}" aria-label="Diagrama de paradas"><div class="fb-diagram-head"><div><h3>Diagrama de paradas</h3><p>Horários programados e estimados · AMEP</p></div><div class="fb-diagram-nav"><button data-a="diagramScroll" data-v="-1" aria-label="Paradas anteriores">‹</button><button data-a="diagramScroll" data-v="1" aria-label="Próximas paradas">›</button></div></div><label for="fbDiagramSelect">Sentido / percurso</label><select id="fbDiagramSelect" data-a="amepTrip">${r.p.map(x=>`<option value="${esc(x.i)}" ${x.i===p.i?'selected':''}>${esc(amepTripTitle(x))}${x.d?' · '+esc(x.d):''}</option>`).join('')}</select><div class="fb-diagram-next"><span>Sentido selecionado <strong>→ ${esc(amepTripTitle(p))}</strong></span><small>${near>=0?'Parada mais próxima: '+esc(displayStopName(v[near][1])):'Ative a localização para destacar a parada mais próxima.'}</small></div><div class="fb-diagram-scroll" tabindex="0" role="region" aria-label="Paradas em sequência"><ol class="fb-diagram-track">${cells}</ol></div><div class="fb-diagram-foot"><span class="fb-diagram-legend"><span class="fb-diagram-dot"></span>Parada</span><span class="fb-diagram-legend term"><span class="fb-diagram-dot"></span>Terminal</span><span>${v.length} paradas · sem escala</span><button class="fb-diagram-locate" data-a="amepLocate">${uiIcon('pin')} Atualizar localização</button>${near>=0?`<button class="fb-diagram-jump" data-a="diagramJump">Mais próxima · ${esc(fD(nd))}</button>`:''}</div></section><div class="m" style="margin-top:6px">Terminais deste percurso (${term.size})</div><div class="tch">${[...term].map(([n,id])=>`<button class="chip fb-term-chip" data-a="amepFocus" data-v="${esc(p.i+'|'+id)}">${terminalMapIcon()}${esc(n)}</button>`).join('')||'<span class="m">Sem terminais neste percurso.</span>'}</div><div class="rh">Paradas<small>${esc(amepTripTitle(p))} · toque para ver no mapa</small></div><div class="rl" style="--rc:${c}">${rows}</div>`
 }
 function amepDraw(fit){
  const r=amepRecord(cur.l);if(!r?.p?.length){syncLineMapControl();return}
- const p=amepSelectTrip(r),list=p?[p]:r.p,col=lc(cur.l),seen=new Set();
+ const p=amepSelectTrip(r),list=p?[p]:r.p,col=lc(cur.l),seen=new Set();map.invalidateSize({pan:false,animate:false});
  for(const t of list){
   const coords=amepPoly(t.g||'');if(coords.length>1)L.polyline(coords,{color:col,weight:5,opacity:.85}).bindTooltip(esc(amepTripTitle(t))).addTo(paths);
   for(const s of t.t){
    const id=String(s[0]);if(seen.has(id)||!Number.isFinite(s[2])||!Number.isFinite(s[3]))continue;seen.add(id);
-   const marker=L.circleMarker([s[2],s[3]],{radius:cur.amepStop===id?7:4,color:'#fff',weight:1.5,fillColor:col,fillOpacity:1});
-   marker.bindTooltip(esc(s[1])).bindPopup(`<strong>${esc(s[1])}</strong><p>${esc(amepTripTitle(t))}</p><button type="button" class="chip" data-a="amepFocusTime" data-v="${esc(t.i+'|'+id)}">Ver horários</button>`);
+   const row=[id,s[1],s[2],s[3],'',amepTripTitle(t),''],kind=stopKind(row),size=lineStopSize(kind,map.getZoom()),marker=stopMarker(row,{kind,size,zIndexOffset:cur.amepStop===id?1200:undefined});
+   marker.fbKind=kind;marker.fbSize=size;const boarding=!!amepStopAt(t,id);
+   marker.bindTooltip(esc(displayStopName(s[1]))).bindPopup(`<strong>${esc(s[1])}</strong><p>${esc(amepTripTitle(t))}</p>${boarding?`<button class="chip" data-a="amepFocusTime" data-v="${esc(t.i+'|'+id)}">Ver horários</button>`:'<span>Fim deste percurso</span>'}`);
    mk[id]=marker.addTo(markers)
   }
  }
  if(fit){if(!fitLineMap()){const target=cur;requestAnimationFrame(()=>{if(cur===target)fitLineMap()})}}syncLineMapControl()
 }
 function amepFocus(v,time=false){
- if(!cur?.l?.METRO)return;const [id,stop]=String(v).split('|');cur.amepTrip=id;cur.amepStop=stop;
- if(time){cur.tab='h';draw(false);sheetHead();body();map.closePopup();return}
+ if(!cur?.l?.METRO)return;const [id,stop]=String(v).split('|'),r=amepRecord(cur.l),p=r?.p?.find(x=>x.i===id);if(!p)return;
+ if(time){if(!amepSetStop(id,stop))return;cur.tab='h';draw(false);sheetHead();body();map.closePopup();return}
+ cur.amepTrip=id;if(!amepStopAt(p,cur.amepStop))cur.amepStop=p.t[0]?.[0]||'';cur.amepAuto=false;
  draw(false);focusLineStop(stop,17,true);body()
 }
 function amepShare(){
- const l=cur.l,r=amepRecord(l),p=amepSelectTrip(r),st=p?.t.find(t=>String(t[0])===String(cur.amepStop)),u=new URL(shareURL());
- u.searchParams.set('linha',l.COD);
- return ['TixBus — AMEP '+amepCode(l)+' '+l.NOME,cur.amepService,st?st[1]:'Horários de saída',amepStatus(r),...amepTimeRows(r).slice(0,15).map(x=>amepTime(x.m)+' · '+x.dir),u.href].filter(Boolean).join('\n')
+ const l=cur.l,r=amepRecord(l),st=amepStopAt(amepSelectTrip(r),cur.amepStop),u=new URL(shareURL());
+ u.searchParams.set('linha',l.COD);if(st){u.searchParams.set('amepTrip',cur.amepTrip);u.searchParams.set('amepStop',cur.amepStop)}u.searchParams.set('dia',cur.day);
+ return ['TixBus — AMEP '+amepCode(l)+' '+l.NOME,AMEP_DAYS[cur.day],st?st[1]:'Horários de saída',amepStatus(r),...amepTimeRows(r).slice(0,15).map(x=>amepTime(x.m)+' · '+x.destination),u.href].filter(Boolean).join('\n')
 }
-// Paradas metropolitanas próximas em uma seção própria, sem interferir em integrações ou itinerários urbanos.
+// Separate source data, shared presentation.
 let amepNearIndex=null;
 function amepIndex(){
- if(!amepNearIndex){const m=new Map();for(const l of lines){if(!l.METRO)continue;const r=amepRecord(l);for(const p of r?.p||[])for(const t of p.t){if(p.t.length>1&&t===p.t.at(-1))continue;if(!Number.isFinite(t[2])||!Number.isFinite(t[3]))continue;const k=String(t[0]);let a=m.get(k);if(!a)m.set(k,a={n:t[1],lat:t[2],lng:t[3],links:new Map()});if(!a.links.has(l.COD))a.links.set(l.COD,[l.COD,amepCode(l),p.i,k])}}amepNearIndex=[...m.values()]}
- return amepNearIndex;
+ if(!amepNearIndex){const m=new Map();for(const l of lines){if(!l.METRO)continue;const r=amepRecord(l);for(const p of r?.p||[])for(const t of amepBoarding(p)){if(!Number.isFinite(t[2])||!Number.isFinite(t[3]))continue;const k=String(t[0]);let a=m.get(k);if(!a)m.set(k,a={n:t[1],lat:t[2],lng:t[3],links:new Map()});a.links.set(l.COD+'|'+p.i,[l.COD,amepCode(l),p.i,k])}}amepNearIndex=[...m.values()]}
+ return amepNearIndex
+}
+function amepBestLinks(links,clock=amepClock(),byDirection=false){
+ const b=new Map();
+ for(const [code,display,trip,stop] of links.values()){
+  const l=byCod[code],x=amepUpcoming(amepRecord(l),trip,stop,clock)[0],wait=x?x.m-clock.minute:Infinity,key=byDirection?code+'|'+amepTripTitle(amepRecord(l)?.p.find(p=>p.i===trip)):code,old=b.get(key);
+  if(!old||wait<old.wait)b.set(key,{code,display,trip,stop,wait,x,l})
+ }
+ return [...b.values()].sort((a,b)=>a.wait-b.wait||a.display.localeCompare(b.display,'pt-BR',{numeric:true}))
 }
 function amepNearby(){
  if(!me)return '';
- const terminals=new Map(),nearby=[];
+ const terminals=new Map(),nearby=[],clock=amepClock();
  for(const x of amepIndex()){
   const d=dist(me,[x.lat,x.lng]);if(d>1500)continue;
   if(!/^terminal\b/i.test(x.n)){nearby.push({x,d});continue}
-  const name=x.n.replace(/\s*\([^)]*\)\s*/g,' ').trim(),key=lineSearchNorm(name);let g=terminals.get(key);
+  const name=displayStopName(x.n),key=lineSearchNorm(name);let g=terminals.get(key);
   if(!g){g={x:{...x,n:name,links:new Map(x.links)},d};terminals.set(key,g)}
-  else{g.d=Math.min(g.d,d);for(const [code,link] of x.links)if(!g.x.links.has(code))g.x.links.set(code,link)}
+  else{if(d<g.d){g.d=d;g.x.lat=x.lat;g.x.lng=x.lng}for(const [key,link] of x.links)g.x.links.set(key,link)}
  }
  nearby.push(...terminals.values());nearby.sort((a,b)=>a.d-b.d);nearby.splice(8);
  if(!nearby.length)return '';
- return '<h2 class="fb-search-group">Paradas metropolitanas · AMEP</h2><p class="m">Toque em uma linha para ver os horários de tabela.</p>'+nearby.map(({x,d})=>`<div class="card" style="display:block"><div class="n">${esc(x.n)}</div><div class="m">${d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km'}</div><div class="chips near-arrivals">${[...x.links.values()].map(([code,display,trip,stop])=>`<button class="chip" data-a="amepNearOpen" data-v="${esc([code,trip,stop].join('|'))}"><b style="color:${lc(byCod[code])}">${esc(display)}</b></button>`).join('')}</div></div>`).join('')
+ return '<h2 class="fb-search-group">Paradas metropolitanas · AMEP</h2><p class="m">Horários estimados ou programados · sem GPS ao vivo</p>'+nearby.map(({x,d})=>{const k=stopKind({name:x.n}),arr=amepBestLinks(x.links,clock);return `<div class="card" style="display:block"><div class="near-stop-head">${nearStopArt({name:x.n})}<div class="near-stop-info"><div class="n near-stop-title ${k!=='chap'?'station':''}">${esc(x.n)}</div><div class="m near-stop-actions"><span class="ok">${esc(fD(d))}</span>${arr.length?`<button class="near-map-link" data-a="amepNearMap" data-v="${esc([arr[0].code,arr[0].trip,arr[0].stop].join('|'))}">Ver no mapa</button>`:''}</div></div></div><div class="chips near-arrivals">${arr.slice(0,12).map(o=>`<button class="chip" data-a="amepNearOpen" data-v="${esc([o.code,o.trip,o.stop].join('|'))}"><b style="color:${lc(o.l)}">${esc(o.display)}</b> ${o.x?`${esc(amepTime(o.x.m))} (${o.wait}min)`:'—'}</button>`).join('')}</div></div>`}).join('')
 }
 function amepStationSearch(q){
- const tokens=lineSearchNorm(q).split(' ').filter(Boolean);
- if(!tokens.length||tokens.every(t=>/^\d+$/.test(t)))return '';
+ const tokens=lineSearchNorm(q).split(' ').filter(Boolean);if(!tokens.length||tokens.every(t=>/^\d+$/.test(t)))return '';
  const groups=new Map();
  for(const x of amepIndex()){
   if(!/^(terminal|esta[çc][ãa]o|tubo)\b/i.test(x.n))continue;
-  const name=/^terminal\b/i.test(x.n)?x.n.replace(/\s*\([^)]*\)\s*/g,' ').trim():x.n;
-  const hay=lineSearchNorm(name+' '+x.n);if(!tokens.every(t=>hay.includes(t)))continue;
+  const name=/^terminal\b/i.test(x.n)?displayStopName(x.n):x.n,hay=lineSearchNorm(name+' '+x.n);if(!tokens.every(t=>hay.includes(t)))continue;
   const key=lineSearchNorm(name);let g=groups.get(key);if(!g)groups.set(key,g={n:name,links:new Map()});
-  for(const [code,link] of x.links)if(!g.links.has(code))g.links.set(code,link)
+  for(const [k,link] of x.links)g.links.set(k,link)
  }
  if(!groups.size)return '';
- return '<h2 class="fb-search-group">Estações e terminais · AMEP</h2>'+[...groups.values()].sort((a,b)=>a.n.localeCompare(b.n,'pt-BR')).slice(0,8).map(g=>`<div class="card" style="display:block"><div class="n">${esc(g.n)}</div><div class="chips near-arrivals">${[...g.links.values()].map(([code,display,trip,stop])=>`<button class="chip" data-a="amepNearOpen" data-v="${esc([code,trip,stop].join('|'))}"><b style="color:${lc(byCod[code])}">${esc(display)}</b></button>`).join('')}</div></div>`).join('')
+ return '<h2 class="fb-search-group">Estações e terminais · AMEP</h2>'+[...groups.values()].sort((a,b)=>a.n.localeCompare(b.n,'pt-BR')).slice(0,8).map(g=>`<div class="card" style="display:block"><div class="near-stop-head">${nearStopArt({name:g.n})}<div class="near-stop-info"><div class="n near-stop-title station">${esc(g.n)}</div></div></div><div class="chips near-arrivals">${amepBestLinks(g.links,amepClock(),true).map(o=>`<button class="chip" data-a="amepNearOpen" data-v="${esc([o.code,o.trip,o.stop].join('|'))}"><b style="color:${lc(o.l)}">${esc(o.display)}</b> ${esc(amepTripTitle(amepRecord(o.l)?.p.find(p=>p.i===o.trip)))} · ${o.x?esc(amepTime(o.x.m)):'—'}</button>`).join('')}</div></div>`).join('')
+}
+setInterval(amepRefresh,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)amepRefresh()});
+function amepPlan(A,B,clock=amepClock()){
+ const best=new Map(),walk=d=>Math.max(1,Math.ceil(d*1.3/80));
+ for(const l of lines){if(!l.METRO)continue;const r=amepRecord(l);
+  for(const p of r?.p||[]){
+   const v=p.t;if(v.length<2)continue;
+   const origins=[],destinations=[];
+   v.forEach((s,i)=>{const da=dist(A,[s[2],s[3]]),db=dist(B,[s[2],s[3]]);if(i<v.length-1&&da<=1600&&v.findIndex(t=>t[0]===s[0])===i)origins.push({s,i,d:da});if(i>0&&db<=1600)destinations.push({s,i,d:db})});
+   if(!origins.length||!destinations.length)continue;
+   origins.sort((a,b)=>a.d-b.d);destinations.sort((a,b)=>a.d-b.d);
+   for(const o of origins.slice(0,8)){
+    const w1=walk(o.d),ready=clock.minute+w1,next=amepUpcoming(r,p.i,o.s[0],clock).find(x=>x.m>=ready);if(!next)continue;
+    // The same itinerary and stop offsets must be used for boarding and arrival.
+    for(const d of destinations.slice(0,8)){
+     if(d.i<=o.i||d.s[4]<=o.s[4])continue;
+     const ride=Math.max(1,Math.ceil((d.s[4]-o.s[4])/60)),w2=walk(d.d),total=next.m-clock.minute+ride+w2;
+     const x={l,p,o,d,next,ride,w1,w2,total,wait:next.m-ready,arrival:next.m+ride+w2};
+     const k=l.COD,old=best.get(k);if(!old||x.total<old.total)best.set(k,x)
+    }
+   }
+  }
+ }
+ return [...best.values()].sort((a,b)=>a.total-b.total).slice(0,3)
+}
+function amepPlanHtml(A,B,opts=amepPlan(A,B)){if(!opts.length)return '';
+ return '<h2 class="fb-section-title">Rotas diretas metropolitanas · AMEP</h2>'+opts.map(x=>`<div class="rt-opt"><div class="rt-oh"><b>${x.total} min</b><span>Direto · chegada ~${esc(amepTime(x.arrival))}</span></div><div class="rt-st">${uiIcon('walk')} Caminhe ${esc(fD(x.o.d))} (${x.w1} min) até <b>${esc(x.o.s[1])}</b></div><div class="rt-leg" style="border-left-color:${lc(x.l)}"><div class="rt-lh"><span class="code" style="background:${lc(x.l)};color:${fg(x.l)}">${esc(amepCode(x.l))}</span><b>${esc(x.l.NOME)}</b></div><div class="m">sentido ${esc(amepTripTitle(x.p))}</div><div class="rt-depart"><b>${esc(amepTime(x.next.m))}</b> · ${x.next.est?'Passagem estimada':'Horário programado'} · espera ${x.wait} min após chegar ao ponto</div><div>Embarque: <b>${esc(x.o.s[1])}</b></div><div>Desça em: <b>${esc(x.d.s[1])}</b></div><div class="m">${x.d.i-x.o.i} paradas · ${x.ride} min de viagem</div><button class="chip" data-a="amepNearOpen" data-v="${esc([x.l.COD,x.p.i,x.o.s[0]].join('|'))}">${uiIcon('clock')} Horários e linha</button></div><div class="rt-st">${uiIcon('walk')} Caminhe ${esc(fD(x.d.d))} (${x.w2} min) até o destino</div><button class="act" data-a="amepNearMap" data-v="${esc([x.l.COD,x.p.i,x.o.s[0]].join('|'))}">${uiIcon('map')} Ver percurso da linha</button></div>`).join('')+'<p class="m">AMEP: trajetos diretos, horários estimados ou programados. Sem cálculo de tarifa ou integrações entre redes.</p>'
 }
 
 function fareMini(l,cash){if(l&&l.METRO)return '';if(l&&noPay(l))return '';return `<div class="fare-mini"><div class="fare-row"><span>${cash?'Dinheiro ou cartão-transporte:':'Tarifa'}</span><span>R$ 6,00 <small>seg–sáb</small> · R$ 3,00 <small>dom/fer.</small></span></div><div class="fare-row"><span>Cartões de Crédito/Débito:</span><span>R$ 6,13 <small>seg–sáb</small> · R$ 3,07 <small>dom/fer.</small></span><span class="fare-brands" aria-label="Débito e crédito: Elo, Mastercard e Visa"><svg viewBox="0 0 42 24" role="img" aria-label="Elo"><rect width="42" height="24" rx="4" fill="#171717"/><text x="5" y="17" fill="white" font-size="17" font-weight="bold" font-family="Arial">el</text><circle cx="29" cy="12" r="6" fill="none" stroke="#ffcb05" stroke-width="3" stroke-dasharray="12 26" transform="rotate(-90 29 12)"/><circle cx="29" cy="12" r="6" fill="none" stroke="#00a4e0" stroke-width="3" stroke-dasharray="12 26" transform="rotate(30 29 12)"/><circle cx="29" cy="12" r="6" fill="none" stroke="#ef4123" stroke-width="3" stroke-dasharray="12 26" transform="rotate(150 29 12)"/></svg><svg viewBox="0 0 42 24" role="img" aria-label="Mastercard"><rect width="42" height="24" rx="4" fill="#fff"/><circle cx="16" cy="12" r="9" fill="#eb001b"/><circle cx="26" cy="12" r="9" fill="#f79e1b"/><path d="M21 4.5a9 9 0 0 1 0 15 9 9 0 0 1 0-15" fill="#ff5f00"/></svg><svg viewBox="0 0 42 24" role="img" aria-label="Visa"><rect width="42" height="24" rx="4" fill="#fff"/><text x="3" y="17" font-family="Arial,sans-serif" font-style="italic" font-weight="900" font-size="15" fill="#1434cb">VISA</text></svg></span></div></div>`}
@@ -1476,13 +1642,14 @@ function renderList(){
 const PIN_KEY='tixbus-pinned-stops-v1';
 function getPinnedStops(){
  let a=[];try{const parsed=JSON.parse(ls.g(PIN_KEY)||'[]');if(Array.isArray(parsed))a=parsed}catch{}
- a=a.filter(x=>x&&typeof x.code==='string'&&typeof x.stop==='string'&&typeof x.choice==='string'&&byCod[x.code]&&(stops[x.code]||[]).some(s=>s[0]===x.stop));
+ a=a.filter(x=>x&&typeof x.code==='string'&&typeof x.stop==='string'&&typeof x.choice==='string'&&byCod[x.code]&&(byCod[x.code].METRO?!!amepStopAt(amepRecord(byCod[x.code])?.p.find(t=>t.i===x.choice.slice(5)),x.stop):(stops[x.code]||[]).some(s=>s[0]===x.stop)));
  // Legacy single-point favourites are migrated only when the list has never been saved.
  if(!ls.g(PIN_KEY))for(const l of lines||[]){const id=ls.g('cb-pin:'+l.COD);if(id&&(stops[l.COD]||[]).some(s=>s[0]===id))a.push({code:l.COD,stop:id,choice:'',dir:''})}
  return a;
 }
 function pinKey(p){return JSON.stringify([p.code,p.stop,p.choice||'',p.dir||''])}
 function selectedPin(){
+ if(cur?.l.METRO&&cur.amepTrip&&cur.amepStop)return {code:cur.l.COD,stop:String(cur.amepStop),choice:'amep:'+cur.amepTrip,dir:amepTripTitle(amepSelectTrip(amepRecord(cur.l)))};
  return cur?.stop?{code:cur.l.COD,stop:String(cur.stop),choice:cur.scheduleChoice||'',dir:cur.dir||''}:null;
 }
 function isPinned(){
@@ -1497,7 +1664,7 @@ function updatePinned(p,remove=false){
 }
 function renderFav(){
  const a=lines.filter(l=>fav.has(l.COD)).sort(lineAlpha),pins=getPinnedStops().sort((x,y)=>lineAlpha(byCod[x.code],byCod[y.code]));
- $('favBox').innerHTML='<h2 class="fb-section-title">Pontos fixados</h2>'+(pins.length?pins.map(p=>{const l=byCod[p.code],st=(stops[p.code]||[]).find(s=>s[0]===p.stop),k=esc(pinKey(p));return `<div class="fb-pin-card"><button class="fb-pin-open" data-a="openPinnedStop" data-v="${k}"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(l.COD)}</span><span><b>${esc(stopShortAddress(st[1]).main)}</b><small>${esc(l.NOME)}${p.dir?' · '+esc(p.dir.replace(/^sentido\s+/i,'')):''}</small></span></button><button class="star" data-a="removePinnedStop" data-v="${k}" aria-label="Remover ponto fixado">${uiIcon('x')}</button></div>`}).join(''):'<p class="m">Fixe uma parada nos horários de uma linha para encontrá-la aqui.</p>')+'<h2 class="fb-section-title">Linhas favoritas</h2>'+(a.length?a.map(card).join(''):'<p class="m">Toque na estrela de uma linha para guardá-la aqui.</p>');
+ $('favBox').innerHTML='<h2 class="fb-section-title">Pontos fixados</h2>'+(pins.length?pins.map(p=>{const l=byCod[p.code],st=l.METRO?amepStopRow(amepRecord(l),p.choice.slice(5),p.stop):(stops[p.code]||[]).find(s=>s[0]===p.stop),k=esc(pinKey(p));return `<div class="fb-pin-card"><button class="fb-pin-open" data-a="openPinnedStop" data-v="${k}"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(l.AMEP_CODE||l.COD)}</span><span><b>${esc(stopShortAddress(st[1]).main)}</b><small>${esc(l.NOME)}${p.dir?' · '+esc(p.dir.replace(/^sentido\s+/i,'')):''}</small></span></button><button class="star" data-a="removePinnedStop" data-v="${k}" aria-label="Remover ponto fixado">${uiIcon('x')}</button></div>`}).join(''):'<p class="m">Fixe uma parada nos horários de uma linha para encontrá-la aqui.</p>')+'<h2 class="fb-section-title">Linhas favoritas</h2>'+(a.length?a.map(card).join(''):'<p class="m">Toque na estrela de uma linha para guardá-la aqui.</p>');
 }
 function resolvePinned(k){return getPinnedStops().find(p=>pinKey(p)===k)}
 function go(v){chkMad();document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v'+v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===(v==='Map'?mapSection:v)));if(v==='Near'&&allStops.length){if(me)showNear();else locate()}if(v==='Map')setTimeout(()=>map.invalidateSize(),50);if(v==='Lines'||v==='Fav')renderList()}
@@ -1509,10 +1676,10 @@ function fbAreaClear(){fbAreaLayer?.clearLayers();$('fbAreaStatus').textContent=
 function fbAreaSync(){const visible=fbAreaAllowed();$('fbAreaControls').hidden=!visible;if(!visible)fbAreaClear();syncLineMapControl();}
 function fbAreaFind(){if(!fbAreaAllowed())return;const center=map.getCenter(),radius=Number($('fbAreaRadius').value);if(![100,250,500].includes(radius))return;fbAreaClear();chkMad();const xy=[center.lat,center.lng],hits=allStops.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lng)).map(s=>({s,d:dist(xy,[s.lat,s.lng])})).filter(x=>x.d<=radius).sort((a,b)=>a.d-b.d);L.circle(xy,{radius,color:'#0d9488',weight:2,fillOpacity:.07,interactive:false}).addTo(fbAreaLayer);for(const {s,d} of hits){stopMarker([s.id,s.name,s.lat,s.lng,'','',s.type],{size:42}).addTo(fbAreaLayer).bindPopup(()=>popHtml(s.id,s.name,Math.round(d)+' m do centro',false,''));}const linesFound=new Set(hits.flatMap(x=>[...x.s.lines]));$('fbAreaStatus').textContent=hits.length?`${hits.length} paradas · ${linesFound.size} linhas · raio de ${radius} m. Toque em uma parada.`:`Nenhuma parada neste raio de ${radius} m. Amplie ou mova o mapa.`;$('fbAreaClear').hidden=false;}
 function setupFbArea(){fbAreaLayer=L.layerGroup().addTo(map);$('fbAreaSearch').onclick=fbAreaFind;$('fbAreaRadius').onchange=()=>{if(!$('fbAreaClear').hidden)fbAreaFind()};$('fbAreaClear').onclick=fbAreaClear;const obs=new MutationObserver(fbAreaSync);for(const id of ['vMap','sheet','rtBack','app'])obs.observe($(id),{attributes:true,attributeFilter:['class']});fbAreaSync();}
-function openLine(c,stop){const l=byCod[c];if(!l)return;mapSection='Lines';cur={l,auto:!stop&&!l.METRO,gpsState:!stop&&!l.METRO?'loading':'manual',day:todayDay(),stop:l.METRO?'':stop||defStop(c),shape:'',dir:'',tab:'h'};if(l.METRO)amepInit(l,stop);go('Map');$('sheet').className='on';$('sheet').style.removeProperty('height');sheetHead();draw(!stop);body();if(cur.auto)autoLoc();if(stop&&!focusLineStop(stop,16,true))fitLineMap()}
+function openLine(c,stop){const l=byCod[c];if(!l)return;mapSection='Lines';cur={l,auto:!stop&&!l.METRO,gpsState:!stop&&!l.METRO?'loading':'manual',day:todayDay(),stop:l.METRO?'':stop||defStop(c),shape:'',dir:'',tab:'h'};if(l.METRO)amepInit(l,stop);go('Map');$('sheet').className='on';$('sheet').style.removeProperty('height');sheetHead();draw(!stop);body();if(l.METRO&&!stop&&cur.amepAuto)amepLocate();else if(cur.auto)autoLoc();if(stop&&!focusLineStop(stop,16,true))fitLineMap()}
 function sheetLineColors(l){const e=$('sheet'),color=lc(l),rgb=color.slice(1).match(/.{2}/g).map(v=>parseInt(v,16));const lum=a=>a.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0),ratio=(a,b)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05),hex=a=>'#'+a.map(v=>v.toString(16).padStart(2,'0')).join(''),readable=(background,target)=>{const b=lum(background);for(let i=0;i<=100;i++){const x=rgb.map(v=>Math.round(v+(target-v)*i/100));if(ratio(lum(x),b)>=4.5)return hex(x)}return target===0?'#000000':'#ffffff'};e.style.setProperty('--line-color',color);e.style.setProperty('--line-ink',lum(rgb)>.179?'#000000':'#ffffff');e.style.setProperty('--line-readable-light',readable([255,255,255],0));e.style.setProperty('--line-readable-dark',readable([22,32,51],255))}
 function sheetHead(){const l=cur.l;sheetLineColors(l);$('sheet').innerHTML=`<button type="button" class="grip" data-a="big" aria-controls="sb" aria-expanded="${$('sheet').classList.contains('big')}" aria-label="${$('sheet').classList.contains('big')?'Recolher painel e mostrar mapa':'Expandir painel e ocultar mapa'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg><span>${$('sheet').classList.contains('big')?'Mostrar mapa':'Expandir painel'}</span></button><div class="sh"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(l.AMEP_CODE||l.COD)}</span><div class="i"><div class="n">${esc(l.NOME)}</div><div class="m">${labels[ck(l)]||''}${l.METRO?' · AMEP':''}${ck(l)==='MADRUGUEIRO'?' · a partir da meia-noite':''}${l.SOMENTE_CARTAO==='S'?' · só cartão':''}</div></div><button class="star ${fav.has(l.COD)?'on':''}" data-a="fav" data-v="${l.COD}">${fav.has(l.COD)?'★':'☆'}</button><button class="star" data-a="share">⤴</button><button class="star" data-a="close">✕</button></div>${fareMini(l)}<div class="tabs" style=""><button data-a="tab" data-v="h" class="${cur.tab==='h'?'on':''}">🕒 Horários</button><button data-a="tab" data-v="r" class="${cur.tab==='r'?'on':''}">🛣️ Percurso</button></div><div id="sb"></div>`}
-function body(){const sb=$('sb');if(!sb)return;if(cur.l.METRO){sb.innerHTML=metroTab(cur.l);return}sb.innerHTML=cur.tab==='r'?routeTab():cur.tab==='h'?sched():cur.tab==='p'?stopTab():shapeTab();updateLiveLabel();if(cur.tab==='r'&&sb.querySelector('.fb-diagram-near'))requestAnimationFrame(()=>{if(cur?.tab==='r')centerDiagram(false)});const n=sb.querySelector('.nx');sb.scrollTop=sb.querySelector('.arrival')?0:n?n.offsetTop-sb.offsetTop-170:0}
+function body(){const sb=$('sb');if(!sb)return;if(cur.l.METRO){sb.innerHTML=metroTab(cur.l);if(cur.tab==='r'&&sb.querySelector('.fb-diagram-near'))requestAnimationFrame(()=>{if(cur?.l.METRO&&cur.tab==='r')centerDiagram(false)});return}sb.innerHTML=cur.tab==='r'?routeTab():cur.tab==='h'?sched():cur.tab==='p'?stopTab():shapeTab();updateLiveLabel();if(cur.tab==='r'&&sb.querySelector('.fb-diagram-near'))requestAnimationFrame(()=>{if(cur?.tab==='r')centerDiagram(false)});const n=sb.querySelector('.nx');sb.scrollTop=sb.querySelector('.arrival')?0:n?n.offsetTop-sb.offsetTop-170:0}
 function schedData(){const{l,day,stop}=cur,all=times[l.COD]||[],a=all.filter(t=>t[2]===day&&(!stop||t[3]===stop)).sort((x,y)=>x[0].localeCompare(y[0])),live=day===todayDay(),n=nowMin(),ni=live?a.findIndex(t=>toMin(t[0])>=n):-1;return{all,a,live,n,ni}}
 const SPD={'LIGEIRÃO':23,'LINHA DIRETA':24,EXPRESSO:18,TRONCAL:17,INTERBAIRROS:17,CONVENCIONAL:16,ALIMENTADOR:15,MADRUGUEIRO:22},FD=1.2,model={};
 const ringC={};function isRing(c){if(c in ringC)return ringC[c];const g={};for(const s of stops[c]||[]){const k=s[5]+'|'+s[7];(g[k]=g[k]||[]).push(s)}let r=c==='502'||c==='503';for(const v of Object.values(g)){v.sort((a,b)=>a[4]-b[4]);if(v.length>3&&v[0][0]===v[v.length-1][0])r=true}return ringC[c]=r}
@@ -1673,6 +1840,7 @@ function pickerDialog(){
  return d;
 }
 function renderStopPicker(){
+ if(cur?.l.METRO){amepRenderPicker();return}
  const field=$('fbStopPickerQuery'),sel=$('fbStopDirection'),rows=$('fbStopPickerRows');if(!field||!rows)return;
  const tokens=lineSearchNorm(field.value).split(' ').filter(Boolean),groupIndex=sel?.value||'';
  let total=0;const closest=nearStop(pickerLine);
@@ -1803,6 +1971,7 @@ function diagramArrivalHtml(code,id,dir){
 }
 function refreshDiagramArrivals(){
  if(!cur||cur.tab!=='r')return;
+ if(cur.l.METRO){const r=amepRecord(cur.l),p=amepSelectTrip(r)||amepFallback(r,cur.day),clock=amepClock();if(p)document.querySelectorAll('#sb .fb-diagram-arrivals').forEach((box,i)=>{if(p.t[i])box.innerHTML=i===p.t.length-1?'<span>Fim</span>':amepDiagramTimes(r,p,p.t[i],clock)});return}
  for(const box of document.querySelectorAll('#sb .fb-diagram-arrivals'))box.innerHTML=diagramArrivalHtml(cur.l.COD,box.dataset.stop,box.dataset.dir);
 }
 
@@ -1958,22 +2127,22 @@ function showNear(){
  nearTop();const a=nearbyPlaceGroups(allStops,me).slice(0,10),n=nowMin(),day=todayDay();
  $('nearBox').innerHTML=a.map(g=>{const {s,d}=g,arr=nearbyPlaceArrivals(g,n,day);
  return `<div class="card" style="display:block"><div class="near-stop-head">${nearStopArt(s)}<div class="near-stop-info"><div class="n near-stop-title ${stopKind(s)!=='chap'?'station':''}">${esc(stationNearLabel(s))}</div><div class="m near-stop-actions"><span class="ok">${d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km'}</span><button type="button" class="near-map-link" data-a="see" data-v="${esc(s.id)}">Ver no mapa</button>${photoButton(s.id)}</div></div></div><div class="chips near-arrivals">${arr.map(({code,id,text,choice})=>`<button class="chip" data-a="line" data-v="${esc(code)}" data-s="${esc(id)}"${choice?` data-choice="${esc(choice)}"`:''}><b style="color:${lc(byCod[code])}">${esc(code)}</b> ${esc(text)}</button>`).join('')}</div>${g.terminal?`<div class="near-arrivals" style="margin-top:8px"><button type="button" class="chip" data-a="searchStation" data-v="${esc(g.key)}">Ver todos os sentidos</button></div>`:''}</div>`
- }).join('')+amepNearby()
+ }).join('')+'<div id="amepNearSection">'+amepNearby()+'</div>'
 }
 const act={
-amepService(v){if(cur?.l.METRO){cur.amepService=v;body()}},
-amepTrip(v){if(cur?.l.METRO){cur.amepTrip=v;cur.amepStop='';draw(true);body()}},
-amepStop(v){if(cur?.l.METRO){cur.amepStop=v;body();if(v){draw(false);focusLineStop(v,16,false)}}},
+amepOpenPicker(){amepOpenPicker()},amepPickStop(v){amepPickStop(v)},amepLocate(){amepLocate()},amepVote(v,e){amepVote(v,e)},
+amepTrip(v){if(cur?.l.METRO){const r=amepRecord(cur.l),p=r?.p.find(x=>x.i===v);if(!p)return;const old=cur.amepStop;if(!amepSetStop(p.i,old))amepSetStop(p.i,p.t[0]?.[0]);draw(true);body()}},
 amepFocus(v){amepFocus(v)},amepFocusTime(v){amepFocus(v,true)},
-amepNearOpen(v){const [code,trip,stop]=v.split('|');openLine(code);if(cur?.l.METRO){cur.amepTrip=trip;cur.amepStop=stop;draw(true);body()}},
+amepNearOpen(v){const [code,trip,stop]=v.split('|');openLine(code,stop);if(cur?.l.METRO&&amepSetStop(trip,stop)){draw(false);body()}},
+amepNearMap(v){act.amepNearOpen(v);if(cur?.l.METRO){setSheetExpanded(false);focusLineStop(cur.amepStop,15,true)}},
 async report(v,e){const k=e.dataset.k,field=e.closest('.arrival').querySelector('.realTime'),m=Number(k.split('|')[5]),actual=toMin(field.value),delay=actual-m;const show=(state,msg)=>{feedbackStatus.set(k,{state,msg});const el=e.closest('.arrival')?.querySelector('.fb-result');if(el)el.innerHTML=feedbackVisual(k,null)};if(!field.value||!Number.isFinite(actual)||actual>nowMin()||delay>60||delay< -10){show('error','Confira o horário: não pode ser futuro, mais de 10 min adiantado ou 60 min atrasado.');return}if(cloudBusy)return;cloudBusy=true;e.disabled=true;const original=e.textContent;e.textContent='Enviando…';show('wait','Aguardando confirmação do servidor…');try{await sendCloud(k,actual,e.dataset.est==='1');const msg='Horário '+fmt(actual)+' sincronizado · '+(delay===0?'No horário':Math.abs(delay)+' min '+(delay>0?'de atraso':'adiantado'));show('ok',msg);const a=reports(),idx=a.findIndex(r=>r.key===k),record={key:k,actual,delay,synced:true};if(idx>=0)a[idx]=record;else a.push(record);try{ls.s('fb-reports',JSON.stringify(a.slice(-500)))}catch(_){}e.textContent='✓ Horário enviado com sucesso';}catch(err){show(err.message==='cancelled'?'neutral':'error',err.message==='cancelled'?'Correção cancelada.':err.status===400?'Horário inválido ou fora da margem aceita.':err.status===401||err.status===403?'Sem autorização para enviar ou corrigir.':err.message==='correction unavailable'?'Correção indisponível para este registro.':'Não foi possível confirmar o envio. Tente novamente.');e.textContent=original}finally{cloudBusy=false;e.disabled=false}},pin(){const p=selectedPin();if(!p)return;const remove=isPinned();updatePinned(p,remove);toast(remove?'Ponto removido dos favoritos':'Ponto salvo em Favoritas');renderFav();body()},
 moreLines(){lineLimit+=80;renderList()},openStopPicker,closeStopPicker(){pickerDialog().close()},chooseScheduleStop,
-openPinnedStop(v){const p=resolvePinned(v);if(!p)return;openLine(p.code,p.stop);if(p.choice)act.sstop(p.stop,{selectedOptions:[{dataset:{choice:p.choice}}]});else if(p.dir){cur.dir=p.dir;draw(false);body()}},
+openPinnedStop(v){const p=resolvePinned(v);if(!p)return;if(byCod[p.code].METRO){act.amepNearOpen([p.code,p.choice.slice(5),p.stop].join('|'));return}openLine(p.code,p.stop);if(p.choice)act.sstop(p.stop,{selectedOptions:[{dataset:{choice:p.choice}}]});else if(p.dir){cur.dir=p.dir;draw(false);body()}},
 removePinnedStop(v){const p=resolvePinned(v);if(p){updatePinned(p,true);renderFav();if(cur&&cur.l.COD===p.code&&$('sheet').classList.contains('on'))body();toast('Ponto removido dos favoritos')}},vote(v,e){if(e.disabled||ls.g('cb-vote:'+e.dataset.k))return;ls.s('cb-vote:'+e.dataset.k,v);toast('Obrigado pela confirmação!');body()},theme(){const d=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=d?'dark':'light';syncThemeButton();ls.s('cb-theme',d?'dark':'light')},
 go:(v)=>go(v),locate,cfg(){renderCfg();$('cfg').classList.add('on')},cfgx(){$('cfg').classList.remove('on')},line:(v,e)=>{$('cfg').classList.remove('on');openLine(v,e.dataset.s);if(e.dataset.choice&&cur?.l?.COD===v)act.sstop(e.dataset.s,{selectedOptions:[{dataset:{choice:e.dataset.choice}}]})},
 fav(v){fav.has(v)?fav.delete(v):fav.add(v);ls.s('cb-fav',JSON.stringify([...fav]));toast(fav.has(v)?'Linha favoritada':'Removida dos favoritos');if(cur)sheetHead(),body();renderList()},
 close(){$('sheet').className='';cur=null;go('Lines')},big(){const s=$('sheet');setSheetExpanded(!s.classList.contains('big'))},
-tab(v){if(v==='p'&&!me&&!cur.asked){cur.asked=1;act.locline()}cur.tab=v;if(v==='r'&&hasLineDiagram(cur.l))setSheetExpanded(true);sheetHead();body()},diagramVariant(v){if(!cur||cur.tab!=='r'||!hasLineDiagram(cur.l))return;cur.diagramKey=v;body()},diagramScroll(v){const e=$('sb')?.querySelector('.fb-diagram-scroll');if(e)e.scrollBy({left:Number(v)*Math.max(110,e.clientWidth-70),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})},diagramJump(){centerDiagram(true)},day(v){cur.day=v;body();document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))},
+tab(v){if(v==='p'&&!me&&!cur.asked){cur.asked=1;act.locline()}cur.tab=v;if(v==='r'&&(cur.l.METRO||hasLineDiagram(cur.l)))setSheetExpanded(true);sheetHead();body()},diagramVariant(v){if(!cur||cur.tab!=='r'||!hasLineDiagram(cur.l))return;cur.diagramKey=v;body()},diagramScroll(v){const e=$('sb')?.querySelector('.fb-diagram-scroll');if(e)e.scrollBy({left:Number(v)*Math.max(110,e.clientWidth-70),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})},diagramJump(){centerDiagram(true)},day(v){cur.day=v;body();document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))},
 nearest(){if(!cur||cur.l.METRO)return;cur.auto=true;cur.dir='';cur.scheduleChoice='';cur.stop=defStop(cur.l.COD);cur.gpsState='loading';body();draw(false);autoLoc()},savedStop(){const p=ls.g('cb-pin:'+cur.l.COD);if(p)act.sstop(p)},sstop(v,a){cur.stop=v;cur.scheduleChoice=a?.selectedOptions?.[0]?.dataset?.choice||'';let choice='';try{choice=JSON.parse(cur.scheduleChoice||'null')?.[0]||''}catch{}const stop=(stops[cur.l.COD]||[]).find(s=>s[0]===v&&s[5]+'|'+s[7]===choice);cur.dir=stop?.[5]||'';cur.auto=false;cur.gpsState='manual';draw(false);body()},dir(v){cur.dir=v;cur.scheduleChoice='';draw(false);body()},
 shape(v){cur.shape=v;$('sheet').classList.remove('big');draw(true);sheetHead();body()},lineFit(){if(lineMapActive()){setSheetExpanded(false);fitLineMap()}},
 goStop(v){if(!mk[v]&&cur.dir){cur.dir='';draw(false)}focusLineStop(v,17,true)},
@@ -2038,7 +2207,7 @@ if(ls.g('cb-theme')==='dark'||(!ls.g('cb-theme')&&matchMedia('(prefers-color-sch
 Promise.resolve(JSON.parse($('data').textContent)).then(d=>window.FootixDailyBase?.prepare(d,{url:cloudURL,key:cloudKey}).catch(()=>d)||d).then(d=>{[lines,shapes,stops,times]=d;const cln=t=>typeof t==='string'?t.replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/\s{2,}/g,' ').trim():t;lines.forEach(l=>{l.NOME=cln(l.NOME);byCod[l.COD]=l});for(const v of Object.values(stops))for(const s of v){s[1]=cln(s[1]);s[5]=cln(s[5])}for(const v of Object.values(times))for(const t of v)t[1]=cln(t[1]);
 renderCategories();
 $('chips').onclick=e=>{const b=e.target.closest('[data-c]');if(b)selectCategory(b.dataset.c)};
-initMap();buildStops();renderList();const shared=new URLSearchParams(location.search),sc=shared.get('linha'),ss=shared.get('ponto'),sd=shared.get('dia');if(sc&&byCod[sc]){openLine(sc,ss&&(stops[sc]||[]).some(x=>x[0]===ss)?ss:undefined);cur.tab='h';if(['1','2','3'].includes(sd))cur.day=sd;const sdirection=shared.get('sentido');if(sdirection&&(stops[sc]||[]).some(x=>x[0]===cur.stop&&x[5]===sdirection)){cur.dir=sdirection;draw(false)}sheetHead();body()}try{navigator.permissions&&navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state==='granted')locate()})}catch(e){};setInterval(()=>{if(cur&&$('sheet').classList.contains('on')&&cur.tab==='r'){refreshDiagramArrivals();return}if(cur&&$('sheet').classList.contains('on')&&cur.tab==='h'&&!document.activeElement?.classList.contains('realTime')){const b=$('sb'),t=b?b.scrollTop:0;body();if($('sb'))$('sb').scrollTop=t}},60000)}).catch(err=>{console.error('TixBus: erro ao carregar dados',err);toast('Erro ao carregar dados');});
+initMap();buildStops();renderList();const shared=new URLSearchParams(location.search),sc=shared.get('linha'),ss=shared.get('ponto'),sd=shared.get('dia');if(sc&&byCod[sc]){openLine(sc,ss&&(stops[sc]||[]).some(x=>x[0]===ss)?ss:undefined);cur.tab='h';if(['1','2','3'].includes(sd))cur.day=sd;if(cur.l.METRO&&shared.get('amepTrip')&&shared.get('amepStop')){amepSetStop(shared.get('amepTrip'),shared.get('amepStop'));draw(false)}const sdirection=shared.get('sentido');if(sdirection&&(stops[sc]||[]).some(x=>x[0]===cur.stop&&x[5]===sdirection)){cur.dir=sdirection;draw(false)}sheetHead();body()}try{navigator.permissions&&navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state==='granted')locate()})}catch(e){};setInterval(()=>{if(cur&&$('sheet').classList.contains('on')&&cur.tab==='r'){refreshDiagramArrivals();return}if(cur&&!cur.l.METRO&&$('sheet').classList.contains('on')&&cur.tab==='h'&&!document.activeElement?.classList.contains('realTime')){const b=$('sb'),t=b?b.scrollTop:0;body();if($('sb'))$('sb').scrollTop=t}},60000)}).catch(err=>{console.error('TixBus: erro ao carregar dados',err);toast('Erro ao carregar dados');});
 </script>
 <script>
 (()=>{
@@ -2249,7 +2418,9 @@ function go2(forceBus=false){
  else if(!D.size)h='<p class=m>Destino localizado, mas não há paradas acessíveis em até 2,5 km. Confira o mapa.</p>';
  else {const res=raptor(O,D,A,B,nowMin(),todayDay(),radiusA,radiusB);RT.opts=res.map(o=>rec(o,A,B));
  h=RT.opts.length?RT.opts.map(optHtml).join('')+`<p class=m>Tarifa estimada: ${money(fare())} por passagem paga. O tempo inclui caminhada, espera, viagem e integração. Integrações sem nova tarifa são estimadas no mesmo local integrado. Horários podem variar; recalcule antes de sair.</p>`:'<p class=m>Não achei rota com até 2 integrações. Tente outro ponto de origem ou destino.</p>'}
- RT.out=(w?walkOptionHtml(w,false):'')+h;
+ const mo=amepPlan(A,B),mh=amepPlanHtml(A,B,mo);if(mh&&!RT.opts.length)h='';
+ const metroFirst=mo.length&&mo[0].total<Math.min(...RT.opts.map(o=>o.tot));
+ RT.out=(w?walkOptionHtml(w,false):'')+(metroFirst?mh+h:h+mh);
  }catch(e){RT.out='<p class=m>Erro ao calcular a rota.</p>';console.error(e)}
  if(valid()&&$('vRoute').classList.contains('on')&&!RT.edit)render()},30)
 }
