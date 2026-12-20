@@ -731,6 +731,11 @@ h1{font-size:20px;margin:0;flex:1}.logo{width:68px;height:68px;max-width:100%;ob
 .fb-vehicle-name{min-width:0;text-align:center;overflow-wrap:anywhere}
 .fb-vehicle-time{font-size:12px;font-weight:500;color:#566273;white-space:nowrap}
 .fb-live-bus{background:transparent;border:0}.fb-live-bus span{display:grid;place-items:center;width:34px;height:34px;border:2px solid white;border-radius:10px;box-shadow:0 2px 5px #0006;font:800 12px system-ui}
+.fb-live-bus3d{background:none!important;border:0!important;position:absolute;overflow:visible;pointer-events:none}
+.fb-bus3d-model{position:absolute;width:100%;height:75%;left:0;top:25%;object-fit:contain;pointer-events:auto;filter:drop-shadow(0 1px 1px #0003);user-select:none;-webkit-user-drag:none}
+.fb-bus3d-badge{position:absolute;left:50%;top:0;transform:translateX(-50%);min-width:29px;padding:1px 6px 2px;font:800 12px/15px system-ui,sans-serif;letter-spacing:.15px;white-space:nowrap;text-align:center;border:1.5px solid #fff;border-radius:6px;box-shadow:0 2px 0 #17233399,0 3px 6px #15223966;pointer-events:auto;z-index:1}
+.fb-bus3d-badge::after{content:"";position:absolute;left:50%;bottom:-4px;width:5px;height:5px;border-right:1px solid #fff;border-bottom:1px solid #fff;background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:0 0 1px 0}
+
 #vMap{padding:0;position:relative;overflow:hidden}#map{position:absolute;inset:0;background:var(--ch)}
 [data-theme=dark] #map{background:#e7eaed}
 [data-theme=dark] .leaflet-tile-pane{filter:none}
@@ -1052,7 +1057,7 @@ button.fb-picker-stop{width:100%;display:flex;align-items:center;gap:10px;text-a
 
 
 <dialog id="fbAccountDialog" aria-labelledby="fbAccountTitle"><header><h2 id="fbAccountTitle">Minha conta</h2><button type="button" class="ib" data-a="fbAccountClose" aria-label="Fechar">×</button></header><div id="fbAccountBody"></div><div id="fbAuthStatus" role="status" aria-live="polite"></div></dialog>
-<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.11 · AMEP/Mobilibus: base de horários e itinerários consultada em 19/12/2026</div></footer></section>
+<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.12 · AMEP/Mobilibus: base de horários e itinerários consultada em 19/12/2026</div></footer></section>
 <section class="view" id="vMap"><div id="map"></div><button type="button" id="fbLineFit" data-a="lineFit" hidden aria-label="Mostrar todo o percurso e paradas da linha">Ver linha inteira</button><div id="nav3map" hidden aria-label="Mapa de navegação"></div><div id="tripNav" hidden></div><div id="sheet"></div><button id="rtBack" data-a="go" data-v="Route">🧭 Voltar à rota</button><div id="fbAreaControls" hidden><button type="button" id="fbAreaSearch">Paradas nesta área</button><select id="fbAreaRadius" aria-label="Raio da busca de paradas"><option value="100">100 m</option><option value="250" selected>250 m</option><option value="500">500 m</option></select><button type="button" id="fbAreaClear" aria-label="Limpar busca de paradas" hidden>×</button><div id="fbAreaStatus" role="status"></div></div></section>
 <section class="view" id="vNear"><div id="nearTop"><div class="m">📍 Localizando paradas próximas…</div></div><div id="nearBox" class="m"></div></section>
 <section class="view" id="vRoute"></section>
@@ -2638,29 +2643,188 @@ function vehiclePopupHtml(v,line,col,ink){
  const time=Number.isFinite(stamp)?timeFmt(stamp):'Horário indisponível';
  return `<div class="fb-vehicle-info"><div class="fb-vehicle-title">${esc(v.id)} – ${esc(vehicleOperator(v.id))}</div><div class="fb-vehicle-route"><span class="fb-vehicle-code" style="background:${esc(col)};color:${esc(ink)}">${esc(v.line)}</span><span class="fb-vehicle-name">${esc(name)}</span></div><div class="fb-vehicle-time">URBS GPS - ${esc(time)}</div></div>`;
 }
+// Project original miniature bus geometry to a high-DPI canvas. The road position
+// is the base of the model, while its line badge stays upright on screen.
+const liveBusModels=Object.freeze({
+ micro:{parts:[10],width:3.05,height:3.35,axles:[[2.9,-3.0]]},
+ common:{parts:[14],width:3.5,height:3.6,axles:[[4.7,-4.4]]},
+ padron:{parts:[16],width:3.65,height:3.65,axles:[[5.4,-5.0]]},
+ artic:{parts:[12.2,9.6],width:3.65,height:3.65,axles:[[3.8,-3.4],[-2.6]]},
+ biartic:{parts:[12.0,8.1,7.3],width:3.65,height:3.65,axles:[[3.6,-3.2],[-1.0],[-1.5]]},
+ hybrid:{parts:[14.5],width:3.5,height:3.6,axles:[[4.7,-4.5]],roof:true},
+ electric:{parts:[14.5],width:3.5,height:3.6,axles:[[4.7,-4.5]],roof:true},
+ double:{parts:[14],width:3.5,height:5.65,axles:[[4.7,-4.4]],double:true}
+});
+function liveBusModel(type){
+ const t=String(type??'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ if(/bi[ -]?artic/.test(t)||['5','8'].includes(t))return 'biartic';
+ if(/artic/.test(t)||['4','9'].includes(t))return 'artic';
+ if(/double|dois andares|duplo/.test(t))return 'double';
+ if(/micro/.test(t)||['6','7'].includes(t))return 'micro';
+ if(/hibrid/.test(t)||['10','11'].includes(t))return 'hybrid';
+ if(/eletr/.test(t)||t==='12')return 'electric';
+ if(/padron/.test(t)||['2','3'].includes(t))return 'padron';
+ return 'common';
+}
+const liveBusSprites=new Map(),liveBusMarkers=new Map();
+let liveBusZoomMap=null,liveBusLayerMap=null,liveBusLine=null;
+const BUS_SPRITE_W=96,BUS_SPRITE_H=60,BUS_GROUND_Y=40,BUS_BADGE_H=20;
+function liveBusColor(color,amount){
+ let h=String(color).trim().replace(/^#/,'');if(h.length===3)h=h.split('').map(x=>x+x).join('');
+ if(!/^[0-9a-f]{6}$/i.test(h))h='60758c';
+ const n=parseInt(h,16);
+ return 'rgb('+[n>>16,(n>>8)&255,n&255].map(v=>Math.round(amount<0?v*(1+amount):v+(255-v)*amount)).join(',')+')';
+}
+function liveBusSprite(model,color,heading){
+ const bucket=Math.round((heading+360)%360/15)%24;
+ const key=model+'|'+color+'|'+bucket;if(liveBusSprites.has(key))return liveBusSprites.get(key);
+ const c=document.createElement('canvas');c.width=BUS_SPRITE_W*2;c.height=BUS_SPRITE_H*2;
+ const g=c.getContext('2d');if(!g)return '';
+ g.scale(2,2);
+ const m=liveBusModels[model]||liveBusModels.common,ang=bucket*Math.PI/12,si=Math.sin(ang),co=Math.cos(ang),k=2.72;
+ const side=si>=0?1:-1,half=m.width/2,top=m.height,base=.65;
+ const point=(x,y,z)=>[BUS_SPRITE_W/2+(x*si+y*co)*k,BUS_GROUND_Y+(-x*co+y*si)*k*.72-z*k];
+ const poly=(points,fill,stroke,width=.55)=>{
+  if(!points.length)return;g.beginPath();points.forEach((p,i)=>{const [x,y]=point(...p);i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();
+  if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke()}
+ };
+ const box=(x0,x1,y0,y1,z0,z1,fill)=>{
+  const y=side>0?y1:y0,x=co<=0?x1:x0;
+  poly([[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]],liveBusColor(fill,-.13),'#172030');
+  poly([[x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1]],liveBusColor(fill,-.29),'#172030');
+  poly([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],liveBusColor(fill,.24),'#172030');
+ };
+ const face=(a,b,z0,z1,fill,stroke)=>poly([[a,side*half,z0],[b,side*half,z0],[b,side*half,z1],[a,side*half,z1]],fill,stroke);
+ const end=(x,y0,y1,z0,z1,fill,stroke)=>poly([[x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1]],fill,stroke);
+ const wheel=(x,y,z,r,fill)=>{const p=[];for(let j=0;j<24;j++){const a=j*Math.PI/12;p.push([x+Math.cos(a)*r,y,z+Math.sin(a)*r])}poly(p,fill,'#121a22',.35)};
+ const gap=.82,total=m.parts.reduce((a,b)=>a+b,0)+gap*(m.parts.length-1),pieces=[];
+ let start=total/2;
+ m.parts.forEach((len,i)=>{
+  const stop=start-len;pieces.push({a:stop,b:start,i});
+  if(i<m.parts.length-1)pieces.push({a:stop-gap,b:stop,joint:true});
+  start=stop-gap;
+ });
+ // A small contact shadow, matching the model's actual orientation.
+ poly([[-total/2-.35,-half-.38,.02],[total/2+.35,-half-.38,.02],[total/2+.35,half+.38,.02],[-total/2-.35,half+.38,.02]],'rgba(12,22,37,.27)');
+ pieces.sort((p,q)=>(-(p.a+p.b)*co)-(-(q.a+q.b)*co));
+ for(const p of pieces){
+  const a=p.a,b=p.b;
+  if(p.joint){
+   box(a,b,-half+.09,half-.09,.85,top-.15,'#465465');
+   for(let j=1;j<=3;j++){let x=a+(b-a)*j/4;poly([[x,side*(half-.07),.9],[x+.055,side*(half-.07),.9],[x+.055,side*(half-.07),top-.17],[x,side*(half-.07),top-.17]],'#263342')}
+   continue;
+  }
+  // Rounded-looking silhouette produced by a lower bumper and raised body.
+  box(a,b,-half,half,base,top,color);
+  face(a+.1,b-.1,.67,.91,liveBusColor(color,-.35));
+  const drawWindows=(z0,z1)=>{
+   face(a+.35,b-.35,z0,z1,'#182c3a');
+   const first=a+.5,last=b-.55,n=Math.max(2,Math.floor((last-first)/1.55)),step=(last-first)/n;
+   for(let j=0;j<n;j++){
+    const x=first+j*step;face(x+.09,x+step-.12,z0+.12,z1-.12,'#405865');
+    face(x+.12,x+step-.16,z1-.30,z1-.13,'#7fa8b2');
+   }
+  };
+  drawWindows(m.double?2.0:1.85,m.double?3.25:top-.42);
+  if(m.double)drawWindows(3.65,top-.43);
+  if(!m.double){
+   const door=b-(p.i===0?2.55:1.25);
+   face(door-.58,door+.58,.94,top-.54,'#253744',liveBusColor(color,-.4));
+   face(door-.45,door-.05,1.32,top-.65,'#587580');face(door+.05,door+.45,1.32,top-.65,'#587580');
+  }
+  // Only reveal the end facing the viewer; the bus front always faces travel.
+  if(p.i===0&&co<=0){
+   end(b,-half+.18,half-.18,1.9,top-.35,'#233947','#172330');
+   end(b,-half+.24,half-.24,top-.75,top-.42,'#698e9b');
+   end(b,-half+.15,-half+.65,.93,1.18,'#fff3bf');
+   end(b,half-.65,half-.15,.93,1.18,'#fff3bf');
+   end(b,-.65,.65,.71,.87,'#303b48');
+  }
+  if(p.i===m.parts.length-1&&co>0){
+   end(a,-half+.38,half-.38,1.9,top-.48,'#304750');
+   end(a,-half+.15,-half+.48,.97,1.4,'#ff5f51');end(a,half-.48,half-.15,.97,1.4,'#ff5f51');
+  }
+  const mid=(a+b)/2;
+  box(mid-1.12,mid+1.12,-.88,.88,top,top+.13,m.roof?'#a1b5bf':color);
+  if(m.roof)box(mid+1.35,mid+2.6,-.85,.85,top,top+.24,'#899bad');
+  for(const off of m.axles[p.i]||[]){const x=mid+off;wheel(x,side*(half+.065),.63,.75,'#151d24');wheel(x,side*(half+.077),.63,.32,'#81909a')}
+ }
+ const url=c.toDataURL('image/png');if(liveBusSprites.size>=360)liveBusSprites.delete(liveBusSprites.keys().next().value);
+ liveBusSprites.set(key,url);return url;
+}
+function liveBusMotion(a,b){
+ if(!a||!b||![a.lat,a.lon,b.lat,b.lon].every(Number.isFinite))return null;
+ const north=(b.lat-a.lat)*111195,east=(b.lon-a.lon)*111195*Math.cos((a.lat+b.lat)/2*Math.PI/180);
+ const dist=Math.hypot(north,east),dt=Date.parse(b.timestamp)-Date.parse(a.timestamp);
+ if(!Number.isFinite(dt)||dt<1000||dt>300000||dist<8||dist/dt*3600>105)return null;
+ return {dist,heading:(Math.atan2(east,north)*180/Math.PI+360)%360};
+}
+function liveBusIcon(v,col,ink,heading,zoom){
+ const scale=zoom>=17?1.15:zoom>=15?1:zoom>=13?.86:.70;
+ const w=Math.round(BUS_SPRITE_W*scale),h=Math.round((BUS_SPRITE_H+BUS_BADGE_H)*scale),anchor=Math.round((BUS_GROUND_Y+BUS_BADGE_H)*scale);
+ const url=liveBusSprite(liveBusModel(v.type),col,heading);
+ return L.divIcon({className:'fb-live-bus fb-live-bus3d',html:'<b class="fb-bus3d-badge" style="background:'+esc(col)+';color:'+esc(ink)+'">'+esc(v.line)+'</b>'+(url?'<img class="fb-bus3d-model" src="'+url+'" alt="" draggable="false">':''),iconSize:[w,h],iconAnchor:[w/2,anchor],popupAnchor:[0,-anchor]});
+}
+function stopBusAnimation(rec){if(rec.anim){cancelAnimationFrame(rec.anim);rec.anim=0}}
+function clearBusMarkers(){
+ for(const rec of liveBusMarkers.values())stopBusAnimation(rec);
+ liveBusMarkers.clear();if(liveVehicleLayer)liveVehicleLayer.clearLayers();liveVehicleSignature=null;liveBusLine=null;
+}
+function moveBusMarker(rec,v,motion){
+ stopBusAnimation(rec);
+ const target=coords(v),pos=rec.marker.getLatLng(),from=[pos.lat,pos.lng];
+ // Only animate between two received positions, never beyond the newest fix.
+ const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(!motion||motion.dist>650||document.hidden||reduced){rec.marker.setLatLng(target);return}
+ const start=performance.now(),duration=750;
+ const tick=at=>{
+  if(document.hidden||!liveMapActive()||liveBusMarkers.get(v.id)!==rec){rec.marker.setLatLng(target);rec.anim=0;return}
+  const t=Math.min(1,Math.max(0,(at-start)/duration));
+  rec.marker.setLatLng([from[0]+(target[0]-from[0])*t,from[1]+(target[1]-from[1])*t]);
+  rec.anim=t<1?requestAnimationFrame(tick):0;
+ };
+ rec.anim=requestAnimationFrame(tick);
+}
 function renderVehicles(){
  if(!map)return;
- const now=Date.now();
- if(!liveMapActive()||!validFeed(now)){
-  if(liveVehicleLayer&&liveVehicleSignature!==null)liveVehicleLayer.clearLayers();
-  liveVehicleSignature=null;return;
+ if(liveBusZoomMap!==map){
+  if(liveBusZoomMap)liveBusZoomMap.off('zoomend',renderVehicles);
+  liveBusZoomMap=map;map.on('zoomend',renderVehicles);
  }
- const col=lc(cur.l),ink=fg(cur.l),used=new Set(),rows=[];
+ if(liveBusLayerMap!==map){
+  clearBusMarkers();if(liveVehicleLayer&&liveBusLayerMap)liveBusLayerMap.removeLayer(liveVehicleLayer);
+  liveVehicleLayer=L.layerGroup().addTo(map);liveBusLayerMap=map;
+ }
+ const now=Date.now();
+ if(!liveMapActive()||!validFeed(now)){if(liveBusMarkers.size||liveVehicleSignature!==null)clearBusMarkers();return}
+ const line=cur.l.COD,col=lc(cur.l),ink=fg(cur.l),zoom=map.getZoom(),used=new Set(),rows=[];
+ if(liveBusLine!==line){clearBusMarkers();liveBusLine=line}
  for(const v of feed.vehicles){
-  if(!validVehicle(v,now)||v.line!==cur.l.COD||used.has(v.id))continue;
+  if(!validVehicle(v,now)||v.line!==line||used.has(v.id))continue;
   used.add(v.id);rows.push(v);
  }
- // The map keeps the existing marker layers until the line or actual position data changes.
- // This avoids blank/flickering maps after a cache-only response.
- const signature=cur.l.COD+'|'+feed.generated_at+'|'+rows.map(v=>[v.id,v.timestamp,v.lat,v.lon].join(',')).join(';');
- if(signature===liveVehicleSignature)return;
- if(liveVehicleLayer)liveVehicleLayer.clearLayers();else liveVehicleLayer=L.layerGroup().addTo(map);
- liveVehicleSignature=signature;
+ const signature=line+'|'+zoom+'|'+col+'|'+rows.map(v=>[v.id,v.timestamp,v.lat,v.lon,v.type,v.previous?.lat,v.previous?.lon,v.previous?.timestamp].join(',')).join(';');
+ if(signature===liveVehicleSignature)return;liveVehicleSignature=signature;
+ for(const [id,rec] of liveBusMarkers)if(!used.has(id)){stopBusAnimation(rec);liveVehicleLayer.removeLayer(rec.marker);liveBusMarkers.delete(id)}
  for(const v of rows){
-  const icon=L.divIcon({className:'fb-live-bus',html:`<span style="background:${col};color:${ink}">${esc(v.line)}</span>`,iconSize:[34,34],iconAnchor:[17,17]});
-  L.marker(coords(v),{icon,zIndexOffset:1500}).bindPopup(vehiclePopupHtml(v,cur.l,col,ink),{className:'fb-vehicle-popup',minWidth:180,maxWidth:280}).addTo(liveVehicleLayer);
+  let rec=liveBusMarkers.get(v.id);
+  const newer=rec&&Date.parse(v.timestamp)>Date.parse(rec.fix.timestamp);
+  const motion=liveBusMotion(v.previous,v)||(newer?liveBusMotion(rec.fix,v):null);
+  const heading=motion?.heading??rec?.heading??115;
+  const iconKey=[liveBusModel(v.type),Math.round(heading/15)%24,zoom,col,ink].join('|');
+  const popup=vehiclePopupHtml(v,cur.l,col,ink);
+  if(!rec){
+   const marker=L.marker(coords(v),{icon:liveBusIcon(v,col,ink,heading,zoom),zIndexOffset:1500,title:'Linha '+v.line+' · '+v.id,alt:'Ônibus da linha '+v.line}).bindPopup(popup,{className:'fb-vehicle-popup',minWidth:180,maxWidth:280}).addTo(liveVehicleLayer);
+   rec={marker,fix:v,heading,iconKey,popup,anim:0};liveBusMarkers.set(v.id,rec);
+  }else{
+   if(rec.iconKey!==iconKey){rec.marker.setIcon(liveBusIcon(v,col,ink,heading,zoom));rec.iconKey=iconKey}
+   if(popup!==rec.popup){rec.marker.setPopupContent(popup);rec.popup=popup}
+   if(v.lat!==rec.fix.lat||v.lon!==rec.fix.lon)moveBusMarker(rec,v,newer?liveBusMotion(rec.fix,v):null);
+   rec.fix=v;rec.heading=heading;
+  }
  }
 }
+
 // Monitor the selected stop locally; official GPS is the only source of arrival alerts.
 const ALERT_MINUTES=5, ALERT_WATCH_MINUTES=10, ALERT_RADIUS=350, ALERT_TTL=20*60000;
 const ALERT_MAX_AGE=180000, ALERT_MIN_REMAIN=30000;
