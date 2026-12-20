@@ -1064,7 +1064,7 @@ button.fb-picker-stop{width:100%;display:flex;align-items:center;gap:10px;text-a
 
 
 <dialog id="fbAccountDialog" aria-labelledby="fbAccountTitle"><header><h2 id="fbAccountTitle">Minha conta</h2><button type="button" class="ib" data-a="fbAccountClose" aria-label="Fechar">×</button></header><div id="fbAccountBody"></div><div id="fbAuthStatus" role="status" aria-live="polite"></div></dialog>
-<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.18 · AMEP/Mobilibus: base de horários e itinerários consultada em 19/12/2026</div></footer></section>
+<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.20 · AMEP/Mobilibus: base de horários e itinerários consultada em 19/12/2026</div></footer></section>
 <section class="view" id="vMap"><div id="map"></div><button type="button" id="fbLineFit" data-a="lineFit" hidden aria-label="Mostrar todo o percurso e paradas da linha">Ver linha inteira</button><div id="nav3map" hidden aria-label="Mapa de navegação"></div><div id="tripNav" hidden></div><div id="sheet"></div><button id="rtBack" data-a="go" data-v="Route">🧭 Voltar à rota</button><div id="fbAreaControls" hidden><button type="button" id="fbAreaSearch">Paradas nesta área</button><select id="fbAreaRadius" aria-label="Raio da busca de paradas"><option value="100">100 m</option><option value="250" selected>250 m</option><option value="500">500 m</option></select><button type="button" id="fbAreaClear" aria-label="Limpar busca de paradas" hidden>×</button><div id="fbAreaStatus" role="status"></div></div></section>
 <section class="view" id="vNear"><div id="nearTop"><div class="m">📍 Localizando paradas próximas…</div></div><div id="nearBox" class="m"></div></section>
 <section class="view" id="vRoute"></section>
@@ -1211,7 +1211,7 @@ function amepLocate(){
   me=[pos.coords.latitude,pos.coords.longitude];meAcc=Number.isFinite(pos.coords.accuracy)?pos.coords.accuracy:Infinity;meAt=pos.timestamp||Date.now();
   if(cur!==target||!target.amepAuto)return;
   const n=amepBestStop(amepRecord(target.l),me,target.day);
-  if(n){amepSetStop(n.p.i,n.st[0],true);target.amepLoc='ready';draw(false);if(cur.tab==='h'&&target.mapFraming==='near')fbBairroInitialFit(target)}else target.amepLoc='error';
+  if(n){amepSetStop(n.p.i,n.st[0],true);target.amepLoc='ready';draw(cur.tab==='h')}else target.amepLoc='error';
   body();
  },()=>{if(cur===target&&target.amepAuto){target.amepLoc=me?'cached':'error';body()}},{enableHighAccuracy:true,timeout:12000,maximumAge:30000})
 }
@@ -1329,7 +1329,7 @@ function amepDraw(fit){
   for(const s of t.t){
    const id=String(s[0]);if(seen.has(id)||!Number.isFinite(s[2])||!Number.isFinite(s[3]))continue;seen.add(id);
    const row=[id,s[1],s[2],s[3],'',amepTripTitle(t),''],kind=stopKind(row),size=lineStopSize(kind,map.getZoom()),marker=stopMarker(row,{kind,size,zIndexOffset:cur.amepStop===id?1200:undefined});
-   marker.fbKind=kind;marker.fbSize=size;const boarding=!!amepStopAt(t,id);
+   marker.fbKind=kind;marker.fbSize=size;alignLineStation(marker,row,[coords]);const boarding=!!amepStopAt(t,id);
    marker.bindTooltip(esc(displayStopName(s[1]))).bindPopup(`<strong>${esc(s[1])}</strong><p>${esc(amepTripTitle(t))}</p>${boarding?`<button class="chip" data-a="amepFocusTime" data-v="${esc(t.i+'|'+id)}">Ver horários</button>`:'<span>Fim deste percurso</span>'}`);
    mk[id]=marker.addTo(markers)
   }
@@ -1680,7 +1680,7 @@ function renderFav(){
 }
 function resolvePinned(k){return getPinnedStops().find(p=>pinKey(p)===k)}
 function go(v){chkMad();document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v'+v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===(v==='Map'?mapSection:v)));if(v==='Near'&&allStops.length){if(me)showNear();else locate()}if(v==='Map')setTimeout(()=>map.invalidateSize(),50);if(v==='Lines'||v==='Fav')renderList()}
-function initMap(){map=L.map('map',{zoomControl:false}).setView([-25.44,-49.27],12);let te=0;L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).on('tileerror',()=>{if(!te++)toast('Mapa de fundo indisponível aqui; traçados e paradas funcionam')}).addTo(map);paths=L.featureGroup().addTo(map);markers=L.layerGroup().addTo(map);map.on('zoomend',resizeLineMarkers);map.on('dragstart zoomstart',fbBairroUserMoved);setupFbArea()}
+function initMap(){map=L.map('map',{zoomControl:false}).setView([-25.44,-49.27],12);let te=0;L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).on('tileerror',()=>{if(!te++)toast('Mapa de fundo indisponível aqui; traçados e paradas funcionam')}).addTo(map);paths=L.featureGroup().addTo(map);markers=L.layerGroup().addTo(map);map.on('zoomend',resizeLineMarkers);setupFbArea()}
 // Pesquisa espacial local inspirada na função de raio do ItiBus; sem chamadas externas.
 let fbAreaLayer=null;
 function fbAreaAllowed(){return !!map&&$('vMap').classList.contains('on')&&!$('sheet').classList.contains('on')&&!$('rtBack').classList.contains('on')&&!$('app').classList.contains('navDrive')&&!window.FootixPickingDestination;}
@@ -1688,7 +1688,7 @@ function fbAreaClear(){fbAreaLayer?.clearLayers();$('fbAreaStatus').textContent=
 function fbAreaSync(){const visible=fbAreaAllowed();$('fbAreaControls').hidden=!visible;if(!visible)fbAreaClear();syncLineMapControl();}
 function fbAreaFind(){if(!fbAreaAllowed())return;const center=map.getCenter(),radius=Number($('fbAreaRadius').value);if(![100,250,500].includes(radius))return;fbAreaClear();chkMad();const xy=[center.lat,center.lng],hits=allStops.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lng)).map(s=>({s,d:dist(xy,[s.lat,s.lng])})).filter(x=>x.d<=radius).sort((a,b)=>a.d-b.d);L.circle(xy,{radius,color:'#0d9488',weight:2,fillOpacity:.07,interactive:false}).addTo(fbAreaLayer);for(const {s,d} of hits){stopMarker([s.id,s.name,s.lat,s.lng,'','',s.type],{size:42}).addTo(fbAreaLayer).bindPopup(()=>popHtml(s.id,s.name,Math.round(d)+' m do centro',false,''));}const linesFound=new Set(hits.flatMap(x=>[...x.s.lines]));$('fbAreaStatus').textContent=hits.length?`${hits.length} paradas · ${linesFound.size} linhas · raio de ${radius} m. Toque em uma parada.`:`Nenhuma parada neste raio de ${radius} m. Amplie ou mova o mapa.`;$('fbAreaClear').hidden=false;}
 function setupFbArea(){fbAreaLayer=L.layerGroup().addTo(map);$('fbAreaSearch').onclick=fbAreaFind;$('fbAreaRadius').onchange=()=>{if(!$('fbAreaClear').hidden)fbAreaFind()};$('fbAreaClear').onclick=fbAreaClear;const obs=new MutationObserver(fbAreaSync);for(const id of ['vMap','sheet','rtBack','app'])obs.observe($(id),{attributes:true,attributeFilter:['class']});fbAreaSync();}
-function openLine(c,stop){const l=byCod[c];if(!l)return;fbBairroClear();mapSection='Lines';cur={l,auto:!stop&&!l.METRO,gpsState:!stop&&!l.METRO?'loading':'manual',day:todayDay(),stop:l.METRO?'':stop||defStop(c),shape:'',dir:'',tab:'h',mapFraming:'near'};if(l.METRO)amepInit(l,stop);go('Map');$('sheet').className='on';$('sheet').style.removeProperty('height');sheetHead();draw(false);body();fbBairroInitialFit(cur);if(l.METRO&&!stop&&cur.amepAuto)amepLocate();else if(cur.auto)autoLoc()}
+function openLine(c,stop){const l=byCod[c];if(!l)return;mapSection='Lines';cur={l,auto:!stop&&!l.METRO,gpsState:!stop&&!l.METRO?'loading':'manual',day:todayDay(),stop:l.METRO?'':stop||defStop(c),shape:'',dir:'',tab:'h'};if(l.METRO)amepInit(l,stop);go('Map');$('sheet').className='on';$('sheet').style.removeProperty('height');sheetHead();draw(!stop);body();if(l.METRO&&!stop&&cur.amepAuto)amepLocate();else if(cur.auto)autoLoc();if(stop&&!focusLineStop(stop,16,true))fitLineMap()}
 function sheetLineColors(l){const e=$('sheet'),color=lc(l),rgb=color.slice(1).match(/.{2}/g).map(v=>parseInt(v,16));const lum=a=>a.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0),ratio=(a,b)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05),hex=a=>'#'+a.map(v=>v.toString(16).padStart(2,'0')).join(''),readable=(background,target)=>{const b=lum(background);for(let i=0;i<=100;i++){const x=rgb.map(v=>Math.round(v+(target-v)*i/100));if(ratio(lum(x),b)>=4.5)return hex(x)}return target===0?'#000000':'#ffffff'};e.style.setProperty('--line-color',color);e.style.setProperty('--line-ink',lum(rgb)>.179?'#000000':'#ffffff');e.style.setProperty('--line-readable-light',readable([255,255,255],0));e.style.setProperty('--line-readable-dark',readable([22,32,51],255))}
 function sheetHead(){const l=cur.l;sheetLineColors(l);$('sheet').innerHTML=`<button type="button" class="grip" data-a="big" aria-controls="sb" aria-expanded="${$('sheet').classList.contains('big')}" aria-label="${$('sheet').classList.contains('big')?'Recolher painel e mostrar mapa':'Expandir painel e ocultar mapa'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg><span>${$('sheet').classList.contains('big')?'Mostrar mapa':'Expandir painel'}</span></button><div class="sh"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(l.AMEP_CODE||l.COD)}</span><div class="i"><div class="n">${esc(l.NOME)}</div><div class="m">${labels[ck(l)]||''}${l.METRO?' · AMEP':''}${ck(l)==='MADRUGUEIRO'?' · a partir da meia-noite':''}${l.SOMENTE_CARTAO==='S'?' · só cartão':''}</div></div><button class="star ${fav.has(l.COD)?'on':''}" data-a="fav" data-v="${l.COD}">${fav.has(l.COD)?'★':'☆'}</button><button class="star" data-a="share">⤴</button><button class="star" data-a="close">✕</button></div>${fareMini(l)}<div class="tabs" style=""><button data-a="tab" data-v="h" class="${cur.tab==='h'?'on':''}">🕒 Horários</button><button data-a="tab" data-v="r" class="${cur.tab==='r'?'on':''}">🛣️ Percurso</button></div><div id="sb"></div>`}
 function body(){const sb=$('sb');if(!sb)return;if(cur.l.METRO){sb.innerHTML=metroTab(cur.l);if(cur.tab==='r'&&sb.querySelector('.fb-diagram-near'))requestAnimationFrame(()=>{if(cur?.l.METRO&&cur.tab==='r')centerDiagram(false)});return}sb.innerHTML=cur.tab==='r'?routeTab():cur.tab==='h'?sched():cur.tab==='p'?stopTab():shapeTab();updateLiveLabel();if(cur.tab==='r'&&sb.querySelector('.fb-diagram-near'))requestAnimationFrame(()=>{if(cur?.tab==='r')centerDiagram(false)});const n=sb.querySelector('.nx');sb.scrollTop=sb.querySelector('.arrival')?0:n?n.offsetTop-sb.offsetTop-170:0}
@@ -1702,7 +1702,7 @@ const spC={},calF={};function spdLine(c){if(spC[c])return spC[c];const ix=tripId
 const refC={};function refT(c){if(refC[c])return refC[c];const n={};for(const t of times[c]||[])n[t[3]]=(n[t[3]]||0)+1;const e=Object.entries(n).sort((a,b)=>b[1]-a[1])[0];return refC[c]=e?e[0]:''}
 const fD=d=>d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km';
 function nearStop(c){if(!me)return '';let b='',bd=Infinity;for(const s of stops[c]||[]){if(!Number.isFinite(Number(s[2]))||!Number.isFinite(Number(s[3]))||s[2]==null||s[3]==null)continue;const d=dist(me,[s[2],s[3]]);if(d<bd){bd=d;b=s[0]}}return b}
-function autoLoc(){const target=cur;if(!target||!target.auto||target.l.METRO)return;const request=(target.gpsRequest||0)+1;target.gpsRequest=request;target.gpsState='loading';const active=()=>cur===target&&target.gpsRequest===request&&target.auto&&$('sheet').classList.contains('on');const render=()=>{if(cur===target&&['h','r'].includes(target.tab))body()};const fail=()=>{if(!active())return;target.gpsState=me&&nearStop(target.l.COD)?'cached':'unavailable';target.stop=defStop(target.l.COD);render();if(target.mapFraming==='near')fbBairroInitialFit(target)};if(!navigator.geolocation){fail();return}navigator.geolocation.getCurrentPosition(p=>{if(!active())return;me=[p.coords.latitude,p.coords.longitude];meAcc=Number.isFinite(p.coords.accuracy)?p.coords.accuracy:Infinity;meAt=p.timestamp||Date.now();const b=nearStop(target.l.COD);target.gpsState=b?'ready':'empty';if(b)target.stop=b;render();if(target.mapFraming==='near')fbBairroInitialFit(target)},fail,{enableHighAccuracy:true,timeout:12000,maximumAge:15000})}
+function autoLoc(){const target=cur;if(!target||!target.auto||target.l.METRO)return;const request=(target.gpsRequest||0)+1;target.gpsRequest=request;target.gpsState='loading';const active=()=>cur===target&&target.gpsRequest===request&&target.auto&&$('sheet').classList.contains('on');const render=()=>{if(cur===target&&['h','r'].includes(target.tab))body()};const fail=()=>{if(!active())return;target.gpsState=me&&nearStop(target.l.COD)?'cached':'unavailable';target.stop=defStop(target.l.COD);render()};if(!navigator.geolocation){fail();return}navigator.geolocation.getCurrentPosition(p=>{if(!active())return;me=[p.coords.latitude,p.coords.longitude];meAcc=Number.isFinite(p.coords.accuracy)?p.coords.accuracy:Infinity;meAt=p.timestamp||Date.now();const b=nearStop(target.l.COD);target.gpsState=b?'ready':'empty';if(b)target.stop=b;render()},fail,{enableHighAccuracy:true,timeout:12000,maximumAge:15000})}
 function defStop(c){const near=nearStop(c);if(near)return near;const pin=ls.g('cb-pin:'+c);if(pin&&(stops[c]||[]).some(s=>s[0]===pin))return pin;return refT(c)||(stops[c]||[])[0]?.[0]||''}
 function scheduleGPSStatus(dd){const c=cur.l.COD,pin=ls.g('cb-pin:'+c),d=dd(cur.stop);const message=cur.auto?cur.gpsState==='loading'?'Localizando o ponto mais próximo…':cur.gpsState==='ready'&&d!=null?'Ponto mais próximo de você · '+fD(d):cur.gpsState==='cached'&&d!=null?'Última localização disponível · '+fD(d):cur.gpsState==='empty'?'Esta linha não tem paradas georreferenciadas.':'GPS indisponível. Selecione uma parada ou tente novamente.':d!=null?'Parada selecionada · '+fD(d):'Parada selecionada manualmente';return `<div class="m" role="status" style="margin:6px 0;line-height:1.45">${esc(message)}</div><div class="chips" style="flex-wrap:wrap"><button class="chip" data-a="nearest" ${cur.auto&&cur.gpsState==='loading'?'disabled':''}>📍 Usar ponto mais próximo</button>${pin&&pin!==cur.stop&&(stops[c]||[]).some(s=>s[0]===pin)?'<button class="chip" data-a="savedStop">Abrir ponto fixado</button>':''}</div>`}
 function fc(c,id,day,dir=''){const l=byCod[c],sp=spdLine(c),groups=new Map();for(const g of mdl(c)){if(g.id!==id||(dir&&g.dir!==dir&&!isRing(c)))continue;const k=isRing(c)?'circular':g.dir;const old=groups.get(k);if(!old||g.meters<old.meters)groups.set(k,g)}const best=new Map();for(const g of groups.values()){let mins=Math.max(1,Math.round(g.meters/1000/sp*60+(calF[c]?0:g.hops*.25)));if(c==='502'&&g.o==='104301'&&g.hops===1)mins=2;const ix=tripIdx(c,day);for(const t of times[c]||[]){if(t[2]!==day||t[3]!==g.o)continue;let mm=mins;if(g.nb&&g.tot>50&&!(c==='502'&&g.o==='104301'&&g.hops===1)){const a=ix[g.nb+'|'+t[4]],t0=toMin(t[0]),nx=a&&a.find(x=>x>t0);if(nx&&nx-t0<=90)mm=Math.max(1,Math.round((nx-t0)*g.meters/g.tot))}const hs=window.FootixHistoricalSpeed?.(c,day,toMin(t[0]));if(hs&&!(c==='502'&&g.o==='104301'&&g.hops===1)){const hm=Math.max(1,g.meters/1000/hs*60);mm=Math.max(1,Math.round(mm*.65+hm*.35))}const m=toMin(t[0])+mm,k=g.o+'|'+t[0]+'|'+t[4],q=best.get(k);if(!q||m<q[0])best.set(k,[m,isRing(c)?(/ANTI/i.test(l.NOME)?'sentido anti-horário':'sentido horário'):g.dir,t[0],g.o])}}const seen=new Set();return [...best.values()].sort((a,b)=>a[0]-b[0]).filter(x=>{const k=x[0]+'|'+x[1];if(seen.has(k))return false;seen.add(k);return true})}
@@ -2023,7 +2023,7 @@ function stopTab(){const dirs=[...new Set((stops[cur.l.COD]||[]).map(s=>s[5]))],
 function shapeTab(){const g=Object.keys(shapes[cur.l.COD]||{});return`<div class="m" style="margin-bottom:8px">${g.length} traçados registrados</div><div class="stp" data-a="shape" data-v=""><b>Todos os traçados</b></div>`+g.map(i=>`<div class="stp" data-a="shape" data-v="${i}">${cur.shape===i?'● ':''}Traçado ${esc(i)}</div>`).join('')}
 // Open-line map: add each physical stop once, then fit the union of route geometry and stops.
 function lineMapActive(){return !!(map&&cur&&$('vMap').classList.contains('on')&&$('sheet').classList.contains('on')&&!$('app').classList.contains('navDrive'))}
-function syncLineMapControl(){if(!lineMapActive())fbBairroClear();const b=$('fbLineFit');if(b)b.hidden=!lineMapActive()||$('sheet').classList.contains('big')||!Object.keys(mk).length&&!paths?.getLayers().length}
+function syncLineMapControl(){const b=$('fbLineFit');if(b)b.hidden=!lineMapActive()||$('sheet').classList.contains('big')||!Object.keys(mk).length&&!paths?.getLayers().length}
 function lineMapSpace(){
  const h=map.getSize().y,w=map.getSize().x,sh=$('sheet');
  // The regular panel's CSS height is 56%; during a transition use its destination size.
@@ -2036,66 +2036,123 @@ function lineStopSize(kind,z){
  const scale=z<=11?.48:z<=12?.55:z<=13?.65:z<=14?.78:z<=15?.9:1;
  return Math.max(16,Math.round(base*scale));
 }
+// Only the miniature is moved; the marker's coordinates remain the official stop coordinates.
+const lineStationSprites=new Map();
+function lineStationGeometry(row,traces){
+ const lat=row[2],lon=row[3],ls=110540,os=111320*Math.cos(lat*Math.PI/180);
+ let nearest=null;
+ for(const points of traces){
+  if(!Array.isArray(points))continue;
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i];
+   if(!Array.isArray(a)||!Array.isArray(b))continue;
+   const x=(b[1]-a[1])*os,y=-(b[0]-a[0])*ls,len=Math.hypot(x,y);
+   if(!Number.isFinite(len)||len<.75)continue;
+   const px=(lon-a[1])*os,py=-(lat-a[0])*ls;
+   const t=Math.max(0,Math.min(1,(px*x+py*y)/(len*len)));
+   const dist=Math.hypot(px-t*x,py-t*y);
+   if(!Number.isFinite(dist)||dist>65||nearest&&dist>=nearest.dist)continue;
+   const nx=-y/len,ny=x/len,signed=px*nx+py*ny;
+   nearest={dist,nx,ny,signed,heading:(Math.atan2(x,-y)*180/Math.PI+360)%360};
+  }
+ }
+ return nearest;
+}
+function lineStationOffset(geo,lat,size,zoom){
+ // A small platform beside the corridor; scale its clearance as the map zooms.
+ const metresPerPixel=156543.03392*Math.cos(lat*Math.PI/180)/Math.pow(2,zoom);
+ const raw=geo.signed/metresPerPixel;
+ const sign=geo.signed<-.75?-1:1;
+ const gap=10+size*.24;
+ const shift=Math.max(0,gap-Math.max(0,sign*raw));
+ return {x:geo.nx*sign*shift,y:geo.ny*sign*shift};
+}
+function lineStationSprite(kind,size,heading){
+ // Axial model: the longitudinal axis is parallel to the route; both ends are symmetric.
+ const axis=((Math.round(heading/5)*5)%180+180)%180;
+ const key=kind+'|'+size+'|'+axis;
+ if(lineStationSprites.has(key))return lineStationSprites.get(key);
+ const dim=Math.ceil(size*1.25),c=document.createElement('canvas');
+ c.width=c.height=dim*2;
+ const g=c.getContext('2d');if(!g)return null;
+ g.scale(2,2);
+ const a=axis*Math.PI/180,si=Math.sin(a),co=Math.cos(a),k=size/39;
+ const anchorX=dim/2,anchorY=dim/2+size*.12;
+ const pt=(x,y,z)=>[anchorX+(x*si+y*co)*k,anchorY+(-x*co+y*si-z*.85)*k];
+ const ground=(p)=>-p[0]*co+p[1]*si;
+ const faces=[];
+ const poly=(pts,fill,stroke='#16383c',width=.55)=>faces.push({pts,fill,stroke,width,depth:pts.reduce((a,p)=>a+ground(p)+p[2]*.18,0)/pts.length});
+ const draw=(pts,fill,stroke,width=.55)=>{
+  g.beginPath();pts.forEach((p,i)=>{const q=pt(...p);i?g.lineTo(...q):g.moveTo(...q)});g.closePath();
+  if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.lineWidth=width;g.strokeStyle=stroke;g.stroke()}
+ };
+ // Concrete platform and yellow safety marking.
+ const x0=-16,x1=16,y0=-5.8,y1=5.8;
+ const corners=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+ g.save();g.shadowColor='#142b2b66';g.shadowBlur=2;g.shadowOffsetY=1.4;
+ draw(corners.map(p=>[...p,0]),'#776f63',null);g.restore();
+ for(let i=0;i<4;i++){const p=corners[i],q=corners[(i+1)%4];draw([[...p,0],[...q,0],[...q,.8],[...p,.8]],'#88877d','#5f625b',.35)}
+ draw(corners.map(p=>[...p,.8]),'#b4b2a2','#7b7b70',.45);
+ for(const y of [-5.05,5.05])draw([[x0+.8,y-.22,.82],[x1-.8,y-.22,.82],[x1-.8,y+.22,.82],[x0+.8,y+.22,.82]],'#e7b64e',null);
+ // Glass tunnel with dark steel rings, or the angular roof of the two prisma stations.
+ const arch=kind==='prisma'?[[-4.3,1],[-4.3,5.9],[0,9.2],[4.3,5.9],[4.3,1]]:[[-4.25,1],[-4.35,4.2],[-3.75,6.7],[-2.14,8.4],[0,9],[2.14,8.4],[3.75,6.7],[4.35,4.2],[4.25,1]];
+ const xStart=-13.1,xEnd=13.1,n=5,step=(xEnd-xStart)/n;
+ const tint=i=>{const p=arch[i],q=arch[i+1],z=(p[1]+q[1])/2;return z>7.5?(i<arch.length/2?'#a2bcc0':'#7ba7ac'):(i<arch.length/2?'#587d81':'#37646c')};
+ const endColor='#476b72';
+ for(const x of [xStart,xEnd]){
+  poly(arch.map(p=>[x,...p]),endColor,'#1b393e',.8);
+  // Dark doorway and reflective glazed end.
+  poly([[x,-2,1.1],[x,2,1.1],[x,2,5.9],[x,-2,5.9]],'#294c53','#173536',.55);
+  poly([[x,-1.48,2.2],[x,1.48,2.2],[x,1.48,5.3],[x,-1.48,5.3]],'#80a6a8','#203e41',.38);
+ }
+ for(let j=0;j<n;j++){
+  const x=xStart+j*step,next=x+step;
+  for(let i=0;i<arch.length-1;i++){
+   const p=arch[i],q=arch[i+1],fill=tint(i);
+   poly([[x,...p],[next,...p],[next,...q],[x,...q]],fill,'#27494d',.45);
+   // Fine steel mullions on each side of the tube and subdued glass highlights.
+   const end=x+.45;
+   poly([[x,...p],[end,...p],[end,...q],[x,...q]],'#213b42','#183236',.35);
+   if(i===1||i===arch.length-3){
+    const u=x+.85,v=next-.35,py=p[0]*.67+q[0]*.33,pz=p[1]*.67+q[1]*.33,qy=p[0]*.4+q[0]*.6,qz=p[1]*.4+q[1]*.6;
+    poly([[u,py,pz],[v,py,pz],[v,qy,qz],[u,qy,qz]],'#91aeb0',null,.25);
+   }
+  }
+ }
+ faces.sort((a,b)=>a.depth-b.depth).forEach(f=>draw(f.pts,f.fill,f.stroke,f.width));
+ // Continuous lower rail keeps the silhouette recognisable at smaller zooms.
+ const railY=si>=0?4.32:-4.32;
+ draw([[xStart,railY,1],[xEnd,railY,1],[xEnd,railY,1.65],[xStart,railY,1.65]],'#263f43','#163236',.4);
+ const result={url:c.toDataURL('image/png'),dim,anchorX,anchorY};
+ if(lineStationSprites.size>400)lineStationSprites.clear();
+ lineStationSprites.set(key,result);return result;
+}
+function lineStationIcon(kind,size,geo,row,zoom){
+ if(!geo||!(kind==='tubo'||kind==='prisma'))return stopIcon(kind,size);
+ const sprite=lineStationSprite(kind,size,geo.heading);if(!sprite)return stopIcon(kind,size);
+ const offset=lineStationOffset(geo,row[2],size,zoom);
+ return L.icon({iconUrl:sprite.url,iconSize:[sprite.dim,sprite.dim],iconAnchor:[sprite.anchorX-offset.x,sprite.anchorY-offset.y],popupAnchor:[offset.x,offset.y-size*.33],tooltipAnchor:[offset.x,offset.y-size*.20],className:'fb-stop-icon fb-stop-'+kind+' fb-stop-aligned'});
+}
+function alignLineStation(marker,row,traces){
+ if(marker.fbKind!=='tubo'&&marker.fbKind!=='prisma')return;
+ const geo=lineStationGeometry(row,traces);if(!geo)return;
+ marker.fbStationGeometry=geo;marker.fbStationRow=row;marker.fbStationZoom=map.getZoom();
+ marker.setIcon(lineStationIcon(marker.fbKind,marker.fbSize,geo,row,marker.fbStationZoom));
+}
+
 function resizeLineMarkers(){
  if(!lineMapActive())return;
  const z=map.getZoom();
- for(const m of Object.values(mk)){if(!m.fbKind||!markers.hasLayer(m))continue;const sz=lineStopSize(m.fbKind,z);if(m.fbSize!==sz){m.setIcon(stopIcon(m.fbKind,sz));m.fbSize=sz}}
-}
-// Initial street-level framing, centered on the boarding stop and corrected
-// for the bottom sheet. No municipal polygon requests or boundary overlay.
-let fbBairroApplying=false;
-function fbBairroClear(){/* retained for existing line/navigation lifecycle calls; no overlay */}
-function fbBairroCancel(mode='manual',clear=false){
- if(cur){cur.mapFraming=mode;cur.bairroRequest=(cur.bairroRequest||0)+1}
-}
-function fbBairroUserMoved(){
- if(!fbBairroApplying&&lineMapActive()&&cur.mapFraming==='near')fbBairroCancel();
-}
-function fbBairroStop(target){
- const id=target?.l?.METRO?target.amepStop:target?.stop;
- if(!id)return null;
- const marker=mk[id],p=marker?.getLatLng();
- if(p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng))return {id:String(id),lat:p.lat,lng:p.lng};
- const row=target.l.METRO?amepStopAt(amepSelectTrip(amepRecord(target.l)),id):(stops[target.l.COD]||[]).find(s=>String(s[0])===String(id));
- if(row&&Number.isFinite(row[2])&&Number.isFinite(row[3]))return {id:String(id),lat:row[2],lng:row[3]};
- return null;
-}
-function fbInitialStreetZoom(space){
- // At Curitiba's latitude, z16 has a ~2.2 m/px scale. On broad desktop
- // displays use z17 to keep blocks, stop markers and moving buses legible.
- return space.w>=1000&&space.visible>=220?17:16;
-}
-function fitLineNeighborhood(target=cur){
- if(!target||target!==cur||target.mapFraming!=='near'||!lineMapActive()||$('sheet').classList.contains('big'))return false;
- const p=fbBairroStop(target);if(!p)return false;
- map.invalidateSize({pan:false,animate:false});
- const sp=lineMapSpace();if(sp.w<10||sp.visible<10)return false;
- const zoom=fbInitialStreetZoom(sp);
- fbBairroApplying=true;
- try{
-  // Move the Leaflet map center below the selected point by half the area
-  // covered by the panel, so the stop appears in the visible map's center.
-  const projected=map.project([p.lat,p.lng],zoom).add([0,Math.round(sp.covered/2)]);
-  const center=map.unproject(projected,zoom);
-  map.closePopup();
-  map.setView(center,zoom,{animate:false});
-  resizeLineMarkers();syncLineMapControl();
-  return true;
- }finally{fbBairroApplying=false}
-}
-function fbBairroInitialFit(target){
- if(!fitLineNeighborhood(target)){
-  requestAnimationFrame(()=>{
-   if(cur===target&&target.mapFraming==='near'&&!fitLineNeighborhood(target)){
-    setTimeout(()=>{if(cur===target&&target.mapFraming==='near'&&!fitLineNeighborhood(target)&&!fbBairroStop(target))fitLineMap()},150);
-   }
-  });
+ for(const m of Object.values(mk)){
+  if(!m.fbKind||!markers.hasLayer(m))continue;
+  const sz=lineStopSize(m.fbKind,z);
+  if(m.fbStationGeometry){
+   if(m.fbSize!==sz||m.fbStationZoom!==z){m.setIcon(lineStationIcon(m.fbKind,sz,m.fbStationGeometry,m.fbStationRow,z));m.fbSize=sz;m.fbStationZoom=z}
+  }else if(m.fbSize!==sz){m.setIcon(stopIcon(m.fbKind,sz));m.fbSize=sz}
  }
 }
-
 function fitLineMap(){
  if(!lineMapActive()||$('sheet').classList.contains('big'))return false;
- fbBairroCancel('full',true);
  map.invalidateSize({pan:false,animate:false});
  const space=lineMapSpace();if(space.w<10||space.visible<10)return false;
  const bounds=L.latLngBounds([]),route=paths.getBounds();if(route.isValid())bounds.extend(route);
@@ -2106,24 +2163,24 @@ function fitLineMap(){
 }
 function focusLineStop(id,zoom=17,show=true){
  const m=mk[id];if(!m)return false;
- fbBairroCancel('manual',true);$('sheet').classList.remove('big');map.invalidateSize({pan:false,animate:false});const sp=lineMapSpace();
+ $('sheet').classList.remove('big');map.invalidateSize({pan:false,animate:false});const sp=lineMapSpace();
  map.closePopup();map.setView(m.getLatLng(),zoom,{animate:false});if(sp.covered)map.panBy([0,Math.round(sp.covered/2)],{animate:false});
  if(show){const pop=m.getPopup();if(pop){pop.options.maxHeight=Math.max(45,Math.min(175,Math.floor(sp.visible*.48)));pop.options.autoPanPaddingTopLeft=[10,10];pop.options.autoPanPaddingBottomRight=[10,sp.covered+10]}m.openPopup()}
  return true;
 }
 function draw(fit){
  paths.clearLayers();markers.clearLayers();mk={};if(cur.l.METRO){amepDraw(fit);return}
- const c=cur.l.COD,col=lc(cur.l);
+ const c=cur.l.COD,col=lc(cur.l),stationTraces=[];
  for(const[id,pts]of Object.entries(shapes[c]||{}))if((!cur.shape||cur.shape===id)&&Array.isArray(pts)&&pts.length>1){
   if(ck(cur.l)==='MADRUGUEIRO')L.polyline(pts,{color:'#cbd5e1',weight:8,interactive:false}).addTo(paths);
-  L.polyline(pts,{color:col,weight:5}).bindTooltip('Traçado '+esc(id)).addTo(paths)
+  stationTraces.push(pts);L.polyline(pts,{color:col,weight:5}).bindTooltip('Traçado '+esc(id)).addTo(paths)
  }
  // Do not let a map-fit problem prevent markers from being rendered.
  map.invalidateSize({pan:false,animate:false});const seen=new Set(),sp=lineMapSpace();
  for(const s of stopsOf()){
   if(seen.has(s[0])||!Number.isFinite(s[2])||!Number.isFinite(s[3]))continue;seen.add(s[0]);
   const kind=stopKind(s),size=lineStopSize(kind,map.getZoom()),marker=stopMarker(s,{kind,size,zIndexOffset:cur.stop===s[0]?1200:undefined});
-  marker.fbKind=kind;marker.fbSize=size;mk[s[0]]=marker.addTo(markers).bindPopup(()=>popHtml(s[0],s[1],s[5],true,c),{maxHeight:Math.max(45,Math.min(175,Math.floor(sp.visible*.48))),minWidth:190,autoPanPaddingTopLeft:[10,10],autoPanPaddingBottomRight:[10,sp.covered+10]}).bindTooltip(displayStopName(s[1]),{direction:'top',offset:[0,-8]})
+  marker.fbKind=kind;marker.fbSize=size;alignLineStation(marker,s,stationTraces);mk[s[0]]=marker.addTo(markers).bindPopup(()=>popHtml(s[0],s[1],s[5],true,c),{maxHeight:Math.max(45,Math.min(175,Math.floor(sp.visible*.48))),minWidth:190,autoPanPaddingTopLeft:[10,10],autoPanPaddingBottomRight:[10,sp.covered+10]}).bindTooltip(displayStopName(s[1]),{direction:'top',offset:[0,-8]})
  }
  if(fit){if(!fitLineMap()){const target=cur;requestAnimationFrame(()=>{if(cur===target)fitLineMap()})}}
  syncLineMapControl();
@@ -2208,7 +2265,7 @@ go:(v)=>go(v),locate,cfg(){renderCfg();$('cfg').classList.add('on')},cfgx(){$('c
 fav(v){fav.has(v)?fav.delete(v):fav.add(v);ls.s('cb-fav',JSON.stringify([...fav]));toast(fav.has(v)?'Linha favoritada':'Removida dos favoritos');if(cur)sheetHead(),body();renderList()},
 close(){$('sheet').className='';cur=null;go('Lines')},big(){const s=$('sheet');setSheetExpanded(!s.classList.contains('big'))},
 tab(v){if(v==='p'&&!me&&!cur.asked){cur.asked=1;act.locline()}cur.tab=v;if(v==='r'&&(cur.l.METRO||hasLineDiagram(cur.l)))setSheetExpanded(true);sheetHead();body()},diagramVariant(v){if(!cur||cur.tab!=='r'||!hasLineDiagram(cur.l))return;cur.diagramKey=v;body()},diagramScroll(v){const e=$('sb')?.querySelector('.fb-diagram-scroll');if(e)e.scrollBy({left:Number(v)*Math.max(110,e.clientWidth-70),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})},diagramJump(){centerDiagram(true)},day(v){cur.day=v;body();document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))},
-nearest(){if(!cur||cur.l.METRO)return;cur.auto=true;cur.dir='';cur.scheduleChoice='';cur.stop=defStop(cur.l.COD);cur.gpsState='loading';cur.mapFraming='near';body();draw(false);fbBairroInitialFit(cur);autoLoc()},savedStop(){const p=ls.g('cb-pin:'+cur.l.COD);if(p)act.sstop(p)},sstop(v,a){cur.stop=v;cur.scheduleChoice=a?.selectedOptions?.[0]?.dataset?.choice||'';let choice='';try{choice=JSON.parse(cur.scheduleChoice||'null')?.[0]||''}catch{}const stop=(stops[cur.l.COD]||[]).find(s=>s[0]===v&&s[5]+'|'+s[7]===choice);cur.dir=stop?.[5]||'';cur.auto=false;cur.gpsState='manual';draw(false);body()},dir(v){cur.dir=v;cur.scheduleChoice='';draw(false);body()},
+nearest(){if(!cur||cur.l.METRO)return;cur.auto=true;cur.dir='';cur.scheduleChoice='';cur.stop=defStop(cur.l.COD);cur.gpsState='loading';body();draw(false);autoLoc()},savedStop(){const p=ls.g('cb-pin:'+cur.l.COD);if(p)act.sstop(p)},sstop(v,a){cur.stop=v;cur.scheduleChoice=a?.selectedOptions?.[0]?.dataset?.choice||'';let choice='';try{choice=JSON.parse(cur.scheduleChoice||'null')?.[0]||''}catch{}const stop=(stops[cur.l.COD]||[]).find(s=>s[0]===v&&s[5]+'|'+s[7]===choice);cur.dir=stop?.[5]||'';cur.auto=false;cur.gpsState='manual';draw(false);body()},dir(v){cur.dir=v;cur.scheduleChoice='';draw(false);body()},
 shape(v){cur.shape=v;$('sheet').classList.remove('big');draw(true);sheetHead();body()},lineFit(){if(lineMapActive()){setSheetExpanded(false);fitLineMap()}},
 goStop(v){if(!mk[v]&&cur.dir){cur.dir='';draw(false)}focusLineStop(v,17,true)},
 focus(v){focusLineStop(v,17,true)},
@@ -2218,7 +2275,7 @@ async share(){await shareContent(shareTxt())}};
 // Accessible, full-width bottom-sheet handle; supports touch, mouse and pen.
 const scheduleSheet=$('sheet');
 function syncSheetGrip(){const b=scheduleSheet.querySelector('.grip');if(!b)return;const big=scheduleSheet.classList.contains('big');b.setAttribute('aria-expanded',String(big));b.setAttribute('aria-label',big?'Recolher painel e mostrar mapa':'Expandir painel e ocultar mapa');b.querySelector('span').textContent=big?'Mostrar mapa':'Expandir painel'}
-function setSheetExpanded(big){if(!scheduleSheet.classList.contains('on'))return;const wasBig=scheduleSheet.classList.contains('big');scheduleSheet.classList.toggle('big',big);syncSheetGrip();syncLineMapControl();if(wasBig&&!big){const target=cur;setTimeout(()=>{if(cur===target&&lineMapActive()&&!scheduleSheet.classList.contains('big')){if(target.mapFraming==='near')fbBairroInitialFit(target);else if(target.mapFraming==='full')fitLineMap();else map.invalidateSize({pan:false,animate:false})}},280)}}
+function setSheetExpanded(big){if(!scheduleSheet.classList.contains('on'))return;const wasBig=scheduleSheet.classList.contains('big');scheduleSheet.classList.toggle('big',big);syncSheetGrip();syncLineMapControl();if(wasBig&&!big){const target=cur;setTimeout(()=>{if(cur===target&&lineMapActive()&&!scheduleSheet.classList.contains('big'))fitLineMap()},280)}}
 new MutationObserver(syncSheetGrip).observe(scheduleSheet,{attributes:true,attributeFilter:['class']});
 let sheetGesture=null,sheetSkipClickUntil=0;
 scheduleSheet.addEventListener('pointerdown',e=>{const b=e.target.closest('.grip');if(!b||!e.isPrimary||e.button!==0||!scheduleSheet.classList.contains('on'))return;sheetSkipClickUntil=0;sheetGesture={id:e.pointerId,y:e.clientY,height:scheduleSheet.offsetHeight,big:scheduleSheet.classList.contains('big'),drag:false};try{b.setPointerCapture(e.pointerId)}catch(_){}});
