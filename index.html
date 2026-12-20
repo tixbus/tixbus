@@ -1064,7 +1064,7 @@ button.fb-picker-stop{width:100%;display:flex;align-items:center;gap:10px;text-a
 
 
 <dialog id="fbAccountDialog" aria-labelledby="fbAccountTitle"><header><h2 id="fbAccountTitle">Minha conta</h2><button type="button" class="ib" data-a="fbAccountClose" aria-label="Fechar">×</button></header><div id="fbAccountBody"></div><div id="fbAuthStatus" role="status" aria-live="polite"></div></dialog>
-<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.21 · AMEP/Mobilibus: base de horários e itinerários consultada em 19/12/2026</div></footer></section>
+<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.20.23 · AMEP/Mobilibus: base de horários e itinerários consultada em 19/12/2026</div></footer></section>
 <section class="view" id="vMap"><div id="map"></div><button type="button" id="fbLineFit" data-a="lineFit" hidden aria-label="Mostrar todo o percurso e paradas da linha">Ver linha inteira</button><div id="nav3map" hidden aria-label="Mapa de navegação"></div><div id="tripNav" hidden></div><div id="sheet"></div><button id="rtBack" data-a="go" data-v="Route">🧭 Voltar à rota</button><div id="fbAreaControls" hidden><button type="button" id="fbAreaSearch">Paradas nesta área</button><select id="fbAreaRadius" aria-label="Raio da busca de paradas"><option value="100">100 m</option><option value="250" selected>250 m</option><option value="500">500 m</option></select><button type="button" id="fbAreaClear" aria-label="Limpar busca de paradas" hidden>×</button><div id="fbAreaStatus" role="status"></div></div></section>
 <section class="view" id="vNear"><div id="nearTop"><div class="m">📍 Localizando paradas próximas…</div></div><div id="nearBox" class="m"></div></section>
 <section class="view" id="vRoute"></section>
@@ -2058,20 +2058,19 @@ function lineStationGeometry(row,traces){
  }
  return nearest;
 }
-function lineStationOffset(geo,lat,size,zoom){
+function lineStationOffset(geo,lat,size,zoom,kind){
  // A small platform beside the corridor; scale its clearance as the map zooms.
  const metresPerPixel=156543.03392*Math.cos(lat*Math.PI/180)/Math.pow(2,zoom);
  const raw=geo.signed/metresPerPixel;
  const sign=geo.signed<-.75?-1:1;
- const gap=10+size*.24;
+ const gap=kind==='chap'?9+size*.43:10+size*.24;
  const shift=Math.max(0,gap-Math.max(0,sign*raw));
  return {x:geo.nx*sign*shift,y:geo.ny*sign*shift};
 }
-function lineStationSprite(kind,size,heading,side=1){
+function lineStationSprite(kind,size,heading){
  // Axial model: the longitudinal axis is parallel to the route; both ends are symmetric.
  const axis=((Math.round(heading/5)*5)%180+180)%180;
- const rear=kind==='chap'?((Math.round(heading/5)*5%360+360)%360>=180?-1:1)*side:1;
- const key=kind+'|'+size+'|'+axis+'|'+rear;
+ const key=kind+'|'+size+'|'+axis;
  if(lineStationSprites.has(key))return lineStationSprites.get(key);
  const dim=Math.ceil(size*1.25),c=document.createElement('canvas');
  c.width=c.height=dim*2;
@@ -2088,44 +2087,13 @@ function lineStationSprite(kind,size,heading,side=1){
   if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.lineWidth=width;g.strokeStyle=stroke;g.stroke()}
  };
  // Concrete platform and yellow safety marking.
- const shelter=kind==='chap';
- const x0=shelter?-13.5:-16,x1=-x0,y0=shelter?-5:-5.8,y1=-y0;
+ const x0=-16,x1=16,y0=-5.8,y1=5.8;
  const corners=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
  g.save();g.shadowColor='#142b2b66';g.shadowBlur=2;g.shadowOffsetY=1.4;
  draw(corners.map(p=>[...p,0]),'#776f63',null);g.restore();
  for(let i=0;i<4;i++){const p=corners[i],q=corners[(i+1)%4];draw([[...p,0],[...q,0],[...q,.8],[...p,.8]],'#88877d','#5f625b',.35)}
  draw(corners.map(p=>[...p,.8]),'#b4b2a2','#7b7b70',.45);
- for(const y of shelter?[-rear*4.35]:[-5.05,5.05])draw([[x0+.8,y-.22,.82],[x1-.8,y-.22,.82],[x1-.8,y+.22,.82],[x0+.8,y+.22,.82]],'#e7b64e',null);
- if(shelter){
-  // Open "chapéu chinês" miniature: two pillars, two folded roof panels,
-  // a low planted strip at the back, and the curb marker facing the street.
-  const box=(x0,x1,y0,y1,z0,z1,color,top,edge)=>{
-   const pos=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
-   const faces=pos.map((p,i)=>{const q=pos[(i+1)%4];return [[...p,z0],[...q,z0],[...q,z1],[...p,z1]]});
-   faces.sort((p,q)=>p.reduce((v,x)=>v+ground(x),0)-q.reduce((v,x)=>v+ground(x),0));
-   faces.forEach(f=>draw(f,color,edge,.28));
-   draw(pos.map(p=>[...p,z1]),top,edge,.3);
-  };
-  const r0=rear>0?2.0:-4.3,r1=rear>0?4.3:-2.0;
-  box(-12,12,r0,r1,.8,1.25,'#6d7162','#85836c','#565d51');
-  for(let j=0;j<7;j++){
-   const x=-10.5+j*3.45, y=rear*3.25;
-   draw([[x-1.6,y-.9,1.25],[x+1.6,y-.9,1.25],[x+1.7,y+.75,1.35],[x+.4,y+.95,2],[x-1.25,y+.6,1.7]],j%2?'#52733a':'#5f833b','#395b2c',.28);
-  }
-  // No middle support: two slender end pillars.
-  for(const x of [-8.3,8.3])box(x-.42,x+.42,rear*.25-.35,rear*.25+.35,.8,7.45,'#777e7d','#d0ccbf','#565e5b');
-  // A folded, cream-coloured canopy in two joined modules.
-  const z=7.45,ry=4.85;
-  for(const [a,b] of [[-12.6,0],[0,12.6]]){
-   const m=(a+b)/2;
-   const A=[a,-ry,z],B=[b,-ry,z],C=[b,ry,z],D=[a,ry,z],P=[m,0,z+2.05];
-   for(const [u,v,col] of [[A,B,'#e1e0d7'],[B,C,'#bdbdb4'],[C,D,'#d3d4ce'],[D,A,'#f1eee4']])poly([u,v,P],col,'#b0afa3',.4);
-  }
-  faces.sort((a,b)=>a.depth-b.depth).forEach(f=>draw(f.pts,f.fill,f.stroke,f.width));
-  // Thin canopy edge ensures its silhouette at reduced map zoom.
-  const e=si>=0?ry:-ry;
-  draw([[-12.6,e,z-.48],[12.6,e,z-.48],[12.6,e,z],[ -12.6,e,z]],'#a8a8a2','#83877e',.35);
- }else{
+ for(const y of [-5.05,5.05])draw([[x0+.8,y-.22,.82],[x1-.8,y-.22,.82],[x1-.8,y+.22,.82],[x0+.8,y+.22,.82]],'#e7b64e',null);
  // Glass tunnel with dark steel rings, or the angular roof of the two prisma stations.
  const arch=kind==='prisma'?[[-4.3,1],[-4.3,5.9],[0,9.2],[4.3,5.9],[4.3,1]]:[[-4.25,1],[-4.35,4.2],[-3.75,6.7],[-2.14,8.4],[0,9],[2.14,8.4],[3.75,6.7],[4.35,4.2],[4.25,1]];
  const xStart=-13.1,xEnd=13.1,n=5,step=(xEnd-xStart)/n;
@@ -2155,15 +2123,17 @@ function lineStationSprite(kind,size,heading,side=1){
  // Continuous lower rail keeps the silhouette recognisable at smaller zooms.
  const railY=si>=0?4.32:-4.32;
  draw([[xStart,railY,1],[xEnd,railY,1],[xEnd,railY,1.65],[xStart,railY,1.65]],'#263f43','#163236',.4);
- }
  const result={url:c.toDataURL('image/png'),dim,anchorX,anchorY};
  if(lineStationSprites.size>400)lineStationSprites.clear();
  lineStationSprites.set(key,result);return result;
 }
 function lineStationIcon(kind,size,geo,row,zoom){
  if(!geo||!['tubo','prisma','chap'].includes(kind))return stopIcon(kind,size);
- const sprite=lineStationSprite(kind,size,geo.heading,geo.signed<-.75?-1:1);if(!sprite)return stopIcon(kind,size);
- const offset=lineStationOffset(geo,row[2],size,zoom);
+ const offset=lineStationOffset(geo,row[2],size,zoom,kind);
+ // Conventional shelters keep the original isometric illustration (fixed diagonal),
+ // while the marker's anchor positions it beside the road without altering the stop GPS.
+ if(kind==='chap')return L.icon({iconUrl:STOP_ICON_ASSETS.chap,iconRetinaUrl:STOP_ICON_ASSETS.chap,iconSize:[size,size],iconAnchor:[size/2-offset.x,size/2-offset.y],popupAnchor:[offset.x,offset.y-size*.33],tooltipAnchor:[offset.x,offset.y-size*.20],className:'fb-stop-icon fb-stop-chap fb-stop-aligned'});
+ const sprite=lineStationSprite(kind,size,geo.heading);if(!sprite)return stopIcon(kind,size);
  return L.icon({iconUrl:sprite.url,iconSize:[sprite.dim,sprite.dim],iconAnchor:[sprite.anchorX-offset.x,sprite.anchorY-offset.y],popupAnchor:[offset.x,offset.y-size*.33],tooltipAnchor:[offset.x,offset.y-size*.20],className:'fb-stop-icon fb-stop-'+kind+' fb-stop-aligned'});
 }
 function alignLineStation(marker,row,traces){
@@ -3057,6 +3027,7 @@ function moveBusMarker(rec,v,motion){
 }
 function renderVehicles(){
  if(!map)return;
+ queueArrivalMapFocus();
  if(liveBusZoomMap!==map){
   if(liveBusZoomMap)liveBusZoomMap.off('zoomend',renderVehicles);
   liveBusZoomMap=map;map.on('zoomend',renderVehicles);
@@ -3277,6 +3248,7 @@ function active(){return alertTargetActive()&&cur.tab==='h';}
  };
 
  function render(){
+  queueArrivalMapFocus();
   const el=$('urbsGpsPanel'),fallback=$('urbsScheduleFallback'),summary=$('urbsScheduleSummary'),meta=$('urbsArrivalMeta');
   if(!el||!fallback||!summary||!meta)return;
   if(!active()){el.hidden=true;meta.hidden=true;summary.hidden=true;fallback.open=true;fallback.dataset.mode='fallback';return}
@@ -3333,8 +3305,103 @@ async function consumeGpsRequest(task){
   render();
  };
 
+// One automatic camera movement per line/boarding selection. It reuses the same
+// direction-aware URBS forecast and cached positions used by the arrival panel.
+const ARRIVAL_MAP_FOCUS_WINDOW=45000;
+let arrivalMapFocus=null,arrivalFocusQueued=false,arrivalFocusMap=null;
+function cancelArrivalMapFocus(){arrivalMapFocus=null}
+function bindArrivalFocusControls(){
+ if(!map||arrivalFocusMap===map)return;
+ if(arrivalFocusMap){
+  arrivalFocusMap.off('dragstart',cancelArrivalMapFocus);
+  const old=arrivalFocusMap.getContainer();
+  old.removeEventListener('pointerdown',cancelArrivalMapFocus);
+  old.removeEventListener('wheel',cancelArrivalMapFocus);
+ }
+ arrivalFocusMap=map;
+ map.on('dragstart',cancelArrivalMapFocus);
+ // An intentional interaction with the map takes priority over any late GPS response.
+ const panel=map.getContainer();
+ panel.addEventListener('pointerdown',cancelArrivalMapFocus,{passive:true});
+ panel.addEventListener('wheel',cancelArrivalMapFocus,{passive:true});
+}
+function armArrivalMapFocus(){
+ cancelArrivalMapFocus();
+ if(!cur?.l||cur.l.METRO)return;
+ bindArrivalFocusControls();
+ arrivalMapFocus={context:cur,expires:Date.now()+ARRIVAL_MAP_FOCUS_WINDOW};
+ queueArrivalMapFocus();
+}
+function arrivalFocusSelection(){
+ if(!cur?.stop||cur.l.METRO||cur.day!==todayDay()||cur.auto&&cur.gpsState==='loading')return null;
+ const code=cur.l.COD,stop=cur.stop,all=stops[code]||[];
+ let rows=all.filter(s=>s[0]===stop&&Number.isFinite(s[2])&&Number.isFinite(s[3]));
+ if(!rows.length)return null;
+ let groupKey='';
+ try{
+  const choice=JSON.parse(cur.scheduleChoice||'null');
+  if(Array.isArray(choice)&&String(choice[2])===String(stop)&&rows.some(s=>s[5]+'|'+s[7]===choice[0]))groupKey=choice[0];
+ }catch{}
+ if(groupKey)rows=rows.filter(s=>s[5]+'|'+s[7]===groupKey);
+ if(cur.dir)rows=rows.filter(s=>s[5]===cur.dir);
+ if(!rows.length)return null;
+ if(cur.auto&&!groupKey&&!cur.dir){
+  // Same ambiguity protection as approaching-bus alerts: if two opposite
+  // platforms are equally near, don't infer a destination for the passenger.
+  if(!['ready','cached'].includes(cur.gpsState))return null;
+  const selected=selectedAlertStop(code);
+  if(!selected)return null;
+  return {code,stop,dir:selected.dir,groupKey:selected.groupKey||''};
+ }
+ const directions=new Set(rows.map(s=>s[5]).filter(Boolean));
+ if(directions.size!==1)return null;
+ return {code,stop,dir:[...directions][0],groupKey};
+}
+function attemptArrivalMapFocus(){
+ const request=arrivalMapFocus,now=Date.now();
+ if(!request)return;
+ if(!cur||cur!==request.context||now>request.expires){cancelArrivalMapFocus();return}
+ if(!liveMapActive()||$('sheet').classList.contains('big')||!validFeed(now))return;
+ const target=arrivalFocusSelection();
+ if(!target?.dir)return;
+ // ETA is along the correct itinerary (not straight-line distance), based on
+ // two actual fixes. Vehicles that already passed or head the wrong way are excluded.
+ const arrivals=cachedStopArrivals(target.code,target.stop,target.dir,now,target.groupKey);
+ const first=arrivals.find(r=>r.dir===target.dir&&Number.isFinite(r.eta)&&r.eta>now+15000);
+ if(!first)return;
+ const bus=feed.vehicles.find(v=>v.id===first.id&&v.line===target.code&&validVehicle(v,now));
+ if(!bus)return;
+ map.invalidateSize({pan:false,animate:false});
+ const space=lineMapSpace();if(space.w<10||space.visible<10)return;
+ cancelArrivalMapFocus(); // Before setView/zoomend: never lock the camera.
+ map.closePopup();
+ map.setView(coords(bus),17,{animate:false});
+ if(space.covered)map.panBy([0,Math.round(space.covered/2)],{animate:false});
+ resizeLineMarkers();syncLineMapControl();
+}
+function queueArrivalMapFocus(){
+ if(!arrivalMapFocus||arrivalFocusQueued)return;
+ arrivalFocusQueued=true;
+ requestAnimationFrame(()=>{arrivalFocusQueued=false;attemptArrivalMapFocus()});
+}
+function installArrivalFocusActions(){
+ for(const key of ['sstop','dir','nearest','pick']){
+  const previous=act[key];if(typeof previous!=='function')continue;
+  act[key]=function(...args){cancelArrivalMapFocus();const result=previous.apply(this,args);armArrivalMapFocus();return result};
+ }
+ // Whole-line view, a stop clicked directly on the map, or closing the line
+ // must not be overridden by later GPS fetches.
+ for(const key of ['lineFit','goStop','focus','shape','see','close','day']){
+  const previous=act[key];if(typeof previous!=='function')continue;
+  act[key]=function(...args){cancelArrivalMapFocus();return previous.apply(this,args)};
+ }
+ bindArrivalFocusControls();
+}
+
+installArrivalFocusActions();
 const liveObs=new MutationObserver(()=>{renderVehicles();renderBusNotice();refresh()});for(const id of ['vMap','sheet','app'])liveObs.observe($(id),{attributes:true,attributeFilter:['class']});
-const openWithGPS=openLine;openLine=function(c,s){hideBusNotice();alertRowsCache=null;openWithGPS(c,s);renderVehicles();renderBusNotice();refreshAlertLocation();refresh()};
+const openWithGPS=openLine;openLine=function(c,s){cancelArrivalMapFocus();hideBusNotice();alertRowsCache=null;openWithGPS(c,s);armArrivalMapFocus();renderVehicles();renderBusNotice();refreshAlertLocation();refresh()};
+if(liveMapActive())armArrivalMapFocus();
 render();renderVehicles();
 if(tixGpsBoot.task)consumeGpsRequest(tixGpsBoot.task);else refresh();
 setInterval(()=>{render();renderVehicles();if(cur?.tab==='r')refreshDiagramArrivals();refreshAlertLocation();},15000);setInterval(refresh,5000);setInterval(()=>{render();renderBusNotice()},4000);
