@@ -732,7 +732,7 @@ h1{font-size:20px;margin:0;flex:1}.logo{width:68px;height:68px;max-width:100%;ob
 .fb-vehicle-time{font-size:12px;font-weight:500;color:#566273;white-space:nowrap}
 .fb-live-bus{background:transparent;border:0}.fb-live-bus span{display:grid;place-items:center;width:34px;height:34px;border:2px solid white;border-radius:10px;box-shadow:0 2px 5px #0006;font:800 12px system-ui}
 .fb-live-bus3d{background:none!important;border:0!important;position:absolute;overflow:visible;pointer-events:none}
-.fb-bus3d-model{position:absolute;width:100%;height:75%;left:0;top:25%;object-fit:contain;pointer-events:auto;filter:drop-shadow(0 1px 1px #0003);user-select:none;-webkit-user-drag:none}
+.fb-bus3d-model{position:absolute;object-fit:contain;pointer-events:auto;filter:drop-shadow(0 1px 1px #0003);user-select:none;-webkit-user-drag:none}
 .fb-bus3d-badge{position:absolute;left:50%;top:0;transform:translateX(-50%);min-width:29px;padding:1px 6px 2px;font:800 12px/15px system-ui,sans-serif;letter-spacing:.15px;white-space:nowrap;text-align:center;border:1.5px solid #fff;border-radius:6px;box-shadow:0 2px 0 #17233399,0 3px 6px #15223966;pointer-events:auto;z-index:1}
 .fb-bus3d-badge::after{content:"";position:absolute;left:50%;bottom:-4px;width:5px;height:5px;border-right:1px solid #fff;border-bottom:1px solid #fff;background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:0 0 1px 0}
 
@@ -1057,7 +1057,7 @@ button.fb-picker-stop{width:100%;display:flex;align-items:center;gap:10px;text-a
 
 
 <dialog id="fbAccountDialog" aria-labelledby="fbAccountTitle"><header><h2 id="fbAccountTitle">Minha conta</h2><button type="button" class="ib" data-a="fbAccountClose" aria-label="Fechar">×</button></header><div id="fbAccountBody"></div><div id="fbAuthStatus" role="status" aria-live="polite"></div></dialog>
-<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.12 · AMEP/Mobilibus: base de horários e itinerários consultada em 19/12/2026</div></footer></section>
+<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.14 · AMEP/Mobilibus: base de horários e itinerários consultada em 19/12/2026</div></footer></section>
 <section class="view" id="vMap"><div id="map"></div><button type="button" id="fbLineFit" data-a="lineFit" hidden aria-label="Mostrar todo o percurso e paradas da linha">Ver linha inteira</button><div id="nav3map" hidden aria-label="Mapa de navegação"></div><div id="tripNav" hidden></div><div id="sheet"></div><button id="rtBack" data-a="go" data-v="Route">🧭 Voltar à rota</button><div id="fbAreaControls" hidden><button type="button" id="fbAreaSearch">Paradas nesta área</button><select id="fbAreaRadius" aria-label="Raio da busca de paradas"><option value="100">100 m</option><option value="250" selected>250 m</option><option value="500">500 m</option></select><button type="button" id="fbAreaClear" aria-label="Limpar busca de paradas" hidden>×</button><div id="fbAreaStatus" role="status"></div></div></section>
 <section class="view" id="vNear"><div id="nearTop"><div class="m">📍 Localizando paradas próximas…</div></div><div id="nearBox" class="m"></div></section>
 <section class="view" id="vRoute"></section>
@@ -1080,9 +1080,9 @@ const UI_PATHS={"search":"<circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"m
 function uiIcon(name){return '<svg class="ui-icon ui-icon-'+name+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(UI_PATHS[name]||UI_PATHS.info)+'</svg>'}
 function syncThemeButton(){const dark=document.documentElement.dataset.theme==='dark',b=$('thb');if(b){b.innerHTML=uiIcon(dark?'sun':'moon');b.setAttribute('aria-label',dark?'Ativar tema claro':'Ativar tema escuro')}}
 const ls={g:k=>{try{return localStorage.getItem(k)}catch(e){}},s:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
-const colors={VERMELHA:'#DC2626',AZUL:'#2563EB',PRATA:'#64748B',LARANJA:'#EA580C',VERDE:'#16A34A',AMARELA:'#EAB308',MADRUGUEIRO:'#9333EA',TURISMO:'#14b8a6',VINHO:'#7B1E3A'};
+const colors={VERMELHA:'#DC2626',AZUL:'#2563EB',PRATA:'#64748B',LARANJA:'#EA580C',VERDE:'#16A34A',AMARELA:'#EAB308',MADRUGUEIRO:'#9333EA',TURISMO:'#A7BD16',VINHO:'#7B1E3A'};
 const labels={VERMELHA:'Expresso',AZUL:'Ligeirão',PRATA:'Ligeirinho',LARANJA:'Alimentador',VERDE:'Interbairros',AMARELA:'Convencional',MADRUGUEIRO:'Madrugueiro',TURISMO:'Turismo',VINHO:'Metropolitano'};
-const ck=l=>l.CATEGORIA_SERVICO==='LIGEIRÃO'?'AZUL':l.NOME_COR,lc=l=>colors[ck(l)]||'#64748B',fg=l=>ck(l)==='AMARELA'?'#172033':'#fff';
+const ck=l=>l.CATEGORIA_SERVICO==='LIGEIRÃO'?'AZUL':l.NOME_COR,lc=l=>colors[ck(l)]||'#64748B',fg=l=>['AMARELA','TURISMO'].includes(ck(l))?'#172033':'#fff';
 const toMin=t=>{const[h,m]=t.split(':');return +h*60+ +m},nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 const todayDay=()=>{const d=new Date().getDay();return d==0?'3':d==6?'2':'1'},dayName={1:'Dia útil',2:'Sábado',3:'Domingo'};
 const fmt=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
@@ -2646,29 +2646,87 @@ function vehiclePopupHtml(v,line,col,ink){
 // Project original miniature bus geometry to a high-DPI canvas. The road position
 // is the base of the model, while its line badge stays upright on screen.
 const liveBusModels=Object.freeze({
- micro:{parts:[10],width:3.05,height:3.35,axles:[[2.9,-3.0]]},
+ micro:{parts:[8.5],width:2.85,height:3.2,axles:[[2.5,-2.5]]},
+ microSpecial:{parts:[11],width:3.15,height:3.4,axles:[[3.4,-3.3]]},
+ semiPadron:{parts:[14.5],width:3.55,height:3.6,axles:[[4.8,-4.6]]},
  common:{parts:[14],width:3.5,height:3.6,axles:[[4.7,-4.4]]},
  padron:{parts:[16],width:3.65,height:3.65,axles:[[5.4,-5.0]]},
  artic:{parts:[12.2,9.6],width:3.65,height:3.65,axles:[[3.8,-3.4],[-2.6]]},
- biartic:{parts:[12.0,8.1,7.3],width:3.65,height:3.65,axles:[[3.6,-3.2],[-1.0],[-1.5]]},
+ biartic:{parts:[12.0,8.1,7.3],width:3.65,height:3.65,axles:[[3.6,-3.2],[-1.0],[-1.5]],gap:1.16},
  hybrid:{parts:[14.5],width:3.5,height:3.6,axles:[[4.7,-4.5]],roof:true},
- electric:{parts:[14.5],width:3.5,height:3.6,axles:[[4.7,-4.5]],roof:true},
- double:{parts:[14],width:3.5,height:5.65,axles:[[4.7,-4.4]],double:true}
+ electricCommon:{parts:[14],width:3.5,height:3.6,axles:[[4.7,-4.4]],electric:true},
+ electricPadron:{parts:[16],width:3.65,height:3.65,axles:[[5.4,-5.0]],electric:true},
+ double:{parts:[13.8],width:3.65,height:6.05,axles:[[4.7,-4.4]],double:true}
 });
-function liveBusModel(type){
- const t=String(type??'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
- if(/bi[ -]?artic/.test(t)||['5','8'].includes(t))return 'biartic';
- if(/artic/.test(t)||['4','9'].includes(t))return 'artic';
- if(/double|dois andares|duplo/.test(t))return 'double';
- if(/micro/.test(t)||['6','7'].includes(t))return 'micro';
- if(/hibrid/.test(t)||['10','11'].includes(t))return 'hybrid';
- if(/eletr/.test(t)||t==='12')return 'electric';
- if(/padron/.test(t)||['2','3'].includes(t))return 'padron';
- return 'common';
+// Reference supplied by Pedro: Relação de Linhas por Empresas, base maio/2025.
+// Records are unique line/operator/model assignments, not fleet counts.
+const LIVE_BUS_FLEET_2025=Object.freeze({"010":{"003":["electricPadron"],"007":["electricPadron"],"008":["electricPadron"],"011":["electricPadron"]},"011":{"003":["electricPadron"],"007":["electricPadron"],"008":["electricPadron"],"011":["electricPadron"]},"020":{"002":["artic"],"003":["artic","hybrid"],"004":["artic"],"006":["artic"],"007":["artic"],"011":["artic"]},"021":{"002":["artic"],"003":["artic","electricPadron","hybrid"],"004":["artic"],"006":["artic"],"007":["artic"],"011":["artic","electricPadron"]},"022":{"003":["artic","padron"],"004":["artic","padron"],"006":["artic","padron"],"007":["artic","padron"],"008":["artic","padron"],"010":["artic"],"011":["artic","padron"],"012":["padron"]},"023":{"003":["artic","padron"],"004":["artic"],"006":["artic","padron"],"007":["artic"],"008":["artic"],"010":["artic"],"011":["artic","padron"],"012":["padron"]},"024":{"007":["padron"],"008":["padron"],"011":["padron"]},"027":{"002":["artic"],"007":["artic"]},"030":{"002":["artic"],"003":["artic","hybrid"],"004":["artic"],"006":["artic"],"011":["artic"]},"040":{"007":["artic"],"008":["artic"],"010":["artic"],"011":["artic"]},"050":{"002":["artic"],"006":["artic"],"007":["artic"],"008":["artic","hybrid"],"011":["artic"]},"060":{"007":["artic","padron"]},"150":{"010":["microSpecial"]},"160":{"003":["common","microSpecial"]},"164":{"003":["microSpecial"]},"166":{"003":["microSpecial"]},"168":{"003":["microSpecial"]},"169":{"003":["microSpecial"]},"170":{"003":["common","padron"]},"171":{"003":["common","microSpecial"]},"175":{"003":["microSpecial"]},"176":{"003":["microSpecial"]},"177":{"003":["microSpecial"]},"181":{"003":["microSpecial"]},"182":{"003":["common","padron"]},"183":{"003":["common","microSpecial"]},"184":{"003":["microSpecial"]},"188":{"003":["microSpecial"]},"189":{"003":["microSpecial"]},"203":{"003":["biartic"],"007":["biartic"],"011":["biartic"]},"205":{"003":["hybrid","padron"]},"206":{"003":["padron"],"006":["padron"],"020":["padron"]},"207":{"003":["common","hybrid","padron"]},"209":{"003":["microSpecial"],"007":["microSpecial"]},"210":{"007":["padron"]},"211":{"003":["common"]},"212":{"003":["common"]},"213":{"003":["common"]},"214":{"003":["microSpecial"]},"216":{"003":["artic","padron"],"004":["artic"],"006":["artic"],"007":["artic","padron"],"012":["padron"]},"222":{"004":["common"]},"224":{"003":["microSpecial"]},"225":{"003":["common"]},"226":{"003":["common"]},"229":{"003":["microSpecial"]},"231":{"003":["common","microSpecial"]},"232":{"003":["common"]},"233":{"003":["common"]},"236":{"003":["common","microSpecial"]},"237":{"003":["common"]},"238":{"003":["artic"]},"242":{"003":["common","microSpecial"]},"243":{"003":["common","microSpecial"]},"244":{"003":["microSpecial"]},"245":{"003":["artic","common","padron"]},"250":{"003":["biartic"],"007":["biartic"],"011":["biartic"]},"260":{"003":["microSpecial"]},"265":{"007":["microSpecial"]},"266":{"003":["microSpecial"]},"272":{"003":["microSpecial"]},"274":{"003":["microSpecial"]},"275":{"003":["microSpecial"]},"280":{"003":["microSpecial"]},"301":{"017":["biartic"]},"302":{"011":["artic","biartic"],"012":["artic","biartic"]},"303":{"008":["biartic"],"011":["biartic"],"012":["biartic"]},"304":{"007":["padron"],"008":["padron"],"012":["padron"],"017":["padron"]},"305":{"012":["padron"]},"307":{"003":["padron"],"004":["padron"],"010":["padron"]},"308":{"012":["microSpecial"]},"309":{"012":["common"]},"311":{"003":["common","microSpecial"]},"321":{"012":["common","microSpecial"]},"322":{"012":["common","padron"]},"323":{"012":["common","padron"]},"331":{"012":["microSpecial"]},"332":{"012":["common","padron"]},"334":{"012":["microSpecial","padron"]},"335":{"006":["common"],"011":["artic","common"]},"336":{"012":["common"]},"338":{"006":["common"],"011":["common"]},"342":{"003":["common"]},"343":{"003":["microSpecial"]},"345":{"003":["common"],"004":["common"]},"350":{"003":["artic"],"007":["artic"],"011":["artic"]},"360":{"003":["common"]},"361":{"003":["common"]},"365":{"003":["common"]},"366":{"003":["microSpecial"]},"371":{"003":["common"]},"372":{"003":["common","hybrid"],"004":["common","hybrid"]},"373":{"003":["common"],"004":["common"]},"374":{"003":["common"]},"375":{"003":["microSpecial"]},"380":{"004":["common","hybrid"],"007":["hybrid"]},"385":{"003":["microSpecial"]},"386":{"003":["microSpecial"]},"387":{"011":["microSpecial"],"012":["microSpecial"]},"389":{"003":["microSpecial"]},"461":{"012":["microSpecial"]},"462":{"012":["common"]},"463":{"011":["common","microSpecial"],"012":["common","microSpecial"]},"464":{"010":["microSpecial"],"011":["microSpecial"]},"465":{"011":["microSpecial"]},"466":{"011":["microSpecial"]},"468":{"006":["common","microSpecial"]},"469":{"012":["padron"]},"471":{"006":["common"]},"472":{"002":["common"],"006":["common"]},"474":{"006":["common"]},"475":{"006":["common"]},"477":{"012":["microSpecial"]},"489":{"012":["microSpecial"]},"500":{"011":["biartic"]},"502":{"002":["biartic"],"007":["artic","biartic"],"011":["artic","biartic"]},"503":{"002":["biartic"],"011":["artic"]},"505":{"003":["padron"],"006":["padron"]},"506":{"006":["padron"],"011":["padron"]},"507":{"006":["padron"],"011":["padron"]},"508":{"006":["padron"],"007":["padron"],"011":["padron"]},"509":{"002":["common"]},"512":{"006":["common"]},"513":{"006":["common"],"011":["common"]},"515":{"006":["common"]},"516":{"012":["microSpecial"]},"518":{"003":["padron"]},"519":{"006":["common"]},"520":{"011":["padron"]},"521":{"006":["common"]},"522":{"006":["common"]},"523":{"006":["common"]},"524":{"011":["common"]},"525":{"006":["common"]},"528":{"006":["common"],"011":["artic","common"]},"529":{"012":["common"]},"531":{"011":["common"]},"532":{"006":["common"]},"533":{"006":["common"]},"534":{"011":["common"]},"535":{"011":["common"]},"536":{"006":["common"]},"541":{"011":["common"]},"542":{"011":["common"]},"545":{"002":["artic","common"],"008":["artic","common","padron"],"011":["artic","common"]},"547":{"011":["common"]},"548":{"011":["common"]},"549":{"006":["common"]},"550":{"007":["biartic"],"011":["biartic"]},"552":{"011":["common"]},"553":{"011":["common"]},"560":{"012":["micro"]},"561":{"006":["common"]},"600":{"007":["microSpecial"]},"602":{"007":["artic","biartic"],"011":["artic","biartic"]},"603":{"007":["biartic"],"011":["biartic"]},"607":{"007":["padron"],"036":["padron"]},"609":{"007":["common"]},"610":{"011":["padron"]},"611":{"008":["common"]},"612":{"007":["common"]},"614":{"007":["common"],"011":["common"]},"615":{"007":["common","microSpecial"]},"616":{"011":["microSpecial"]},"617":{"007":["common"]},"619":{"007":["artic","common"]},"620":{"007":["common"]},"621":{"006":["common"],"011":["common"]},"622":{"007":["common"]},"623":{"007":["common"]},"624":{"011":["common"]},"625":{"011":["common","padron"]},"627":{"007":["common","microSpecial"]},"628":{"007":["common","microSpecial"]},"629":{"002":["artic","common"]},"630":{"007":["common","microSpecial"]},"631":{"011":["common"]},"632":{"007":["microSpecial"]},"633":{"011":["common"]},"635":{"011":["common","microSpecial"]},"636":{"011":["common"]},"637":{"011":["common"]},"638":{"011":["common"]},"639":{"011":["common"]},"640":{"011":["common"]},"641":{"011":["common"]},"642":{"011":["common"]},"643":{"011":["common"]},"644":{"007":["microSpecial"]},"646":{"007":["artic","common"]},"649":{"011":["common"]},"650":{"007":["artic","common"]},"652":{"007":["common"]},"653":{"007":["common","microSpecial"]},"654":{"007":["common"]},"655":{"007":["common"]},"658":{"007":["common"],"008":["common"]},"659":{"007":["common"]},"661":{"011":["microSpecial"]},"662":{"011":["microSpecial"]},"663":{"006":["common"],"011":["common"]},"665":{"011":["common","microSpecial"]},"666":{"011":["microSpecial"]},"668":{"007":["microSpecial"]},"670":{"007":["microSpecial"]},"671":{"007":["microSpecial"]},"673":{"007":["microSpecial"]},"674":{"007":["microSpecial"]},"679":{"007":["common"]},"680":{"007":["common"]},"681":{"007":["common"]},"683":{"011":["common"]},"684":{"007":["artic","common"]},"685":{"007":["artic","common"]},"689":{"011":["microSpecial"]},"690":{"007":["common"]},"700":{"003":["padron"],"007":["padron"]},"701":{"008":["padron"]},"702":{"008":["padron"],"016":["padron"]},"703":{"008":["artic","padron"]},"706":{"008":["artic","padron"]},"707":{"007":["padron"]},"710":{"008":["microSpecial"]},"711":{"008":["common","microSpecial"]},"712":{"007":["common"],"008":["common"]},"713":{"008":["microSpecial"]},"718":{"008":["common"]},"720":{"008":["hybrid","padron"]},"721":{"008":["common","microSpecial"]},"722":{"008":["common","microSpecial"]},"723":{"007":["common"]},"724":{"008":["common"]},"732":{"008":["common"]},"760":{"008":["microSpecial"]},"761":{"008":["microSpecial"]},"762":{"008":["microSpecial"]},"772":{"007":["artic","common"]},"773":{"007":["artic","common"]},"777":{"008":["common","microSpecial"]},"778":{"008":["common","padron"]},"779":{"008":["microSpecial"]},"788":{"008":["microSpecial"]},"789":{"008":["microSpecial"]},"794":{"011":["microSpecial"]},"801":{"007":["common","hybrid"],"008":["common","hybrid"]},"809":{"007":["microSpecial"]},"812":{"003":["common"]},"814":{"008":["common","microSpecial"]},"815":{"003":["artic","common"]},"816":{"003":["common","microSpecial"]},"817":{"003":["common","microSpecial"],"010":["common","microSpecial"]},"820":{"008":["microSpecial"]},"821":{"010":["common","microSpecial"]},"822":{"003":["common","microSpecial"]},"823":{"008":["common"]},"825":{"008":["microSpecial"]},"826":{"007":["common"],"008":["common","padron"]},"827":{"003":["common","microSpecial"]},"828":{"007":["common"],"008":["common"]},"829":{"003":["common","microSpecial"]},"831":{"008":["common"]},"832":{"003":["microSpecial"]},"860":{"008":["common"]},"861":{"008":["microSpecial"]},"862":{"003":["common"],"008":["microSpecial"]},"863":{"007":["electricCommon","hybrid"]},"864":{"007":["microSpecial"]},"865":{"007":["microSpecial"]},"870":{"003":["common"]},"875":{"003":["microSpecial"]},"876":{"003":["common","microSpecial","padron"]},"889":{"003":["microSpecial"]},"901":{"010":["common","padron"]},"902":{"003":["padron"],"004":["padron"]},"911":{"010":["microSpecial"]},"912":{"010":["common","microSpecial"]},"913":{"010":["microSpecial"]},"915":{"010":["microSpecial"]},"916":{"003":["common"],"010":["common"]},"917":{"010":["common"]},"924":{"003":["common"],"010":["common"]},"928":{"010":["microSpecial"]},"948":{"010":["microSpecial"]},"958":{"010":["microSpecial"]},"965":{"010":["microSpecial"]},"967":{"010":["microSpecial"]},"972":{"010":["common","microSpecial"]},"979":{"003":["padron"],"010":["padron"]},"989":{"010":["microSpecial"]},"X02":{"007":["padron"]},"X08":{"007":["biartic"]},"X11":{"007":["artic"]},"X12":{"011":["artic"]},"X20":{"007":["artic"]},"X36":{"008":["padron"]},"X37":{"007":["artic"]},"X38":{"007":["artic","common"]},"X41":{"007":["common"],"008":["common"]},"X43":{"003":["microSpecial"]},"X45":{"003":["padron"],"004":["padron"]}});
+const LIVE_BUS_OPERATOR_CODES=Object.freeze({
+ B:['003'], C:['004'], E:['006','020'], G:['011'], H:['007'], J:['008','017'], K:['002','016'], M:['010'], P:['012']
+});
+const LIVE_BUS_NAMES=Object.freeze({
+ micro:'Micro-ônibus',microSpecial:'Micro especial',common:'Comum',semiPadron:'Semi-padron',padron:'Padron',
+ artic:'Articulado',biartic:'Biarticulado',hybrid:'Híbrido',electricCommon:'Comum elétrico',electricPadron:'Padron elétrico',double:'Dois andares'
+});
+function liveBusReference(v,line){
+ const row=LIVE_BUS_FLEET_2025[String(v?.line||line?.COD||'')];
+ if(!row)return {models:[],source:'category'};
+ const prefix=String(v?.id||'').trim().toUpperCase().charAt(0);
+ const codes=LIVE_BUS_OPERATOR_CODES[prefix]||[];
+ const matched=[...new Set(codes.flatMap(code=>row[code]||[]))];
+ return matched.length?{models:matched,source:'operator'}:{models:[...new Set(Object.values(row).flat())],source:'line'};
+}
+function liveBusReportedType(type,reference){
+ const raw=String(type??'').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const t=raw.replace(/[^A-Z0-9]/g,'');
+ const code={1:'common',2:'semiPadron',3:'padron',4:'artic',5:'biartic',6:'micro',7:'microSpecial',8:'biartic',9:'artic',10:'hybrid',11:'hybrid'};
+ if(/^\d+$/.test(t)&&code[Number(t)])return code[Number(t)];
+ if(t==='12'||t==='ELETRICO'||t==='ELETRICA'){
+  // The old numeric electric code does not distinguish body size.
+  const electrical=reference.filter(m=>m==='electricCommon'||m==='electricPadron');
+  return electrical.length===1?electrical[0]:'electricPadron';
+ }
+ if(/BIARTIC/.test(t))return 'biartic';
+ if(/ARTIC/.test(t))return 'artic';
+ if(/DOUBLE|DOISANDARES|DUPLO/.test(t))return 'double';
+ if(/MICROESPECIAL/.test(t))return 'microSpecial';
+ if(/MICRO/.test(t))return 'micro';
+ if(/HIBRID/.test(t))return 'hybrid';
+ if(t==='EPADRON'||(/ELETRIC/.test(t)&&/PADRON/.test(t)))return 'electricPadron';
+ if(t==='ECOMUM'||(/ELETRIC/.test(t)&&/COMUM/.test(t)))return 'electricCommon';
+ if(/SEMIPADRON/.test(t))return 'semiPadron';
+ if(/PADRON/.test(t))return 'padron';
+ if(t==='COMUM'||t==='CONVENCIONAL')return 'common';
+ return null;
+}
+function liveBusIdentity(v,line){
+ const category=String(line?.CATEGORIA_SERVICO||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+ // Jardineira is explicitly represented as the requested two-deck tourist bus,
+ // since its May/2025 PADRON registration does not describe its decks.
+ if(line?.NOME_COR==='TURISMO'||category==='JARDINEIRA'||category==='TURISMO')return {model:'double',source:'tourism'};
+ const ref=liveBusReference(v,line),reported=liveBusReportedType(v?.type,ref.models);
+ if(reported)return {model:reported,source:'gps'};
+ if(ref.models.length===1)return {model:ref.models[0],source:ref.source};
+ if(ref.models.length>1){
+  // Multiple listed models do not establish the actual vehicle. Render a
+  // conservative listed silhouette and mark this as indicative in its tooltip.
+  const order=['common','padron','semiPadron','electricPadron','electricCommon','hybrid','microSpecial','micro','artic','biartic','double'];
+  return {model:order.find(m=>ref.models.includes(m))||'common',source:'indicative'};
+ }
+ const fallback=category==='LIGEIRAO'?'biartic':category==='EXPRESSO'||category==='INTERBAIRROS'?'artic':category==='LINHA DIRETA'?'padron':category==='MADRUGUEIRO'?'microSpecial':'common';
+ return {model:fallback,source:'category'};
+}
+function liveBusModel(type,line,id,code){
+ return liveBusIdentity({type,id,line:code||line?.COD},line).model;
+}
+function liveBusModelTitle(v,line){
+ const {model,source}=liveBusIdentity(v,line);
+ const note={gps:'tipo informado pelo GPS',operator:'referência da operadora · maio/2025',line:'referência da linha · maio/2025',indicative:'modelo indicativo · mais de um tipo registrado',category:'modelo genérico',tourism:'representação de dois andares'};
+ return (LIVE_BUS_NAMES[model]||'Ônibus')+' · '+note[source];
 }
 const liveBusSprites=new Map(),liveBusMarkers=new Map();
 let liveBusZoomMap=null,liveBusLayerMap=null,liveBusLine=null;
-const BUS_SPRITE_W=96,BUS_SPRITE_H=60,BUS_GROUND_Y=40,BUS_BADGE_H=20;
+const BUS_SPRITE_W=108,BUS_SPRITE_H=120,BUS_GROUND_Y=66,BUS_HEADING_STEP=5;
 function liveBusColor(color,amount){
  let h=String(color).trim().replace(/^#/,'');if(h.length===3)h=h.split('').map(x=>x+x).join('');
  if(!/^[0-9a-f]{6}$/i.test(h))h='60758c';
@@ -2676,14 +2734,14 @@ function liveBusColor(color,amount){
  return 'rgb('+[n>>16,(n>>8)&255,n&255].map(v=>Math.round(amount<0?v*(1+amount):v+(255-v)*amount)).join(',')+')';
 }
 function liveBusSprite(model,color,heading){
- const bucket=Math.round((heading+360)%360/15)%24;
+ const bucket=Math.round((heading+360)%360/BUS_HEADING_STEP)%(360/BUS_HEADING_STEP);
  const key=model+'|'+color+'|'+bucket;if(liveBusSprites.has(key))return liveBusSprites.get(key);
  const c=document.createElement('canvas');c.width=BUS_SPRITE_W*2;c.height=BUS_SPRITE_H*2;
- const g=c.getContext('2d');if(!g)return '';
+ const g=c.getContext('2d');if(!g)return null;
  g.scale(2,2);
- const m=liveBusModels[model]||liveBusModels.common,ang=bucket*Math.PI/12,si=Math.sin(ang),co=Math.cos(ang),k=2.72;
+ const m=liveBusModels[model]||liveBusModels.common,ang=bucket*BUS_HEADING_STEP*Math.PI/180,si=Math.sin(ang),co=Math.cos(ang),k=2.72;
  const side=si>=0?1:-1,half=m.width/2,top=m.height,base=.65;
- const point=(x,y,z)=>[BUS_SPRITE_W/2+(x*si+y*co)*k,BUS_GROUND_Y+(-x*co+y*si)*k*.72-z*k];
+ const point=(x,y,z)=>[BUS_SPRITE_W/2+(x*si+y*co)*k,BUS_GROUND_Y+(-x*co+y*si)*k-z*k*.85];
  const poly=(points,fill,stroke,width=.55)=>{
   if(!points.length)return;g.beginPath();points.forEach((p,i)=>{const [x,y]=point(...p);i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();
   if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke()}
@@ -2697,7 +2755,7 @@ function liveBusSprite(model,color,heading){
  const face=(a,b,z0,z1,fill,stroke)=>poly([[a,side*half,z0],[b,side*half,z0],[b,side*half,z1],[a,side*half,z1]],fill,stroke);
  const end=(x,y0,y1,z0,z1,fill,stroke)=>poly([[x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1]],fill,stroke);
  const wheel=(x,y,z,r,fill)=>{const p=[];for(let j=0;j<24;j++){const a=j*Math.PI/12;p.push([x+Math.cos(a)*r,y,z+Math.sin(a)*r])}poly(p,fill,'#121a22',.35)};
- const gap=.82,total=m.parts.reduce((a,b)=>a+b,0)+gap*(m.parts.length-1),pieces=[];
+ const gap=m.gap||.82,total=m.parts.reduce((a,b)=>a+b,0)+gap*(m.parts.length-1),pieces=[];
  let start=total/2;
  m.parts.forEach((len,i)=>{
   const stop=start-len;pieces.push({a:stop,b:start,i});
@@ -2711,7 +2769,10 @@ function liveBusSprite(model,color,heading){
   const a=p.a,b=p.b;
   if(p.joint){
    box(a,b,-half+.09,half-.09,.85,top-.15,'#465465');
-   for(let j=1;j<=3;j++){let x=a+(b-a)*j/4;poly([[x,side*(half-.07),.9],[x+.055,side*(half-.07),.9],[x+.055,side*(half-.07),top-.17],[x,side*(half-.07),top-.17]],'#263342')}
+   for(let j=1;j<=4;j++){let x=a+(b-a)*j/5;
+    poly([[x,side*(half-.07),.9],[x+.09,side*(half-.07),.9],[x+.09,side*(half-.07),top-.17],[x,side*(half-.07),top-.17]],'#a0aab0');
+    poly([[x,-half+.11,top-.145],[x+.09,-half+.11,top-.145],[x+.09,half-.11,top-.145],[x,half-.11,top-.145]],'#b5bdc2');
+   }
    continue;
   }
   // Rounded-looking silhouette produced by a lower bumper and raised body.
@@ -2726,7 +2787,15 @@ function liveBusSprite(model,color,heading){
    }
   };
   drawWindows(m.double?2.0:1.85,m.double?3.25:top-.42);
-  if(m.double)drawWindows(3.65,top-.43);
+  if(m.double){
+   // Lime-green tour bus: distinguish both decks, dark lower windows,
+   // light panoramic upper glazing and the red ribbon from the reference.
+   face(a+.2,b-.2,3.32,3.60,'#354428');
+   drawWindows(3.82,top-.40);
+   face(a+.3,b-.3,top-.39,top-.18,'#e0e5ae');
+   face(a+.35,b-.35,.95,1.16,'#dcca16');
+   poly([[a+.3,side*half,1.05],[((a+b)/2)-.9,side*half,1.05],[b-.8,side*half,1.91],[b-.8,side*half,1.66],[((a+b)/2),side*half,.83],[a+.3,side*half,.83]],'#b92d25');
+  }
   if(!m.double){
    const door=b-(p.i===0?2.55:1.25);
    face(door-.58,door+.58,.94,top-.54,'#253744',liveBusColor(color,-.4));
@@ -2734,23 +2803,42 @@ function liveBusSprite(model,color,heading){
   }
   // Only reveal the end facing the viewer; the bus front always faces travel.
   if(p.i===0&&co<=0){
-   end(b,-half+.18,half-.18,1.9,top-.35,'#233947','#172330');
+   end(b,-half+.18,half-.18,1.9,m.double?3.25:top-.35,'#233947','#172330');
+   if(m.double){end(b,-half+.18,half-.18,3.82,top-.35,'#648590','#172330');end(b,-half+.17,half-.17,3.31,3.58,'#354428')}
    end(b,-half+.24,half-.24,top-.75,top-.42,'#698e9b');
    end(b,-half+.15,-half+.65,.93,1.18,'#fff3bf');
    end(b,half-.65,half-.15,.93,1.18,'#fff3bf');
    end(b,-.65,.65,.71,.87,'#303b48');
   }
   if(p.i===m.parts.length-1&&co>0){
-   end(a,-half+.38,half-.38,1.9,top-.48,'#304750');
+   end(a,-half+.38,half-.38,1.9,m.double?3.22:top-.48,'#304750');
+   if(m.double)end(a,-half+.23,half-.23,3.82,top-.42,'#567680');
    end(a,-half+.15,-half+.48,.97,1.4,'#ff5f51');end(a,half-.48,half-.15,.97,1.4,'#ff5f51');
   }
   const mid=(a+b)/2;
-  box(mid-1.12,mid+1.12,-.88,.88,top,top+.13,m.roof?'#a1b5bf':color);
+  if(!m.double&&!m.electric)box(mid-1.12,mid+1.12,-.88,.88,top,top+.13,m.roof?'#a1b5bf':color);
   if(m.roof)box(mid+1.35,mid+2.6,-.85,.85,top,top+.24,'#899bad');
+  if(m.electric){
+   box(mid-3.0,mid-.2,-1.17,1.17,top,top+.38,'#acbdc6');
+   box(mid+.25,mid+2.95,-1.17,1.17,top,top+.38,'#9aaebc');
+   for(let j=-2.5;j<2.6;j+=1.1)poly([[mid+j,-.87,top+.385],[mid+j+.16,-.87,top+.385],[mid+j+.16,.87,top+.385],[mid+j,.87,top+.385]],'#516879');
+  }
   for(const off of m.axles[p.i]||[]){const x=mid+off;wheel(x,side*(half+.065),.63,.75,'#151d24');wheel(x,side*(half+.077),.63,.32,'#81909a')}
  }
- const url=c.toDataURL('image/png');if(liveBusSprites.size>=360)liveBusSprites.delete(liveBusSprites.keys().next().value);
- liveBusSprites.set(key,url);return url;
+ // Crop transparent margins to keep the number close to the roof and preserve the GPS anchor.
+ const pixels=g.getImageData(0,0,c.width,c.height).data;
+ let left=c.width,topPx=c.height,right=-1,bottom=-1;
+ for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(pixels[(y*c.width+x)*4+3]>12){
+  left=Math.min(left,x);right=Math.max(right,x);topPx=Math.min(topPx,y);bottom=Math.max(bottom,y);
+ }
+ if(right<left)return null;
+ left=Math.max(0,left-3);right=Math.min(c.width-1,right+3);topPx=Math.max(0,topPx-3);bottom=Math.min(c.height-1,bottom+3);
+ const crop=document.createElement('canvas');crop.width=right-left+1;crop.height=bottom-topPx+1;
+ const cg=crop.getContext('2d');if(!cg)return null;
+ cg.drawImage(c,left,topPx,crop.width,crop.height,0,0,crop.width,crop.height);
+ const sprite={url:crop.toDataURL('image/png'),w:crop.width/2,h:crop.height/2,anchorX:BUS_SPRITE_W/2-left/2,anchorY:BUS_GROUND_Y-topPx/2};
+ if(liveBusSprites.size>=360)liveBusSprites.delete(liveBusSprites.keys().next().value);
+ liveBusSprites.set(key,sprite);return sprite;
 }
 function liveBusMotion(a,b){
  if(!a||!b||![a.lat,a.lon,b.lat,b.lon].every(Number.isFinite))return null;
@@ -2759,11 +2847,38 @@ function liveBusMotion(a,b){
  if(!Number.isFinite(dt)||dt<1000||dt>300000||dist<8||dist/dt*3600>105)return null;
  return {dist,heading:(Math.atan2(east,north)*180/Math.PI+360)%360};
 }
-function liveBusIcon(v,col,ink,heading,zoom){
+// The map is north-up. Orient the body along the closest trustworthy route
+// segment, selecting the forward/reverse bearing from recent real movement.
+const busAngleDiff=(a,b)=>Math.abs(((a-b+540)%360)-180);
+function liveBusRouteHeading(v,reference,line,selectedShape){
+ const variants=Object.entries(shapes?.[line]||{}).filter(([id])=>!selectedShape||id===selectedShape);
+ const latScale=110540,lonScale=111320*Math.cos(v.lat*Math.PI/180);
+ let best=null;
+ for(const [id,pts] of variants){
+  if(!Array.isArray(pts)||pts.length<2)continue;
+  for(let i=1;i<pts.length;i++){
+   const a=pts[i-1],b=pts[i];if(!Array.isArray(a)||!Array.isArray(b))continue;
+   const x=(b[1]-a[1])*lonScale,y=(b[0]-a[0])*latScale;
+   const length=Math.hypot(x,y);if(length<1||!Number.isFinite(length))continue;
+   const px=(v.lon-a[1])*lonScale,py=(v.lat-a[0])*latScale;
+   const t=Math.max(0,Math.min(1,(px*x+py*y)/(length*length)));
+   const off=Math.hypot(px-x*t,py-y*t);if(off>35||!Number.isFinite(off))continue;
+   let heading=(Math.atan2(x,y)*180/Math.PI+360)%360;
+   if(Number.isFinite(reference)&&busAngleDiff(heading,reference)>90)heading=(heading+180)%360;
+   const mismatch=Number.isFinite(reference)?busAngleDiff(heading,reference):0;
+   const score=off+mismatch*.16;
+   if(!best||score<best.score)best={heading,score,off,id};
+  }
+ }
+ return best?.heading??reference??115;
+}
+function liveBusIcon(v,col,ink,heading,zoom,line){
  const scale=zoom>=17?1.15:zoom>=15?1:zoom>=13?.86:.70;
- const w=Math.round(BUS_SPRITE_W*scale),h=Math.round((BUS_SPRITE_H+BUS_BADGE_H)*scale),anchor=Math.round((BUS_GROUND_Y+BUS_BADGE_H)*scale);
- const url=liveBusSprite(liveBusModel(v.type),col,heading);
- return L.divIcon({className:'fb-live-bus fb-live-bus3d',html:'<b class="fb-bus3d-badge" style="background:'+esc(col)+';color:'+esc(ink)+'">'+esc(v.line)+'</b>'+(url?'<img class="fb-bus3d-model" src="'+url+'" alt="" draggable="false">':''),iconSize:[w,h],iconAnchor:[w/2,anchor],popupAnchor:[0,-anchor]});
+ const sprite=liveBusSprite(liveBusModel(v.type,line,v.id,v.line),col,heading);
+ const badgeTop=22,bodyWidth=Math.round((sprite?.w||34)*scale),bodyHeight=Math.round((sprite?.h||25)*scale);
+ const w=Math.max(35,bodyWidth),h=badgeTop+bodyHeight,bodyLeft=(w-bodyWidth)/2;
+ const ax=sprite?bodyLeft+sprite.anchorX*scale:w/2,ay=sprite?badgeTop+sprite.anchorY*scale:h;
+ return L.divIcon({className:'fb-live-bus fb-live-bus3d',html:'<b class="fb-bus3d-badge" style="background:'+esc(col)+';color:'+esc(ink)+'">'+esc(v.line)+'</b>'+(sprite?'<img class="fb-bus3d-model" title="'+esc(liveBusModelTitle(v,line))+'" style="left:'+bodyLeft+'px;top:'+badgeTop+'px;width:'+bodyWidth+'px;height:'+bodyHeight+'px" src="'+sprite.url+'" alt="" draggable="false">':''),iconSize:[w,h],iconAnchor:[ax,ay],popupAnchor:[w/2-ax,-ay]});
 }
 function stopBusAnimation(rec){if(rec.anim){cancelAnimationFrame(rec.anim);rec.anim=0}}
 function clearBusMarkers(){
@@ -2803,21 +2918,21 @@ function renderVehicles(){
   if(!validVehicle(v,now)||v.line!==line||used.has(v.id))continue;
   used.add(v.id);rows.push(v);
  }
- const signature=line+'|'+zoom+'|'+col+'|'+rows.map(v=>[v.id,v.timestamp,v.lat,v.lon,v.type,v.previous?.lat,v.previous?.lon,v.previous?.timestamp].join(',')).join(';');
+ const signature=line+'|'+(cur.shape||'')+'|'+zoom+'|'+col+'|'+rows.map(v=>[v.id,v.timestamp,v.lat,v.lon,v.type,v.previous?.lat,v.previous?.lon,v.previous?.timestamp].join(',')).join(';');
  if(signature===liveVehicleSignature)return;liveVehicleSignature=signature;
  for(const [id,rec] of liveBusMarkers)if(!used.has(id)){stopBusAnimation(rec);liveVehicleLayer.removeLayer(rec.marker);liveBusMarkers.delete(id)}
  for(const v of rows){
   let rec=liveBusMarkers.get(v.id);
   const newer=rec&&Date.parse(v.timestamp)>Date.parse(rec.fix.timestamp);
   const motion=liveBusMotion(v.previous,v)||(newer?liveBusMotion(rec.fix,v):null);
-  const heading=motion?.heading??rec?.heading??115;
-  const iconKey=[liveBusModel(v.type),Math.round(heading/15)%24,zoom,col,ink].join('|');
+  const heading=liveBusRouteHeading(v,motion?.heading??rec?.heading,line,cur.shape);
+  const iconKey=[liveBusModel(v.type,cur.l,v.id,v.line),liveBusModelTitle(v,cur.l),Math.round(heading/BUS_HEADING_STEP)%(360/BUS_HEADING_STEP),zoom,col,ink].join('|');
   const popup=vehiclePopupHtml(v,cur.l,col,ink);
   if(!rec){
-   const marker=L.marker(coords(v),{icon:liveBusIcon(v,col,ink,heading,zoom),zIndexOffset:1500,title:'Linha '+v.line+' · '+v.id,alt:'Ônibus da linha '+v.line}).bindPopup(popup,{className:'fb-vehicle-popup',minWidth:180,maxWidth:280}).addTo(liveVehicleLayer);
+   const marker=L.marker(coords(v),{icon:liveBusIcon(v,col,ink,heading,zoom,cur.l),zIndexOffset:1500,title:'Linha '+v.line+' · '+v.id+' · '+liveBusModelTitle(v,cur.l),alt:'Ônibus da linha '+v.line}).bindPopup(popup,{className:'fb-vehicle-popup',minWidth:180,maxWidth:280}).addTo(liveVehicleLayer);
    rec={marker,fix:v,heading,iconKey,popup,anim:0};liveBusMarkers.set(v.id,rec);
   }else{
-   if(rec.iconKey!==iconKey){rec.marker.setIcon(liveBusIcon(v,col,ink,heading,zoom));rec.iconKey=iconKey}
+   if(rec.iconKey!==iconKey){rec.marker.options.title='Linha '+v.line+' · '+v.id+' · '+liveBusModelTitle(v,cur.l);rec.marker.setIcon(liveBusIcon(v,col,ink,heading,zoom,cur.l));rec.iconKey=iconKey}
    if(popup!==rec.popup){rec.marker.setPopupContent(popup);rec.popup=popup}
    if(v.lat!==rec.fix.lat||v.lon!==rec.fix.lon)moveBusMarker(rec,v,newer?liveBusMotion(rec.fix,v):null);
    rec.fix=v;rec.heading=heading;
