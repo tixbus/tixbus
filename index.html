@@ -729,6 +729,7 @@ h1{font-size:20px;margin:0;flex:1}.logo{width:68px;height:68px;max-width:100%;ob
 .fb-vehicle-route{display:flex;align-items:center;justify-content:center;gap:8px;max-width:100%;font-size:13px;font-weight:700}
 .fb-vehicle-code{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:40px;box-sizing:border-box;padding:5px 9px;border-radius:7px;font-size:13px;font-weight:800;line-height:1.2}
 .fb-vehicle-name{min-width:0;text-align:center;overflow-wrap:anywhere}
+.fb-vehicle-direction{font-size:12px;font-weight:650;color:#354052;text-align:center;overflow-wrap:anywhere}
 .fb-vehicle-time{font-size:12px;font-weight:500;color:#566273;white-space:nowrap}
 .fb-live-bus{background:transparent;border:0}.fb-live-bus span{display:grid;place-items:center;width:34px;height:34px;border:2px solid white;border-radius:10px;box-shadow:0 2px 5px #0006;font:800 12px system-ui}
 .fb-live-bus3d{background:none!important;border:0!important;position:absolute;overflow:visible;pointer-events:none}
@@ -943,7 +944,9 @@ nav button b{display:flex;justify-content:center;align-items:center;height:26px;
 .fb-diagram-time.next:not(.empty){color:#86efac;font-weight:800}
 </style><style id="footix-line-map-fit">
 #fbLineFit{position:absolute;top:10px;right:10px;z-index:950;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:10px;padding:9px 11px;font:650 12px system-ui,sans-serif;box-shadow:0 2px 8px #0004;cursor:pointer}
-#fbLineFit[hidden],#fbArrivalMapStatus[hidden]{display:none!important}
+#fbFollowBus{position:absolute;top:10px;left:10px;z-index:950;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:10px;padding:9px 10px;font:650 12px system-ui,sans-serif;box-shadow:0 2px 8px #0004;cursor:pointer;max-width:calc(100% - 155px)}
+#fbFollowBus[aria-pressed="true"]{border-color:var(--ac)}
+#fbFollowBus[hidden],#fbLineFit[hidden],#fbArrivalMapStatus[hidden]{display:none!important}
 #fbArrivalMapStatus{position:absolute;top:55px;right:10px;z-index:945;max-width:calc(100% - 20px);padding:6px 9px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg);box-shadow:0 2px 6px #0003;font:600 11px system-ui,sans-serif;pointer-events:none}
 .fb-stop-icon{filter:drop-shadow(0 1px 2px #0008)}
 </style><style>
@@ -1065,8 +1068,8 @@ button.fb-picker-stop{width:100%;display:flex;align-items:center;gap:10px;text-a
 
 
 <dialog id="fbAccountDialog" aria-labelledby="fbAccountTitle"><header><h2 id="fbAccountTitle">Minha conta</h2><button type="button" class="ib" data-a="fbAccountClose" aria-label="Fechar">×</button></header><div id="fbAccountBody"></div><div id="fbAuthStatus" role="status" aria-live="polite"></div></dialog>
-<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.20.25 · AMEP/Mobilibus: base de horários e itinerários consultada em 19/12/2026</div></footer></section>
-<section class="view" id="vMap"><div id="map"></div><button type="button" id="fbLineFit" data-a="lineFit" hidden aria-label="Mostrar todo o percurso e paradas da linha">Ver linha inteira</button><div id="fbArrivalMapStatus" role="status" aria-live="polite" hidden></div><div id="nav3map" hidden aria-label="Mapa de navegação"></div><div id="tripNav" hidden></div><div id="sheet"></div><button id="rtBack" data-a="go" data-v="Route">🧭 Voltar à rota</button><div id="fbAreaControls" hidden><button type="button" id="fbAreaSearch">Paradas nesta área</button><select id="fbAreaRadius" aria-label="Raio da busca de paradas"><option value="100">100 m</option><option value="250" selected>250 m</option><option value="500">500 m</option></select><button type="button" id="fbAreaClear" aria-label="Limpar busca de paradas" hidden>×</button><div id="fbAreaStatus" role="status"></div></div></section>
+<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.20.26 · AMEP/Mobilibus: base de horários e itinerários consultada em 19/12/2026</div></footer></section>
+<section class="view" id="vMap"><div id="map"></div><button type="button" id="fbLineFit" data-a="lineFit" hidden aria-label="Mostrar todo o percurso e paradas da linha">Ver linha inteira</button><button type="button" id="fbFollowBus" data-a="followBus" aria-pressed="false" hidden>Acompanhar ônibus</button><div id="fbArrivalMapStatus" role="status" aria-live="polite" hidden></div><div id="nav3map" hidden aria-label="Mapa de navegação"></div><div id="tripNav" hidden></div><div id="sheet"></div><button id="rtBack" data-a="go" data-v="Route">🧭 Voltar à rota</button><div id="fbAreaControls" hidden><button type="button" id="fbAreaSearch">Paradas nesta área</button><select id="fbAreaRadius" aria-label="Raio da busca de paradas"><option value="100">100 m</option><option value="250" selected>250 m</option><option value="500">500 m</option></select><button type="button" id="fbAreaClear" aria-label="Limpar busca de paradas" hidden>×</button><div id="fbAreaStatus" role="status"></div></div></section>
 <section class="view" id="vNear"><div id="nearTop"><div class="m">📍 Localizando paradas próximas…</div></div><div id="nearBox" class="m"></div></section>
 <section class="view" id="vRoute"></section>
 <section class="view" id="vFav"><div id="favBox"></div></section>
@@ -2759,10 +2762,90 @@ function vehicleOperator(id){
  const prefix=String(id??'').trim().toUpperCase().charAt(0);
  return Object.hasOwn(VEHICLE_OPERATORS,prefix)?VEHICLE_OPERATORS[prefix]: 'Operadora não identificada';
 }
-function vehiclePopupHtml(v,line,col,ink){
+// Infer an actual vehicle's travelling direction from consecutive real GPS fixes
+// and the ordered boarding points associated with route shapes. Never copy the
+// passenger's selected direction into the popup.
+const directionModelCache=new Map();let directionModelStops=null,directionModelShapes=null;
+function cleanVehicleDirection(d){
+ return String(d??'').replace(/^sentido\s+/i,'').replace(/\s{2,}/g,' ').trim();
+}
+function directionModel(code,line){
+ if(directionModelStops!==stops||directionModelShapes!==shapes){directionModelCache.clear();directionModelStops=stops;directionModelShapes=shapes}
+ if(directionModelCache.has(code))return directionModelCache.get(code);
+ const groups=new Map(),labels=new Map();
+ for(const row of stops[code]||[]){
+  const dir=cleanVehicleDirection(row[5]);if(!dir||/\b(vazio|vazia|recolhimento|garagem|sem passageiros)\b/i.test(dir))continue;
+  const normalized=dir.toLocaleLowerCase('pt-BR');labels.set(normalized,dir);
+  if(!Number.isFinite(row[2])||!Number.isFinite(row[3]))continue;
+  const key=normalized+'|'+row[7],g=groups.get(key)||{dir,rows:[]};g.rows.push(row);groups.set(key,g);
+ }
+ // The official catalogue may contain several rotated variants for one
+ // circular line. Its public direction is clockwise/anticlockwise, not every
+ // intermediate terminal on that circuit.
+ const name=String(line?.NOME||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+ const circular=[...labels.values()].some(d=>/hor[aá]rio/i.test(d));
+ let single=labels.size===1?[...labels.values()][0]:'';
+ if(circular&&/\(\s*ANTI[- ]?HORARIO\s*\)/.test(name))single='Anti-horário';
+ else if(circular&&/\(\s*HORARIO\s*\)/.test(name))single='Horário';
+ const result={single,patterns:[]};
+ if(!single){
+  for(const shape of Object.values(shapes[code]||{})){
+   if(!Array.isArray(shape)||shape.length<2)continue;
+   const matches=[];
+   for(const g of groups.values()){
+    const rr=g.rows.slice().sort((a,b)=>Number(a[4])-Number(b[4]));
+    if(rr.length<3)continue;
+    const count=Math.min(rr.length,28),sample=Array.from({length:count},(_,i)=>rr[Math.round(i*(rr.length-1)/(count-1))]);
+    const pp=sample.map(r=>project([r[2],r[3]],shape)).filter(p=>p&&p.off<=90);
+    const coverage=pp.length/sample.length;if(pp.length<3||coverage<.60)continue;
+    let positive=0,negative=0;
+    for(let i=1;i<pp.length;i++){const d=pp[i].pos-pp[i-1].pos;if(d>=22)positive++;else if(d<=-22)negative++}
+    const steps=positive+negative;if(steps<2)continue;
+    const consistency=Math.max(positive,negative)/steps;if(consistency<.76)continue;
+    const meanOff=pp.reduce((a,p)=>a+p.off,0)/pp.length;
+    matches.push({dir:g.dir,sign:positive>negative?1:-1,penalty:(1-coverage)*75+(1-consistency)*65+meanOff*.18});
+   }
+   if(matches.length)result.patterns.push({shape,matches});
+  }
+ }
+ if(directionModelCache.size>=120)directionModelCache.clear();
+ directionModelCache.set(code,result);return result;
+}
+function vehicleTravelDirection(v,line,older=null){
+ const model=directionModel(v.line,line);
+ // A single public itinerary has no alternative direction to distinguish.
+ if(model.single)return model.single;
+ const prior=[v.previous,older].find(p=>{
+  if(!p||![p.lat,p.lon,v.lat,v.lon].every(Number.isFinite))return false;
+  const dt=Date.parse(v.timestamp)-Date.parse(p.timestamp),d=Math.hypot((v.lat-p.lat)*110540,(v.lon-p.lon)*111320*Math.cos(v.lat*Math.PI/180));
+  return Number.isFinite(dt)&&dt>=1000&&dt<=300000&&d>=20&&d/dt*3600<=90;
+ });
+ if(!prior)return '';
+ const traveled=Math.hypot((v.lat-prior.lat)*110540,(v.lon-prior.lon)*111320*Math.cos(v.lat*Math.PI/180));
+ const ranked=new Map();
+ for(const {shape,matches} of model.patterns){
+  const a=project([prior.lat,prior.lon],shape),b=project([v.lat,v.lon],shape);
+  if(!a||!b||a.off>70||b.off>70)continue;
+  const movement=b.pos-a.pos;
+  if(Math.abs(movement)<18||Math.abs(movement)>traveled*3+160)continue;
+  for(const m of matches){
+   if(m.sign!==Math.sign(movement))continue;
+   const score=a.off+b.off+m.penalty+Math.abs(Math.abs(movement)-traveled)*.04;
+   const key=m.dir.toLocaleLowerCase('pt-BR'),old=ranked.get(key);
+   if(!old||score<old.score)ranked.set(key,{dir:m.dir,score});
+  }
+ }
+ const candidates=[...ranked.values()].sort((a,b)=>a.score-b.score);
+ // On shared branches and overlapping routes, the GPS may be insufficient to
+ // distinguish two public destinations. Do not assert either one.
+ if(!candidates.length||candidates[1]&&candidates[1].score<candidates[0].score+25)return '';
+ return candidates[0].dir;
+}
+
+function vehiclePopupHtml(v,line,col,ink,direction=vehicleTravelDirection(v,line)){
  const name=String(line?.NOME||'Linha '+v.line).trim(),stamp=Date.parse(v.timestamp);
  const time=Number.isFinite(stamp)?timeFmt(stamp):'Horário indisponível';
- return `<div class="fb-vehicle-info"><div class="fb-vehicle-title">${esc(v.id)} – ${esc(vehicleOperator(v.id))}</div><div class="fb-vehicle-route"><span class="fb-vehicle-code" style="background:${esc(col)};color:${esc(ink)}">${esc(v.line)}</span><span class="fb-vehicle-name">${esc(name)}</span></div><div class="fb-vehicle-time">URBS GPS - ${esc(time)}</div></div>`;
+ return `<div class="fb-vehicle-info"><div class="fb-vehicle-title">${esc(v.id)} – ${esc(vehicleOperator(v.id))}</div><div class="fb-vehicle-route"><span class="fb-vehicle-code" style="background:${esc(col)};color:${esc(ink)}">${esc(v.line)}</span><span class="fb-vehicle-name">${esc(name)}</span></div><div class="fb-vehicle-direction">${direction?'Sentido: '+esc(direction):'Sentido não confirmado'}</div><div class="fb-vehicle-time">URBS GPS - ${esc(time)}</div></div>`;
 }
 // Project original miniature bus geometry to a high-DPI canvas. The road position
 // is the base of the model, while its line badge stays upright on screen.
@@ -3016,12 +3099,13 @@ function moveBusMarker(rec,v,motion){
  const target=coords(v),pos=rec.marker.getLatLng(),from=[pos.lat,pos.lng];
  // Only animate between two received positions, never beyond the newest fix.
  const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(!motion||motion.dist>650||document.hidden||reduced){rec.marker.setLatLng(target);return}
+ if(!motion||motion.dist>650||document.hidden||reduced){rec.marker.setLatLng(target);followArrivalVehicleFrame(v,rec,true);return}
  const start=performance.now(),duration=750;
  const tick=at=>{
   if(document.hidden||!liveMapActive()||liveBusMarkers.get(v.id)!==rec){rec.marker.setLatLng(target);rec.anim=0;return}
   const t=Math.min(1,Math.max(0,(at-start)/duration));
   rec.marker.setLatLng([from[0]+(target[0]-from[0])*t,from[1]+(target[1]-from[1])*t]);
+  followArrivalVehicleFrame(v,rec,t>=1);
   rec.anim=t<1?requestAnimationFrame(tick):0;
  };
  rec.anim=requestAnimationFrame(tick);
@@ -3038,7 +3122,7 @@ function renderVehicles(){
   liveVehicleLayer=L.layerGroup().addTo(map);liveBusLayerMap=map;
  }
  const now=Date.now();
- if(!liveMapActive()||!validFeed(now)){if(liveBusMarkers.size||liveVehicleSignature!==null)clearBusMarkers();return}
+ if(!liveMapActive()||!validFeed(now)){if(liveBusMarkers.size||liveVehicleSignature!==null)clearBusMarkers();syncArrivalFollow();return}
  const line=cur.l.COD,col=lc(cur.l),ink=fg(cur.l),zoom=map.getZoom(),used=new Set(),rows=[];
  if(liveBusLine!==line){clearBusMarkers();liveBusLine=line}
  for(const v of feed.vehicles){
@@ -3046,7 +3130,7 @@ function renderVehicles(){
   used.add(v.id);rows.push(v);
  }
  const signature=line+'|'+(cur.shape||'')+'|'+zoom+'|'+col+'|'+rows.map(v=>[v.id,v.timestamp,v.lat,v.lon,v.type,v.previous?.lat,v.previous?.lon,v.previous?.timestamp].join(',')).join(';');
- if(signature===liveVehicleSignature)return;liveVehicleSignature=signature;
+ if(signature===liveVehicleSignature){syncArrivalFollow();return}liveVehicleSignature=signature;
  for(const [id,rec] of liveBusMarkers)if(!used.has(id)){stopBusAnimation(rec);liveVehicleLayer.removeLayer(rec.marker);liveBusMarkers.delete(id)}
  for(const v of rows){
   let rec=liveBusMarkers.get(v.id);
@@ -3054,17 +3138,20 @@ function renderVehicles(){
   const motion=liveBusMotion(v.previous,v)||(newer?liveBusMotion(rec.fix,v):null);
   const heading=liveBusRouteHeading(v,motion?.heading??rec?.heading,line,cur.shape);
   const iconKey=[liveBusModel(v.type,cur.l,v.id,v.line),liveBusModelTitle(v,cur.l),Math.round(heading/BUS_HEADING_STEP)%(360/BUS_HEADING_STEP),zoom,col,ink].join('|');
-  const popup=vehiclePopupHtml(v,cur.l,col,ink);
+  const directionKey=[v.timestamp,v.lat,v.lon,v.previous?.timestamp,v.previous?.lat,v.previous?.lon].join('|');
+  const direction=rec?.directionKey===directionKey?rec.direction:vehicleTravelDirection(v,cur.l,newer?rec.fix:null);
+  const popup=vehiclePopupHtml(v,cur.l,col,ink,direction);
   if(!rec){
    const marker=L.marker(coords(v),{icon:liveBusIcon(v,col,ink,heading,zoom,cur.l),zIndexOffset:1500,title:'Linha '+v.line+' · '+v.id+' · '+liveBusModelTitle(v,cur.l),alt:'Ônibus da linha '+v.line}).bindPopup(popup,{className:'fb-vehicle-popup',minWidth:180,maxWidth:280}).addTo(liveVehicleLayer);
-   rec={marker,fix:v,heading,iconKey,popup,anim:0};liveBusMarkers.set(v.id,rec);
+   rec={marker,fix:v,heading,iconKey,popup,direction,directionKey,anim:0};liveBusMarkers.set(v.id,rec);
   }else{
    if(rec.iconKey!==iconKey){rec.marker.options.title='Linha '+v.line+' · '+v.id+' · '+liveBusModelTitle(v,cur.l);rec.marker.setIcon(liveBusIcon(v,col,ink,heading,zoom,cur.l));rec.iconKey=iconKey}
    if(popup!==rec.popup){rec.marker.setPopupContent(popup);rec.popup=popup}
    if(v.lat!==rec.fix.lat||v.lon!==rec.fix.lon)moveBusMarker(rec,v,newer?liveBusMotion(rec.fix,v):null);
-   rec.fix=v;rec.heading=heading;
+   rec.fix=v;rec.heading=heading;rec.direction=direction;rec.directionKey=directionKey;
   }
  }
+ syncArrivalFollow();
 }
 
 // Monitor the selected stop locally; official GPS is the only source of arrival alerts.
@@ -3306,34 +3393,70 @@ async function consumeGpsRequest(task){
   render();
  };
 
-// Automatic, one-time camera focus per selected boarding stop/direction.
+// Automatic camera focus and follow per selected boarding stop/direction.
 // Raw GPS positions may be shown without a confirmed direction; only the
 // direction-aware forecast can label a vehicle as approaching the selected stop.
 const ARRIVAL_MAP_FOCUS_WINDOW=60000,ARRIVAL_MAP_ZOOM=18,ARRIVAL_STOP_ZOOM=17;
+let arrivalFollow=null;
 let arrivalMapFocus=null,arrivalFocusQueued=false,arrivalFocusMap=null,arrivalFocusPanelBusy=false;
 let arrivalMapApproachCache={feed:null,rows:new Map()},arrivalMapFocusedContext=null,arrivalMapStatus='';
 function updateArrivalMapStatus(text=arrivalMapStatus){
  arrivalMapStatus=text;
- const el=$('fbArrivalMapStatus');if(!el)return;
- el.textContent=text;
- el.hidden=!text||!lineMapActive()||$('sheet').classList.contains('big');
+ const visible=lineMapActive()&&!$('sheet').classList.contains('big');
+ const el=$('fbArrivalMapStatus');
+ if(el){if(el.textContent!==text)el.textContent=text;el.hidden=!text||!visible}
+ const button=$('fbFollowBus');
+ if(button){
+  const active=!!(arrivalFollow?.context===cur||arrivalMapFocus?.context===cur);
+  button.hidden=!visible||!cur?.l||!!cur.l.METRO||cur.day!==todayDay();
+  const label=active?'Pausar acompanhamento':'Acompanhar ônibus';
+  if(button.textContent!==label)button.textContent=label;
+  button.setAttribute('aria-pressed',String(active));
+ }
 }
 function cancelArrivalMapFocus(){
- arrivalMapFocus=null;arrivalMapFocusedContext=null;
+ arrivalMapFocus=null;arrivalMapFocusedContext=null;arrivalFollow=null;
  updateArrivalMapStatus('');
 }
+function arrivalFocusPointerDown(){if(!arrivalFollow)cancelArrivalMapFocus()}
+function arrivalFocusTouchStart(e){if(e.touches?.length>1)cancelArrivalMapFocus()}
 function bindArrivalFocusControls(){
  if(!map||arrivalFocusMap===map)return;
  if(arrivalFocusMap){
   arrivalFocusMap.off('dragstart',cancelArrivalMapFocus);
+  arrivalFocusMap.off('dblclick',cancelArrivalMapFocus);
   const old=arrivalFocusMap.getContainer();
-  old.removeEventListener('pointerdown',cancelArrivalMapFocus);
+  old.removeEventListener('pointerdown',arrivalFocusPointerDown);
+  old.removeEventListener('touchstart',arrivalFocusTouchStart);
   old.removeEventListener('wheel',cancelArrivalMapFocus);
  }
- arrivalFocusMap=map;map.on('dragstart',cancelArrivalMapFocus);
+ arrivalFocusMap=map;map.on('dragstart',cancelArrivalMapFocus);map.on('dblclick',cancelArrivalMapFocus);
  const panel=map.getContainer();
- panel.addEventListener('pointerdown',cancelArrivalMapFocus,{passive:true});
+ panel.addEventListener('pointerdown',arrivalFocusPointerDown,{passive:true});
+ panel.addEventListener('touchstart',arrivalFocusTouchStart,{passive:true});
  panel.addEventListener('wheel',cancelArrivalMapFocus,{passive:true});
+}
+function startArrivalFollow(v,confirmed){
+ arrivalFollow={context:cur,line:v.line,id:v.id,confirmed,lastFrame:0};
+ updateArrivalMapStatus(confirmed?'Acompanhando próximo ônibus · GPS URBS':'Acompanhando GPS · sentido a confirmar');
+}
+function followArrivalVehicleFrame(v,rec,force=false){
+ const f=arrivalFollow,now=Date.now();
+ if(!f||f.context!==cur||f.line!==v.line||f.id!==v.id||!liveMapActive()||arrivalFocusPanelBusy||$('sheet').classList.contains('big')||!validFeed(now)||!validVehicle(v,now))return;
+ if(!force&&now-f.lastFrame<55)return;
+ f.lastFrame=now;
+ const space=lineMapSpace();if(space.w<10||space.visible<10)return;
+ const p=map.latLngToContainerPoint(rec.marker.getLatLng());
+ const dx=Math.round(p.x-space.w/2),dy=Math.round(p.y-space.visible/2);
+ if(Math.abs(dx)>1||Math.abs(dy)>1)map.panBy([dx,dy],{animate:false});
+}
+function syncArrivalFollow(){
+ const f=arrivalFollow;if(!f||f.context!==cur||!liveMapActive()||arrivalFocusPanelBusy||$('sheet').classList.contains('big'))return;
+ const now=Date.now(),v=validFeed(now)?feed.vehicles.find(v=>v.id===f.id&&v.line===f.line&&validVehicle(v,now)):null;
+ const rec=liveBusMarkers.get(f.id);
+ if(!v||!rec){updateArrivalMapStatus('Acompanhamento pausado · GPS indisponível');return}
+ updateArrivalMapStatus(f.confirmed?'Acompanhando próximo ônibus · GPS URBS':'Acompanhando GPS · sentido a confirmar');
+ followArrivalVehicleFrame(v,rec,!rec.anim);
 }
 function armArrivalMapFocus(){
  cancelArrivalMapFocus();
@@ -3342,7 +3465,7 @@ function armArrivalMapFocus(){
  // The timeout starts once the map is visible, not while the timetable panel
  // is expanded and the passenger is choosing their boarding platform.
  arrivalMapFocus={context:cur,expires:0,key:'',preview:'',mode:''};
- queueArrivalMapFocus();
+ updateArrivalMapStatus('Buscando próximo ônibus');queueArrivalMapFocus();
 }
 function arrivalFocusSelection(){
  if(!cur?.stop||cur.l.METRO||cur.day!==todayDay())return null;
@@ -3427,9 +3550,9 @@ function attemptArrivalMapFocus(){
  // Reset the provisional camera if GPS/geolocation chose a new platform
  // asynchronously; explicit changes also arm a brand-new request.
  const key=[cur.l.COD,cur.l.METRO?cur.amepTrip:cur.dir,cur.l.METRO?cur.amepStop:cur.stop,cur.scheduleChoice||'',cur.day].join('|');
- if(key!==request.key){request.key=key;request.expires=now+ARRIVAL_MAP_FOCUS_WINDOW;request.preview='';request.mode=''}
+ if(key!==request.key){request.key=key;request.expires=now+ARRIVAL_MAP_FOCUS_WINDOW;request.preview='';request.mode='';arrivalFollow=null}
  if(!request.expires)request.expires=now+ARRIVAL_MAP_FOCUS_WINDOW;
- if(now>request.expires){arrivalMapFocus=null;return}
+ if(now>request.expires){arrivalMapFocus=null;updateArrivalMapStatus(arrivalFollow?arrivalMapStatus:'');return}
  const ref=arrivalFocusReference(),target=arrivalFocusSelection();
  const fleet=cur.l.METRO||!validFeed(now)?[]:feed.vehicles.filter(v=>v.line===cur.l.COD&&validVehicle(v,now));
  let bus=null;
@@ -3442,7 +3565,7 @@ function attemptArrivalMapFocus(){
   // This is the next approaching bus in the chosen direction.
   // Clear the pending request BEFORE camera changes, to avoid zoomend loops.
   arrivalMapFocus=null;
-  if(!focusArrivalCamera(coords(bus),ARRIVAL_MAP_ZOOM,'Próximo ônibus · GPS URBS'))arrivalMapFocus=request;
+  if(focusArrivalCamera(coords(bus),ARRIVAL_MAP_ZOOM,'Acompanhando próximo ônibus · GPS URBS'))startArrivalFollow(bus,true);else arrivalMapFocus=request;
   return;
  }
  // A line opening WITHOUT an explicitly chosen direction must still zoom
@@ -3455,7 +3578,7 @@ function attemptArrivalMapFocus(){
   // Do not jump between unconfirmed vehicles on every GPS poll.
   if(request.mode!=='gps'){
    if(focusArrivalCamera(coords(nearest),ARRIVAL_MAP_ZOOM,'GPS URBS · sentido a confirmar')){
-    request.preview='gps:'+nearest.id;request.mode='gps';
+    request.preview='gps:'+nearest.id;request.mode='gps';startArrivalFollow(nearest,false);
    }
   }
   return;
@@ -3466,7 +3589,7 @@ function attemptArrivalMapFocus(){
   const status=cur.l.METRO?'Parada selecionada · AMEP':cur.day!==todayDay()?'Parada selecionada':explicit?'Parada · aguardando ônibus neste sentido':'Parada · aguardando GPS';
   if(focusArrivalCamera(ref.xy,ARRIVAL_STOP_ZOOM,status)){request.preview='stop:'+ref.id;request.mode='stop'}
  }
- if(cur.l.METRO&&!['loading'].includes(cur.amepLoc)&&!cur.amepAuto)arrivalMapFocus=null;
+ if(cur.l.METRO&&!['loading'].includes(cur.amepLoc)&&!cur.amepAuto){arrivalMapFocus=null;updateArrivalMapStatus()}
 }
 function queueArrivalMapFocus(){
  if(!arrivalMapFocus||arrivalFocusQueued)return;
@@ -3485,6 +3608,10 @@ function ensureBoardingDirection(){
  draw(false);body();
 }
 function installArrivalFocusActions(){
+ act.followBus=function(){
+  if(arrivalFollow?.context===cur||arrivalMapFocus?.context===cur)cancelArrivalMapFocus();
+  else armArrivalMapFocus();
+ };
  for(const key of ['sstop','dir','nearest','pick','amepPickStop','amepTrip','amepLocate','amepFocusTime','amepNearOpen','savedStop']){
   const previous=act[key];if(typeof previous!=='function')continue;
   act[key]=function(...args){
@@ -3508,8 +3635,8 @@ function installArrivalFocusActions(){
  bindArrivalFocusControls();
 }
 
-window.TixBusArrivalFocusPanel=busy=>{arrivalFocusPanelBusy=busy;if(!busy)queueArrivalMapFocus()};
-window.TixBusHasArrivalCamera=()=>!!(arrivalMapFocus?.context===cur||arrivalMapFocusedContext===cur);
+window.TixBusArrivalFocusPanel=busy=>{arrivalFocusPanelBusy=busy;if(!busy){queueArrivalMapFocus();syncArrivalFollow()}};
+window.TixBusHasArrivalCamera=()=>!!(arrivalMapFocus?.context===cur||arrivalMapFocusedContext===cur||arrivalFollow?.context===cur);
 const cameraDraw=draw;draw=function(...args){const result=cameraDraw.apply(this,args);queueArrivalMapFocus();return result};
 installArrivalFocusActions();
 const liveObs=new MutationObserver(()=>{updateArrivalMapStatus();renderVehicles();renderBusNotice();refresh();queueArrivalMapFocus()});for(const id of ['vMap','sheet','app'])liveObs.observe($(id),{attributes:true,attributeFilter:['class']});
