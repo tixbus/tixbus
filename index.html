@@ -808,7 +808,14 @@ select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);bac
 #chips .catTile:focus-visible,nav button:focus-visible,.star:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 .catIcon{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--cat-color);color:#fff;box-shadow:inset 0 0 0 1px #ffffff22}
 .catIcon svg{width:32px;height:32px;display:block}.catName{font-size:11px;font-weight:600;white-space:nowrap}.catCount{font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums}
-#chips .catTile.on .catName{color:var(--ac)}#lineCount{margin:0 2px 10px;font-size:12px;color:var(--mut)}
+#chips .catTile.on .catName{color:var(--ac)}
+
+#chips .catTile[data-c="JARDINEIRA"] .catIcon svg [fill="#fff"]{fill:#172033}
+#chips .catTile[data-c="JARDINEIRA"].on{border-color:#A7BD16;box-shadow:inset 0 -2px 0 #A7BD16}
+#chips .catTile[data-c="JARDINEIRA"].on .catName{color:#596500}
+[data-theme=dark] #chips .catTile[data-c="JARDINEIRA"].on .catName{color:#A7BD16}
+#chips .catTile[data-c="JARDINEIRA"]:focus-visible{outline-color:#A7BD16}
+#lineCount{margin:0 2px 10px;font-size:12px;color:var(--mut)}
 nav button b{display:flex;justify-content:center;align-items:center;height:26px;margin-bottom:3px}nav button b svg{width:23px;height:23px}.star svg{width:22px;height:22px;vertical-align:middle}.star{min-width:36px;min-height:36px;cursor:pointer}
 @media(max-width:480px){#chips .catTile{flex-basis:77px}.catIcon{width:43px;height:43px}.catName{font-size:10px}}
 </style><style id="footix-nav-line-accent">
@@ -1057,7 +1064,7 @@ button.fb-picker-stop{width:100%;display:flex;align-items:center;gap:10px;text-a
 
 
 <dialog id="fbAccountDialog" aria-labelledby="fbAccountTitle"><header><h2 id="fbAccountTitle">Minha conta</h2><button type="button" class="ib" data-a="fbAccountClose" aria-label="Fechar">×</button></header><div id="fbAccountBody"></div><div id="fbAuthStatus" role="status" aria-live="polite"></div></dialog>
-<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.14 · AMEP/Mobilibus: base de horários e itinerários consultada em 19/12/2026</div></footer></section>
+<section class="view on" id="vLines"><div id="rtHomeShortcuts" aria-label="Meus lugares"></div><input class="s" id="q" type="search" placeholder="Buscar linha, estação ou terminal" aria-label="Buscar linhas, estações-tubo e terminais" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Filtrar categorias de ônibus"></div><div class="fb-list-toolbar"><div id="lineCount" aria-live="polite"></div></div><div id="list"></div><footer class="fb-app-footer"><button class="chip fb-donate-button" type="button" data-a="fbDonate">♡ Apoiar o TIXBUS</button><b>TIXBUS</b><p>Dados de operação: URBS · Previsões calculadas pelo TIXBUS.</p><p class="m" id="fbDailyStatus" role="status">Base local disponível.</p><p>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Busca de endereços: <a href="https://locationiq.com/attribution" target="_blank" rel="noopener noreferrer">LocationIQ</a> e GeoCuritiba.</p><p>Aplicativo independente de consulta ao transporte público.</p><div class="fb-footer-credit">Desenvolvido por <b>Pedro Saldanha</b><br>© 2026 TIXBUS · Todos os direitos reservados.<br>Versão 2026.12.19.17 · AMEP/Mobilibus: base de horários e itinerários consultada em 19/12/2026</div></footer></section>
 <section class="view" id="vMap"><div id="map"></div><button type="button" id="fbLineFit" data-a="lineFit" hidden aria-label="Mostrar todo o percurso e paradas da linha">Ver linha inteira</button><div id="nav3map" hidden aria-label="Mapa de navegação"></div><div id="tripNav" hidden></div><div id="sheet"></div><button id="rtBack" data-a="go" data-v="Route">🧭 Voltar à rota</button><div id="fbAreaControls" hidden><button type="button" id="fbAreaSearch">Paradas nesta área</button><select id="fbAreaRadius" aria-label="Raio da busca de paradas"><option value="100">100 m</option><option value="250" selected>250 m</option><option value="500">500 m</option></select><button type="button" id="fbAreaClear" aria-label="Limpar busca de paradas" hidden>×</button><div id="fbAreaStatus" role="status"></div></div></section>
 <section class="view" id="vNear"><div id="nearTop"><div class="m">📍 Localizando paradas próximas…</div></div><div id="nearBox" class="m"></div></section>
 <section class="view" id="vRoute"></section>
@@ -1204,7 +1211,7 @@ function amepLocate(){
   me=[pos.coords.latitude,pos.coords.longitude];meAcc=Number.isFinite(pos.coords.accuracy)?pos.coords.accuracy:Infinity;meAt=pos.timestamp||Date.now();
   if(cur!==target||!target.amepAuto)return;
   const n=amepBestStop(amepRecord(target.l),me,target.day);
-  if(n){amepSetStop(n.p.i,n.st[0],true);target.amepLoc='ready';draw(false);if(cur.tab==='h')focusLineStop(n.st[0],16,false)}else target.amepLoc='error';
+  if(n){amepSetStop(n.p.i,n.st[0],true);target.amepLoc='ready';draw(false);if(cur.tab==='h'&&target.mapFraming==='near')fbBairroInitialFit(target)}else target.amepLoc='error';
   body();
  },()=>{if(cur===target&&target.amepAuto){target.amepLoc=me?'cached':'error';body()}},{enableHighAccuracy:true,timeout:12000,maximumAge:30000})
 }
@@ -1410,7 +1417,7 @@ function amepPlanHtml(A,B,opts=amepPlan(A,B)){if(!opts.length)return '';
 }
 
 function fareMini(l,cash){if(l&&l.METRO)return '';if(l&&noPay(l))return '';return `<div class="fare-mini"><div class="fare-row"><span>${cash?'Dinheiro ou cartão-transporte:':'Tarifa'}</span><span>R$ 6,00 <small>seg–sáb</small> · R$ 3,00 <small>dom/fer.</small></span></div><div class="fare-row"><span>Cartões de Crédito/Débito:</span><span>R$ 6,13 <small>seg–sáb</small> · R$ 3,07 <small>dom/fer.</small></span><span class="fare-brands" aria-label="Débito e crédito: Elo, Mastercard e Visa"><svg viewBox="0 0 42 24" role="img" aria-label="Elo"><rect width="42" height="24" rx="4" fill="#171717"/><text x="5" y="17" fill="white" font-size="17" font-weight="bold" font-family="Arial">el</text><circle cx="29" cy="12" r="6" fill="none" stroke="#ffcb05" stroke-width="3" stroke-dasharray="12 26" transform="rotate(-90 29 12)"/><circle cx="29" cy="12" r="6" fill="none" stroke="#00a4e0" stroke-width="3" stroke-dasharray="12 26" transform="rotate(30 29 12)"/><circle cx="29" cy="12" r="6" fill="none" stroke="#ef4123" stroke-width="3" stroke-dasharray="12 26" transform="rotate(150 29 12)"/></svg><svg viewBox="0 0 42 24" role="img" aria-label="Mastercard"><rect width="42" height="24" rx="4" fill="#fff"/><circle cx="16" cy="12" r="9" fill="#eb001b"/><circle cx="26" cy="12" r="9" fill="#f79e1b"/><path d="M21 4.5a9 9 0 0 1 0 15 9 9 0 0 1 0-15" fill="#ff5f00"/></svg><svg viewBox="0 0 42 24" role="img" aria-label="Visa"><rect width="42" height="24" rx="4" fill="#fff"/><text x="3" y="17" font-family="Arial,sans-serif" font-style="italic" font-weight="900" font-size="15" fill="#1434cb">VISA</text></svg></span></div></div>`}
-const categoryDefs=[['','Todas','#536274'],['EXPRESSO','Expresso','#DC2626'],['ALIMENTADOR','Alimentador','#EA580C'],['CONVENCIONAL','Convencional','#CA8A04'],['LINHA DIRETA','Ligeirinho','#64748B'],['LIGEIRÃO','Ligeirão','#2563EB'],['INTERBAIRROS','Interbairros','#16A34A'],['JARDINEIRA','Turismo','#14b8a6'],['MADRUGUEIRO','Madrugueiro','#9333EA'],['TRONCAL','Troncal','#B77A10'],['METROPOLITANO','Metropolitano','#7B1E3A'],['OTHER','Outros','#4B5563']];
+const categoryDefs=[['','Todas','#536274'],['EXPRESSO','Expresso','#DC2626'],['ALIMENTADOR','Alimentador','#EA580C'],['CONVENCIONAL','Convencional','#CA8A04'],['LINHA DIRETA','Ligeirinho','#64748B'],['LIGEIRÃO','Ligeirão','#2563EB'],['INTERBAIRROS','Interbairros','#16A34A'],['JARDINEIRA','Turismo',colors.TURISMO],['MADRUGUEIRO','Madrugueiro','#9333EA'],['TRONCAL','Troncal','#B77A10'],['METROPOLITANO','Metropolitano','#7B1E3A'],['OTHER','Outros','#4B5563']];
 const categoryOf=l=>categoryDefs.some(c=>c[0]&&c[0]!=='OTHER'&&c[0]===l.CATEGORIA_SERVICO)?l.CATEGORIA_SERVICO:'OTHER';
 const categoryName=l=>categoryDefs.find(c=>c[0]===categoryOf(l))?.[1]||l.CATEGORIA_SERVICO;
 const busGlyph='<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="7" y="3" width="22" height="28" rx="7" fill="#fff"/><rect x="10" y="8" width="16" height="11" rx="2.5" fill="var(--cat-color)"/><rect x="14" y="5" width="8" height="1.7" rx=".8" fill="var(--cat-color)"/><circle cx="12" cy="24" r="2.3" fill="var(--cat-color)"/><circle cx="24" cy="24" r="2.3" fill="var(--cat-color)"/><rect x="8" y="27" width="5" height="7" rx="2" fill="#fff"/><rect x="23" y="27" width="5" height="7" rx="2" fill="#fff"/></svg>';
@@ -1673,7 +1680,7 @@ function renderFav(){
 }
 function resolvePinned(k){return getPinnedStops().find(p=>pinKey(p)===k)}
 function go(v){chkMad();document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v'+v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===(v==='Map'?mapSection:v)));if(v==='Near'&&allStops.length){if(me)showNear();else locate()}if(v==='Map')setTimeout(()=>map.invalidateSize(),50);if(v==='Lines'||v==='Fav')renderList()}
-function initMap(){map=L.map('map',{zoomControl:false}).setView([-25.44,-49.27],12);let te=0;L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).on('tileerror',()=>{if(!te++)toast('Mapa de fundo indisponível aqui; traçados e paradas funcionam')}).addTo(map);paths=L.featureGroup().addTo(map);markers=L.layerGroup().addTo(map);map.on('zoomend',resizeLineMarkers);setupFbArea()}
+function initMap(){map=L.map('map',{zoomControl:false}).setView([-25.44,-49.27],12);let te=0;L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).on('tileerror',()=>{if(!te++)toast('Mapa de fundo indisponível aqui; traçados e paradas funcionam')}).addTo(map);paths=L.featureGroup().addTo(map);markers=L.layerGroup().addTo(map);map.on('zoomend',resizeLineMarkers);map.on('dragstart zoomstart',fbBairroUserMoved);setupFbArea()}
 // Pesquisa espacial local inspirada na função de raio do ItiBus; sem chamadas externas.
 let fbAreaLayer=null;
 function fbAreaAllowed(){return !!map&&$('vMap').classList.contains('on')&&!$('sheet').classList.contains('on')&&!$('rtBack').classList.contains('on')&&!$('app').classList.contains('navDrive')&&!window.FootixPickingDestination;}
@@ -1681,7 +1688,7 @@ function fbAreaClear(){fbAreaLayer?.clearLayers();$('fbAreaStatus').textContent=
 function fbAreaSync(){const visible=fbAreaAllowed();$('fbAreaControls').hidden=!visible;if(!visible)fbAreaClear();syncLineMapControl();}
 function fbAreaFind(){if(!fbAreaAllowed())return;const center=map.getCenter(),radius=Number($('fbAreaRadius').value);if(![100,250,500].includes(radius))return;fbAreaClear();chkMad();const xy=[center.lat,center.lng],hits=allStops.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lng)).map(s=>({s,d:dist(xy,[s.lat,s.lng])})).filter(x=>x.d<=radius).sort((a,b)=>a.d-b.d);L.circle(xy,{radius,color:'#0d9488',weight:2,fillOpacity:.07,interactive:false}).addTo(fbAreaLayer);for(const {s,d} of hits){stopMarker([s.id,s.name,s.lat,s.lng,'','',s.type],{size:42}).addTo(fbAreaLayer).bindPopup(()=>popHtml(s.id,s.name,Math.round(d)+' m do centro',false,''));}const linesFound=new Set(hits.flatMap(x=>[...x.s.lines]));$('fbAreaStatus').textContent=hits.length?`${hits.length} paradas · ${linesFound.size} linhas · raio de ${radius} m. Toque em uma parada.`:`Nenhuma parada neste raio de ${radius} m. Amplie ou mova o mapa.`;$('fbAreaClear').hidden=false;}
 function setupFbArea(){fbAreaLayer=L.layerGroup().addTo(map);$('fbAreaSearch').onclick=fbAreaFind;$('fbAreaRadius').onchange=()=>{if(!$('fbAreaClear').hidden)fbAreaFind()};$('fbAreaClear').onclick=fbAreaClear;const obs=new MutationObserver(fbAreaSync);for(const id of ['vMap','sheet','rtBack','app'])obs.observe($(id),{attributes:true,attributeFilter:['class']});fbAreaSync();}
-function openLine(c,stop){const l=byCod[c];if(!l)return;mapSection='Lines';cur={l,auto:!stop&&!l.METRO,gpsState:!stop&&!l.METRO?'loading':'manual',day:todayDay(),stop:l.METRO?'':stop||defStop(c),shape:'',dir:'',tab:'h'};if(l.METRO)amepInit(l,stop);go('Map');$('sheet').className='on';$('sheet').style.removeProperty('height');sheetHead();draw(!stop);body();if(l.METRO&&!stop&&cur.amepAuto)amepLocate();else if(cur.auto)autoLoc();if(stop&&!focusLineStop(stop,16,true))fitLineMap()}
+function openLine(c,stop){const l=byCod[c];if(!l)return;fbBairroClear();mapSection='Lines';cur={l,auto:!stop&&!l.METRO,gpsState:!stop&&!l.METRO?'loading':'manual',day:todayDay(),stop:l.METRO?'':stop||defStop(c),shape:'',dir:'',tab:'h',mapFraming:'near'};if(l.METRO)amepInit(l,stop);go('Map');$('sheet').className='on';$('sheet').style.removeProperty('height');sheetHead();draw(false);body();fbBairroInitialFit(cur);if(l.METRO&&!stop&&cur.amepAuto)amepLocate();else if(cur.auto)autoLoc()}
 function sheetLineColors(l){const e=$('sheet'),color=lc(l),rgb=color.slice(1).match(/.{2}/g).map(v=>parseInt(v,16));const lum=a=>a.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0),ratio=(a,b)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05),hex=a=>'#'+a.map(v=>v.toString(16).padStart(2,'0')).join(''),readable=(background,target)=>{const b=lum(background);for(let i=0;i<=100;i++){const x=rgb.map(v=>Math.round(v+(target-v)*i/100));if(ratio(lum(x),b)>=4.5)return hex(x)}return target===0?'#000000':'#ffffff'};e.style.setProperty('--line-color',color);e.style.setProperty('--line-ink',lum(rgb)>.179?'#000000':'#ffffff');e.style.setProperty('--line-readable-light',readable([255,255,255],0));e.style.setProperty('--line-readable-dark',readable([22,32,51],255))}
 function sheetHead(){const l=cur.l;sheetLineColors(l);$('sheet').innerHTML=`<button type="button" class="grip" data-a="big" aria-controls="sb" aria-expanded="${$('sheet').classList.contains('big')}" aria-label="${$('sheet').classList.contains('big')?'Recolher painel e mostrar mapa':'Expandir painel e ocultar mapa'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg><span>${$('sheet').classList.contains('big')?'Mostrar mapa':'Expandir painel'}</span></button><div class="sh"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(l.AMEP_CODE||l.COD)}</span><div class="i"><div class="n">${esc(l.NOME)}</div><div class="m">${labels[ck(l)]||''}${l.METRO?' · AMEP':''}${ck(l)==='MADRUGUEIRO'?' · a partir da meia-noite':''}${l.SOMENTE_CARTAO==='S'?' · só cartão':''}</div></div><button class="star ${fav.has(l.COD)?'on':''}" data-a="fav" data-v="${l.COD}">${fav.has(l.COD)?'★':'☆'}</button><button class="star" data-a="share">⤴</button><button class="star" data-a="close">✕</button></div>${fareMini(l)}<div class="tabs" style=""><button data-a="tab" data-v="h" class="${cur.tab==='h'?'on':''}">🕒 Horários</button><button data-a="tab" data-v="r" class="${cur.tab==='r'?'on':''}">🛣️ Percurso</button></div><div id="sb"></div>`}
 function body(){const sb=$('sb');if(!sb)return;if(cur.l.METRO){sb.innerHTML=metroTab(cur.l);if(cur.tab==='r'&&sb.querySelector('.fb-diagram-near'))requestAnimationFrame(()=>{if(cur?.l.METRO&&cur.tab==='r')centerDiagram(false)});return}sb.innerHTML=cur.tab==='r'?routeTab():cur.tab==='h'?sched():cur.tab==='p'?stopTab():shapeTab();updateLiveLabel();if(cur.tab==='r'&&sb.querySelector('.fb-diagram-near'))requestAnimationFrame(()=>{if(cur?.tab==='r')centerDiagram(false)});const n=sb.querySelector('.nx');sb.scrollTop=sb.querySelector('.arrival')?0:n?n.offsetTop-sb.offsetTop-170:0}
@@ -1695,7 +1702,7 @@ const spC={},calF={};function spdLine(c){if(spC[c])return spC[c];const ix=tripId
 const refC={};function refT(c){if(refC[c])return refC[c];const n={};for(const t of times[c]||[])n[t[3]]=(n[t[3]]||0)+1;const e=Object.entries(n).sort((a,b)=>b[1]-a[1])[0];return refC[c]=e?e[0]:''}
 const fD=d=>d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km';
 function nearStop(c){if(!me)return '';let b='',bd=Infinity;for(const s of stops[c]||[]){if(!Number.isFinite(Number(s[2]))||!Number.isFinite(Number(s[3]))||s[2]==null||s[3]==null)continue;const d=dist(me,[s[2],s[3]]);if(d<bd){bd=d;b=s[0]}}return b}
-function autoLoc(){const target=cur;if(!target||!target.auto||target.l.METRO)return;const request=(target.gpsRequest||0)+1;target.gpsRequest=request;target.gpsState='loading';const active=()=>cur===target&&target.gpsRequest===request&&target.auto&&$('sheet').classList.contains('on');const render=()=>{if(cur===target&&['h','r'].includes(target.tab))body()};const fail=()=>{if(!active())return;target.gpsState=me&&nearStop(target.l.COD)?'cached':'unavailable';target.stop=defStop(target.l.COD);render()};if(!navigator.geolocation){fail();return}navigator.geolocation.getCurrentPosition(p=>{if(!active())return;me=[p.coords.latitude,p.coords.longitude];meAcc=Number.isFinite(p.coords.accuracy)?p.coords.accuracy:Infinity;meAt=p.timestamp||Date.now();const b=nearStop(target.l.COD);target.gpsState=b?'ready':'empty';if(b)target.stop=b;render()},fail,{enableHighAccuracy:true,timeout:12000,maximumAge:15000})}
+function autoLoc(){const target=cur;if(!target||!target.auto||target.l.METRO)return;const request=(target.gpsRequest||0)+1;target.gpsRequest=request;target.gpsState='loading';const active=()=>cur===target&&target.gpsRequest===request&&target.auto&&$('sheet').classList.contains('on');const render=()=>{if(cur===target&&['h','r'].includes(target.tab))body()};const fail=()=>{if(!active())return;target.gpsState=me&&nearStop(target.l.COD)?'cached':'unavailable';target.stop=defStop(target.l.COD);render();if(target.mapFraming==='near')fbBairroInitialFit(target)};if(!navigator.geolocation){fail();return}navigator.geolocation.getCurrentPosition(p=>{if(!active())return;me=[p.coords.latitude,p.coords.longitude];meAcc=Number.isFinite(p.coords.accuracy)?p.coords.accuracy:Infinity;meAt=p.timestamp||Date.now();const b=nearStop(target.l.COD);target.gpsState=b?'ready':'empty';if(b)target.stop=b;render();if(target.mapFraming==='near')fbBairroInitialFit(target)},fail,{enableHighAccuracy:true,timeout:12000,maximumAge:15000})}
 function defStop(c){const near=nearStop(c);if(near)return near;const pin=ls.g('cb-pin:'+c);if(pin&&(stops[c]||[]).some(s=>s[0]===pin))return pin;return refT(c)||(stops[c]||[])[0]?.[0]||''}
 function scheduleGPSStatus(dd){const c=cur.l.COD,pin=ls.g('cb-pin:'+c),d=dd(cur.stop);const message=cur.auto?cur.gpsState==='loading'?'Localizando o ponto mais próximo…':cur.gpsState==='ready'&&d!=null?'Ponto mais próximo de você · '+fD(d):cur.gpsState==='cached'&&d!=null?'Última localização disponível · '+fD(d):cur.gpsState==='empty'?'Esta linha não tem paradas georreferenciadas.':'GPS indisponível. Selecione uma parada ou tente novamente.':d!=null?'Parada selecionada · '+fD(d):'Parada selecionada manualmente';return `<div class="m" role="status" style="margin:6px 0;line-height:1.45">${esc(message)}</div><div class="chips" style="flex-wrap:wrap"><button class="chip" data-a="nearest" ${cur.auto&&cur.gpsState==='loading'?'disabled':''}>📍 Usar ponto mais próximo</button>${pin&&pin!==cur.stop&&(stops[c]||[]).some(s=>s[0]===pin)?'<button class="chip" data-a="savedStop">Abrir ponto fixado</button>':''}</div>`}
 function fc(c,id,day,dir=''){const l=byCod[c],sp=spdLine(c),groups=new Map();for(const g of mdl(c)){if(g.id!==id||(dir&&g.dir!==dir&&!isRing(c)))continue;const k=isRing(c)?'circular':g.dir;const old=groups.get(k);if(!old||g.meters<old.meters)groups.set(k,g)}const best=new Map();for(const g of groups.values()){let mins=Math.max(1,Math.round(g.meters/1000/sp*60+(calF[c]?0:g.hops*.25)));if(c==='502'&&g.o==='104301'&&g.hops===1)mins=2;const ix=tripIdx(c,day);for(const t of times[c]||[]){if(t[2]!==day||t[3]!==g.o)continue;let mm=mins;if(g.nb&&g.tot>50&&!(c==='502'&&g.o==='104301'&&g.hops===1)){const a=ix[g.nb+'|'+t[4]],t0=toMin(t[0]),nx=a&&a.find(x=>x>t0);if(nx&&nx-t0<=90)mm=Math.max(1,Math.round((nx-t0)*g.meters/g.tot))}const hs=window.FootixHistoricalSpeed?.(c,day,toMin(t[0]));if(hs&&!(c==='502'&&g.o==='104301'&&g.hops===1)){const hm=Math.max(1,g.meters/1000/hs*60);mm=Math.max(1,Math.round(mm*.65+hm*.35))}const m=toMin(t[0])+mm,k=g.o+'|'+t[0]+'|'+t[4],q=best.get(k);if(!q||m<q[0])best.set(k,[m,isRing(c)?(/ANTI/i.test(l.NOME)?'sentido anti-horário':'sentido horário'):g.dir,t[0],g.o])}}const seen=new Set();return [...best.values()].sort((a,b)=>a[0]-b[0]).filter(x=>{const k=x[0]+'|'+x[1];if(seen.has(k))return false;seen.add(k);return true})}
@@ -2016,7 +2023,7 @@ function stopTab(){const dirs=[...new Set((stops[cur.l.COD]||[]).map(s=>s[5]))],
 function shapeTab(){const g=Object.keys(shapes[cur.l.COD]||{});return`<div class="m" style="margin-bottom:8px">${g.length} traçados registrados</div><div class="stp" data-a="shape" data-v=""><b>Todos os traçados</b></div>`+g.map(i=>`<div class="stp" data-a="shape" data-v="${i}">${cur.shape===i?'● ':''}Traçado ${esc(i)}</div>`).join('')}
 // Open-line map: add each physical stop once, then fit the union of route geometry and stops.
 function lineMapActive(){return !!(map&&cur&&$('vMap').classList.contains('on')&&$('sheet').classList.contains('on')&&!$('app').classList.contains('navDrive'))}
-function syncLineMapControl(){const b=$('fbLineFit');if(b)b.hidden=!lineMapActive()||$('sheet').classList.contains('big')||!Object.keys(mk).length&&!paths?.getLayers().length}
+function syncLineMapControl(){if(!lineMapActive())fbBairroClear();const b=$('fbLineFit');if(b)b.hidden=!lineMapActive()||$('sheet').classList.contains('big')||!Object.keys(mk).length&&!paths?.getLayers().length}
 function lineMapSpace(){
  const h=map.getSize().y,w=map.getSize().x,sh=$('sheet');
  // The regular panel's CSS height is 56%; during a transition use its destination size.
@@ -2034,8 +2041,158 @@ function resizeLineMarkers(){
  const z=map.getZoom();
  for(const m of Object.values(mk)){if(!m.fbKind||!markers.hasLayer(m))continue;const sz=lineStopSize(m.fbKind,z);if(m.fbSize!==sz){m.setIcon(stopIcon(m.fbKind,sz));m.fbSize=sz}}
 }
+// Initial service-line viewport: center the neighborhood of the selected boarding stop.
+// The official municipal polygon dataset is public, requested once as a whole and cached.
+// No user coordinates are sent to the neighborhood service.
+const FB_BAIRRO_URL='https://geocuritiba.ippuc.org.br/server/rest/services/GeoCuritiba/Publico_GeoCuritiba_MapaCadastral/MapServer/2/query';
+const FB_BAIRRO_CACHE='tixbus-ippuc-bairros-v1',FB_BAIRRO_AGE=7*86400000;
+let fbBairroData=null,fbBairroPending=null,fbBairroRetryAt=0,fbBairroLayer=null,fbBairroAttribution=false,fbBairroApplying=false;
+const FB_BAIRRO_ATTR='Limites de bairros: IPPUC/GeoCuritiba';
+function fbBairroFeatures(data){
+ if(data?.type!=='FeatureCollection'||!Array.isArray(data.features))return null;
+ const result=[];
+ for(const f of data.features){
+  if(!f||!['Polygon','MultiPolygon'].includes(f.geometry?.type)||!Array.isArray(f.geometry.coordinates))continue;
+  const polygons=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity,valid=true;
+  for(const polygon of polygons){
+   if(!Array.isArray(polygon)||!polygon.length){valid=false;break}
+   for(const ring of polygon){
+    if(!Array.isArray(ring)||ring.length<4){valid=false;break}
+    for(const p of ring){
+     if(!Array.isArray(p)||!Number.isFinite(p[0])||!Number.isFinite(p[1])||p[0]<-50||p[0]>-48||p[1]<-26||p[1]>-24){valid=false;break}
+     minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minY=Math.min(minY,p[1]);maxY=Math.max(maxY,p[1]);
+    }
+   }
+  }
+  if(valid&&Number.isFinite(minX)&&maxX>minX&&maxY>minY)result.push({f,polygons,bounds:[minX,minY,maxX,maxY]});
+ }
+ // Avoid treating a partial response as all neighborhoods.
+ return result.length>=70&&result.length<=100?result:null;
+}
+function fbBairroCached(){
+ if(fbBairroData)return fbBairroData;
+ try{
+  const item=JSON.parse(localStorage.getItem(FB_BAIRRO_CACHE)||'null');
+  if(item&&Number.isFinite(item.ts)&&Date.now()-item.ts<=FB_BAIRRO_AGE){
+   const data=fbBairroFeatures(item.data);if(data)fbBairroData=data;
+  }
+ }catch{}
+ return fbBairroData;
+}
+function fbBairroLoad(){
+ const cached=fbBairroCached();if(cached)return Promise.resolve(cached);
+ if(fbBairroPending)return fbBairroPending;
+ if(Date.now()<fbBairroRetryAt)return Promise.resolve(null);
+ const params=new URLSearchParams({where:'1=1',outFields:'codigo,nome',returnGeometry:'true',outSR:'4326',f:'geojson',geometryPrecision:'5',maxAllowableOffset:'0.0001'});
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+ fbBairroPending=fetch(FB_BAIRRO_URL+'?'+params.toString(),{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'})
+ .then(r=>{if(!r.ok)throw Error('Bairros indisponíveis');return r.json()})
+ .then(data=>{
+  const parsed=fbBairroFeatures(data);if(!parsed)throw Error('Limites incompletos');
+  fbBairroData=parsed;
+  try{localStorage.setItem(FB_BAIRRO_CACHE,JSON.stringify({ts:Date.now(),data}))}catch{}
+  return parsed;
+ })
+ .catch(()=>{fbBairroRetryAt=Date.now()+10*60000;return null})
+ .finally(()=>{clearTimeout(timer);fbBairroPending=null});
+ return fbBairroPending;
+}
+function fbBairroInsideRing(x,y,ring){
+ let inside=false;
+ for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const a=ring[j],b=ring[i],dx=b[0]-a[0],dy=b[1]-a[1],px=x-a[0],py=y-a[1],l2=dx*dx+dy*dy;
+  if(l2>0&&Math.abs(dx*py-dy*px)<1e-10&&px*dx+py*dy>=-1e-10&&px*dx+py*dy<=l2+1e-10)return true;
+  if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+ }
+ return inside;
+}
+function fbBairroFind(data,lat,lng){
+ for(const item of data||[]){
+  const [x0,y0,x1,y1]=item.bounds;
+  if(lng<x0||lng>x1||lat<y0||lat>y1)continue;
+  for(const poly of item.polygons)if(fbBairroInsideRing(lng,lat,poly[0])&&!poly.slice(1).some(r=>fbBairroInsideRing(lng,lat,r)))return item;
+ }
+ return null;
+}
+function fbBairroStop(target){
+ const id=target?.l?.METRO?target.amepStop:target?.stop;
+ if(!id)return null;
+ const marker=mk[id],p=marker?.getLatLng();
+ if(p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng))return {id:String(id),lat:p.lat,lng:p.lng};
+ const row=target.l.METRO?amepStopAt(amepSelectTrip(amepRecord(target.l)),id):(stops[target.l.COD]||[]).find(s=>String(s[0])===String(id));
+ if(row&&Number.isFinite(row[2])&&Number.isFinite(row[3]))return {id:String(id),lat:row[2],lng:row[3]};
+ return null;
+}
+function fbBairroClear(){
+ if(fbBairroLayer){fbBairroLayer.remove();fbBairroLayer=null}
+ if(fbBairroAttribution&&map?.attributionControl){map.attributionControl.removeAttribution(FB_BAIRRO_ATTR);fbBairroAttribution=false}
+}
+function fbBairroCancel(mode='manual',clear=false){
+ if(cur){cur.mapFraming=mode;cur.bairroRequest=(cur.bairroRequest||0)+1}
+ if(clear)fbBairroClear();
+}
+function fbBairroUserMoved(){
+ if(!fbBairroApplying&&lineMapActive()&&cur.mapFraming==='near')fbBairroCancel();
+}
+function fbBairroAreaBounds(p,area){
+ if(area){
+  const [x0,y0,x1,y1]=area.bounds;return L.latLngBounds([[y0,x0],[y1,x1]]);
+ }
+ // Outside Curitiba, or when the official service is unavailable, show an
+ // approximate neighborhood-sized view, without drawing a fictitious boundary.
+ const radius=950,latDelta=radius/111195,lngDelta=radius/(111195*Math.cos(p.lat*Math.PI/180));
+ return L.latLngBounds([[p.lat-latDelta,p.lng-lngDelta],[p.lat+latDelta,p.lng+lngDelta]]);
+}
+function fbBairroApply(target,p,area){
+ if(cur!==target||target.mapFraming!=='near'||!lineMapActive()||$('sheet').classList.contains('big'))return false;
+ map.invalidateSize({pan:false,animate:false});
+ const sp=lineMapSpace();if(sp.w<10||sp.visible<10)return false;
+ fbBairroApplying=true;
+ try{
+  fbBairroClear();
+  if(area){
+   fbBairroLayer=L.geoJSON(area.f,{interactive:false,style:{color:'#526c86',weight:2.4,opacity:.9,dashArray:'6 5',fillColor:'#6489ad',fillOpacity:.045}}).addTo(map);
+   fbBairroLayer.bringToBack();
+   if(map.attributionControl){map.attributionControl.addAttribution(FB_BAIRRO_ATTR);fbBairroAttribution=true}
+  }
+  map.closePopup();
+  map.fitBounds(fbBairroAreaBounds(p,area),{paddingTopLeft:[sp.x,sp.y],paddingBottomRight:[sp.x,sp.covered+sp.y],maxZoom:16,animate:false});
+  resizeLineMarkers();syncLineMapControl();
+  target.bairroApplied=area?.f?.properties?.nome||'';
+  return true;
+ }finally{fbBairroApplying=false}
+}
+function fitLineNeighborhood(target=cur){
+ if(!target||target!==cur||target.mapFraming!=='near'||!lineMapActive()||$('sheet').classList.contains('big'))return false;
+ const p=fbBairroStop(target);if(!p)return false;
+ const request=(target.bairroRequest||0)+1;target.bairroRequest=request;
+ const cached=fbBairroCached();
+ const found=fbBairroFind(cached,p.lat,p.lng);
+ const applied=fbBairroApply(target,p,found);
+ // Public municipal dataset is relevant only in Curitiba, not remote AMEP stops.
+ if(!cached&&p.lat>=-25.65&&p.lat<=-25.30&&p.lng>=-49.43&&p.lng<=-49.18){
+  fbBairroLoad().then(data=>{
+   if(cur!==target||target.bairroRequest!==request||target.mapFraming!=='near'||!data)return;
+   const latest=fbBairroStop(target);if(!latest||latest.id!==p.id)return;
+   const area=fbBairroFind(data,p.lat,p.lng);if(area)fbBairroApply(target,p,area);
+  });
+ }
+ return applied;
+}
+function fbBairroInitialFit(target){
+ if(!fitLineNeighborhood(target)){
+  requestAnimationFrame(()=>{
+   if(cur===target&&target.mapFraming==='near'&&!fitLineNeighborhood(target)){
+    setTimeout(()=>{if(cur===target&&target.mapFraming==='near'&&!fitLineNeighborhood(target)&&!fbBairroStop(target))fitLineMap()},150);
+   }
+  });
+ }
+}
+
 function fitLineMap(){
  if(!lineMapActive()||$('sheet').classList.contains('big'))return false;
+ fbBairroCancel('full',true);
  map.invalidateSize({pan:false,animate:false});
  const space=lineMapSpace();if(space.w<10||space.visible<10)return false;
  const bounds=L.latLngBounds([]),route=paths.getBounds();if(route.isValid())bounds.extend(route);
@@ -2046,7 +2203,7 @@ function fitLineMap(){
 }
 function focusLineStop(id,zoom=17,show=true){
  const m=mk[id];if(!m)return false;
- $('sheet').classList.remove('big');map.invalidateSize({pan:false,animate:false});const sp=lineMapSpace();
+ fbBairroCancel('manual',true);$('sheet').classList.remove('big');map.invalidateSize({pan:false,animate:false});const sp=lineMapSpace();
  map.closePopup();map.setView(m.getLatLng(),zoom,{animate:false});if(sp.covered)map.panBy([0,Math.round(sp.covered/2)],{animate:false});
  if(show){const pop=m.getPopup();if(pop){pop.options.maxHeight=Math.max(45,Math.min(175,Math.floor(sp.visible*.48)));pop.options.autoPanPaddingTopLeft=[10,10];pop.options.autoPanPaddingBottomRight=[10,sp.covered+10]}m.openPopup()}
  return true;
@@ -2148,7 +2305,7 @@ go:(v)=>go(v),locate,cfg(){renderCfg();$('cfg').classList.add('on')},cfgx(){$('c
 fav(v){fav.has(v)?fav.delete(v):fav.add(v);ls.s('cb-fav',JSON.stringify([...fav]));toast(fav.has(v)?'Linha favoritada':'Removida dos favoritos');if(cur)sheetHead(),body();renderList()},
 close(){$('sheet').className='';cur=null;go('Lines')},big(){const s=$('sheet');setSheetExpanded(!s.classList.contains('big'))},
 tab(v){if(v==='p'&&!me&&!cur.asked){cur.asked=1;act.locline()}cur.tab=v;if(v==='r'&&(cur.l.METRO||hasLineDiagram(cur.l)))setSheetExpanded(true);sheetHead();body()},diagramVariant(v){if(!cur||cur.tab!=='r'||!hasLineDiagram(cur.l))return;cur.diagramKey=v;body()},diagramScroll(v){const e=$('sb')?.querySelector('.fb-diagram-scroll');if(e)e.scrollBy({left:Number(v)*Math.max(110,e.clientWidth-70),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})},diagramJump(){centerDiagram(true)},day(v){cur.day=v;body();document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))},
-nearest(){if(!cur||cur.l.METRO)return;cur.auto=true;cur.dir='';cur.scheduleChoice='';cur.stop=defStop(cur.l.COD);cur.gpsState='loading';body();draw(false);autoLoc()},savedStop(){const p=ls.g('cb-pin:'+cur.l.COD);if(p)act.sstop(p)},sstop(v,a){cur.stop=v;cur.scheduleChoice=a?.selectedOptions?.[0]?.dataset?.choice||'';let choice='';try{choice=JSON.parse(cur.scheduleChoice||'null')?.[0]||''}catch{}const stop=(stops[cur.l.COD]||[]).find(s=>s[0]===v&&s[5]+'|'+s[7]===choice);cur.dir=stop?.[5]||'';cur.auto=false;cur.gpsState='manual';draw(false);body()},dir(v){cur.dir=v;cur.scheduleChoice='';draw(false);body()},
+nearest(){if(!cur||cur.l.METRO)return;cur.auto=true;cur.dir='';cur.scheduleChoice='';cur.stop=defStop(cur.l.COD);cur.gpsState='loading';cur.mapFraming='near';body();draw(false);fbBairroInitialFit(cur);autoLoc()},savedStop(){const p=ls.g('cb-pin:'+cur.l.COD);if(p)act.sstop(p)},sstop(v,a){cur.stop=v;cur.scheduleChoice=a?.selectedOptions?.[0]?.dataset?.choice||'';let choice='';try{choice=JSON.parse(cur.scheduleChoice||'null')?.[0]||''}catch{}const stop=(stops[cur.l.COD]||[]).find(s=>s[0]===v&&s[5]+'|'+s[7]===choice);cur.dir=stop?.[5]||'';cur.auto=false;cur.gpsState='manual';draw(false);body()},dir(v){cur.dir=v;cur.scheduleChoice='';draw(false);body()},
 shape(v){cur.shape=v;$('sheet').classList.remove('big');draw(true);sheetHead();body()},lineFit(){if(lineMapActive()){setSheetExpanded(false);fitLineMap()}},
 goStop(v){if(!mk[v]&&cur.dir){cur.dir='';draw(false)}focusLineStop(v,17,true)},
 focus(v){focusLineStop(v,17,true)},
@@ -2158,7 +2315,7 @@ async share(){await shareContent(shareTxt())}};
 // Accessible, full-width bottom-sheet handle; supports touch, mouse and pen.
 const scheduleSheet=$('sheet');
 function syncSheetGrip(){const b=scheduleSheet.querySelector('.grip');if(!b)return;const big=scheduleSheet.classList.contains('big');b.setAttribute('aria-expanded',String(big));b.setAttribute('aria-label',big?'Recolher painel e mostrar mapa':'Expandir painel e ocultar mapa');b.querySelector('span').textContent=big?'Mostrar mapa':'Expandir painel'}
-function setSheetExpanded(big){if(!scheduleSheet.classList.contains('on'))return;const wasBig=scheduleSheet.classList.contains('big');scheduleSheet.classList.toggle('big',big);syncSheetGrip();syncLineMapControl();if(wasBig&&!big){const target=cur;setTimeout(()=>{if(cur===target&&lineMapActive()&&!scheduleSheet.classList.contains('big'))fitLineMap()},280)}}
+function setSheetExpanded(big){if(!scheduleSheet.classList.contains('on'))return;const wasBig=scheduleSheet.classList.contains('big');scheduleSheet.classList.toggle('big',big);syncSheetGrip();syncLineMapControl();if(wasBig&&!big){const target=cur;setTimeout(()=>{if(cur===target&&lineMapActive()&&!scheduleSheet.classList.contains('big')){if(target.mapFraming==='near')fbBairroInitialFit(target);else if(target.mapFraming==='full')fitLineMap();else map.invalidateSize({pan:false,animate:false})}},280)}}
 new MutationObserver(syncSheetGrip).observe(scheduleSheet,{attributes:true,attributeFilter:['class']});
 let sheetGesture=null,sheetSkipClickUntil=0;
 scheduleSheet.addEventListener('pointerdown',e=>{const b=e.target.closest('.grip');if(!b||!e.isPrimary||e.button!==0||!scheduleSheet.classList.contains('on'))return;sheetSkipClickUntil=0;sheetGesture={id:e.pointerId,y:e.clientY,height:scheduleSheet.offsetHeight,big:scheduleSheet.classList.contains('big'),drag:false};try{b.setPointerCapture(e.pointerId)}catch(_){}});
@@ -2700,6 +2857,11 @@ function liveBusReportedType(type,reference){
  return null;
 }
 function liveBusIdentity(v,line){
+ // Explicit visual correction for both Inter 2 directions.
+ const code=String(v?.line||line?.COD||'');
+ if(['022','023'].includes(code))return {model:'artic',source:'inter2'};
+ const manual={'516':'micro','560':'micro','528':'artic','545':'artic','515':'common','523':'common'};
+ if(Object.hasOwn(manual,code))return {model:manual[code],source:'pedro'};
  const category=String(line?.CATEGORIA_SERVICO||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
  // Jardineira is explicitly represented as the requested two-deck tourist bus,
  // since its May/2025 PADRON registration does not describe its decks.
@@ -2721,7 +2883,7 @@ function liveBusModel(type,line,id,code){
 }
 function liveBusModelTitle(v,line){
  const {model,source}=liveBusIdentity(v,line);
- const note={gps:'tipo informado pelo GPS',operator:'referência da operadora · maio/2025',line:'referência da linha · maio/2025',indicative:'modelo indicativo · mais de um tipo registrado',category:'modelo genérico',tourism:'representação de dois andares'};
+ const note={gps:'tipo informado pelo GPS',operator:'referência da operadora · maio/2025',line:'referência da linha · maio/2025',indicative:'modelo indicativo · mais de um tipo registrado',category:'modelo genérico',tourism:'representação de dois andares',inter2:'representação articulada do Inter 2',pedro:'modelo indicado por Pedro'};
  return (LIVE_BUS_NAMES[model]||'Ônibus')+' · '+note[source];
 }
 const liveBusSprites=new Map(),liveBusMarkers=new Map();
