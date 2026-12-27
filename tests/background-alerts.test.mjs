@@ -25,6 +25,6 @@ const send=(eta,expires)=>listeners.push({data:{json:()=>({code:'502',stopId:'12
 send(now+180000,now+20000);assert.equal(notices.length,1);
 send(now-1000,now+20000);send(now+180000,now-1000);assert.equal(notices.length,1);
 const ui=fs.readFileSync(new URL('../passenger-ui.js',import.meta.url),'utf8');
-assert.match(ui,/Com GPS · URBS/);assert.match(ui,/Sem GPS · tabela/);assert.match(ui,/\.tix-arrival-source/);
+assert.match(ui,/Com GPS · URBS/);assert.match(ui,/Tabela URBS · GPS ativo, chegada não confirmada/);assert.match(ui,/\.tix-arrival-source/);
 assert.match(ui,/fitLineNames/);assert.match(ui,/Math\.max\(Math\.min\(12,base\)/);
 console.log('Background ETA: future upstream GPS, endpoint allowlist, expired push rejection, and UI source labels OK.');

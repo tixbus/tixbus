@@ -156,7 +156,9 @@
    const header=qs('.up',card),time=qs('strong',card);
    if(!header||!time)continue;
    const gps=card.id==='urbsGpsPanel';
-   const label=gps?'Com GPS · URBS':'Sem GPS · tabela '+(cur?.l.METRO?'AMEP':'URBS');
+   const status=cur?.l.METRO?'metro':cur?.day!==todayDay(cur?.l.COD)?'other-day':window.TixBusGpsArrivalStatus?.(cur.l.COD);
+   const labels={active:'Tabela URBS · GPS ativo, chegada não confirmada',waiting:'Tabela URBS · GPS ativo, aguardando movimento',loading:'Tabela URBS · consultando GPS','no-vehicle':'Tabela URBS · sem veículos no GPS',unavailable:'Tabela URBS · GPS indisponível','other-day':'Tabela URBS · dia selecionado',metro:'Tabela AMEP · sem GPS de veículos'};
+   const label=gps?'Com GPS · URBS':(labels[status]||'Tabela URBS');
    let source=qs('.tix-arrival-source',card);
    if(!source){source=document.createElement('div');source.className='tix-arrival-source';time.insertAdjacentElement('afterend',source)}
    text(source,label);
