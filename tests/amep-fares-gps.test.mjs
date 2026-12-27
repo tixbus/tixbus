@@ -10,6 +10,12 @@ vm.runInContext(chunk('const AMEP_FARES_2026=', 'function fareMini(')+chunk('fun
 const q=context.api;const f=c=>Array.from(q.amepFareData({COD:c})||[]);
 assert.deepEqual(f('206'),[600,590,613]);assert.deepEqual(f('G11'),[750,650,767]);assert.deepEqual(f('P31'),[550,525,562]);assert.deepEqual(f('P32'),[700,650,716]);assert.deepEqual(f('R99'),[0,0,0]);assert.deepEqual(f('UNKNOWN'),[]);
 assert.match(q.amepFareHtml({COD:'G11'},true),/R\$ 7,67/);assert.match(q.amepFareHtml({COD:'R99'},true),/Gratuita/);assert.match(q.amepFareHtml({COD:'UNKNOWN'}),/não confirmada/);
+const metro=q.amepFareHtml({COD:'206'},true);
+assert.match(metro,/Tarifa \(dinheiro\):<\/span><span>R\$ 6,00/);
+assert.match(metro,/Cartões de Crédito\/Débito:<\/span><span>R\$ 6,13/);
+assert.match(metro,/Metrocard:<\/span><span>R\$ 5,90/);
+for(const brand of ['Elo','Mastercard','Visa'])assert.match(metro,new RegExp('aria-label="'+brand+'"'));
+assert.doesNotMatch(metro,/Carteira Google|Integração temporal Metrocard/);
 const t=n=>new Date(n).toISOString(),v={line:'502',id:'bus',lat:base-.048,lon,timestamp:t(now-10000),previous:{lat:base-.052,lon,timestamp:t(now-70000)}};
 assert.equal(q.predict('502','stop','Centro',[v],now,'',false).length,0,'alert distance threshold stays strict');
 assert.equal(q.predict('502','stop','Centro',[v],now,'',true).length,1,'display may use confirmed GPS outside alert distance');
