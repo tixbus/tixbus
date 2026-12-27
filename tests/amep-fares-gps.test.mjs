@@ -44,7 +44,7 @@ for(const code of ['502','602','203','500','250','022','350','206']){
  assert(q.noPay(actual[code]),code+' must be prepaid at the tube/terminal');
  for(const detail of [false,true]){
   const info=q.fareMini(actual[code],false,detail);
-  assert.match(info,/Pagamento no terminal\/tubo · sem cobrança a bordo/);
+  assert.match(info,/Pagamento no terminal\/tubo</);
   assert.match(info,/R\$ 6,00/);
   assert.doesNotMatch(info,/payment-logos|fare-cash-icon|Cartões de Crédito/);
  }
