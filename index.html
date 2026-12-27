@@ -2471,7 +2471,15 @@ const RT={from:{me:1},to:null,edit:null,res:[],opts:[],layer:null};
 let CL=null;
 const nz=x=>String(x).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const fare=()=>{const d=serviceDay();return d.regular==='3'||d.holiday?3:6},money=v=>'R$ '+v.toFixed(2).replace('.',',');
-const WK=1.3/80,wmin=m=>Math.max(1,Math.round(m*WK)),pt=x=>x.me?me:[x.lat,x.lng];
+const WK=1.3/80,wmin=m=>Math.max(1,Math.ceil(m*WK)),pt=x=>x.me?me:[x.lat,x.lng];
+// Rank door-to-door arrival first. Prefer rapid transit only in the same
+// displayed minute; fare and number of transfers are secondary criteria.
+function routeRapid(l){let score=0;while(l&&!l.origin){const category=byCod[l.pat.c]?.CATEGORIA_SERVICO;const weight=category==='EXPRESSO'||category==='LIGEIRÃO'?2:category==='LINHA DIRETA'?1:0;score=Math.max(score,weight);l=l.prev}return score}
+function routeCompare(a,b){return Math.ceil(a.tot)-Math.ceil(b.tot)||routeRapid(b.l)-routeRapid(a.l)||a.n-b.n||a.paid-b.paid||a.tot-b.tot||firstDeparture(a.l)-firstDeparture(b.l)}
+function routeUsesLine(l,code){while(l&&!l.origin){if(l.pat.c===code)return true;l=l.prev}return false}
+function routeTransferGap(a,b){const gap=dist([a[2],a[3]],[b[2],b[3]]),free=freeRouteTransfer(a,b);return Number.isFinite(gap)&&gap<=(free?500:110)?{gap,free}:null}
+function routeBoardWalk(gap,origin,free=false){return wmin(gap)+(origin?1:free?2:3)}
+function routeValidLeg(p,b,a){return b<a&&p.v[b][0]!==p.v[a][0]}
 function build(){
  const speedBucket=TixBusCalendar.clock().date+'|'+TixBusCalendar.revision()+'|'+Math.floor(nowMin()/60),night=madOn()||nowMin()>=1320;if(CL&&CL.mad===night&&CL.speedBucket===speedBucket)return CL;
  const P=night?transferStops:allStops,n=P.length,par=Array.from({length:n},(_,i)=>i),
@@ -2525,7 +2533,8 @@ function routeDepartures(p,pos,day){
  if(anchor>=0){const aid=p.v[anchor][0],pred=fc(p.c,id,day,p.dir).filter(x=>x[3]===aid);out=pred.map(x=>({m:x[0],estimated:true}));
  // No prediction for this particular pattern: project from its own preceding timed stop.
  if(!out.length)out=rows.filter(t=>t[3]===aid).map(t=>({m:toMin(t[0])+Math.max(1,Math.round(p.cum[pos]-p.cum[anchor])),estimated:true}));}}
- if(!out.length){out=fc(p.c,id,day,p.dir).map(x=>({m:x[0],estimated:true}))}out.sort((a,b)=>a.m-b.m);routeDepartureCache.set(key,out);return out;
+ // Do not borrow an estimated departure from an unrelated pattern or direction.
+ out.sort((a,b)=>a.m-b.m);routeDepartureCache.set(key,out);return out;
 }
 function routeNext(p,pos,ready,day,start){
  const target=start+ready;let best=null;
@@ -2543,25 +2552,32 @@ function raptor(O,D,A,B,start=nowMin(),day=todayDay(),radiusA=800,radiusB=800){
   const cur=new Map();
   for(const [pi,p0] of mark){const p=CL.pats[pi],boards=new Map();
    for(let pos=p0;pos<p.cl.length;pos++){const c=p.cl[pos],stop=p.v[pos];
-    for(const bd of boards.values()){if(pos<=bd.pos)continue;const ride=Math.max(1,p.cum[pos]-p.cum[bd.pos]),arr=bd.cost+ride,l={cost:arr,paid:bd.paid,pat:p,bpos:bd.pos,apos:pos,prev:bd.prev,depart:bd.depart,wait:bd.wait,walk:bd.walk,estimated:bd.estimated,ride,atype:stop[6]};
+    for(const bd of boards.values()){if(!routeValidLeg(p,bd.pos,pos))continue;const ride=Math.max(1,p.cum[pos]-p.cum[bd.pos]),arr=bd.cost+ride,l={cost:arr,paid:bd.paid,pat:p,bpos:bd.pos,apos:pos,prev:bd.prev,depart:bd.depart,wait:bd.wait,walk:bd.walk,estimated:bd.estimated,ride,atype:stop[6]};
      const bucket=cur.get(c)||cur.set(c,new Map()).get(c),key=bd.paid+'|'+stop[0];if(arr<(bucket.get(key)?.cost??Infinity))bucket.set(key,l);
      if(D.has(c)&&dist(B,[stop[2],stop[3]])<=radiusB){const walkMin=wmin(dist(B,[stop[2],stop[3]]));out.push({n:k,paid:bd.paid,tot:arr+walkMin,l,d:{walkMin}})} }
-    for(const pl of prev.get(c)||[]){if(!pl.origin&&(pl.pat.c===p.c||!mixedMadTransfer(pl.pat.c,p.c,start+pl.cost)))continue;const paid=pl.origin?1:pl.paid+(freeRouteTransfer(pl.pat.v[pl.apos],stop)?0:1);
-    if(pl.origin&&dist(A,[stop[2],stop[3]])>radiusA)continue;const prevStop=pl.origin?A:[pl.pat.v[pl.apos][2],pl.pat.v[pl.apos][3]],walk=wmin(dist(prevStop,[stop[2],stop[3]])),ready=(pl.origin?0:pl.cost)+walk+(pl.origin?0:1),dep=routeNext(p,pos,ready,day,start);if(!dep||!pl.origin&&isMad(pl.pat.c)!==isMad(p.c)&&dep.m-(start+pl.cost)>90)continue;
-    const bc=dep.m-start,bd=boards.get(paid),cc=bd?bd.cost+Math.max(1,p.cum[pos]-p.cum[bd.pos]):Infinity;if(bc<cc-.01)boards.set(paid,{paid,cost:bc,pos,prev:pl,depart:dep.m,wait:Math.max(0,bc-ready),walk,estimated:dep.estimated});}
+    for(const pl of prev.get(c)||[]){if(!pl.origin&&(routeUsesLine(pl,p.c)||!mixedMadTransfer(pl.pat.c,p.c,start+pl.cost)))continue;
+    const transfer=pl.origin?null:routeTransferGap(pl.pat.v[pl.apos],stop);if(!pl.origin&&!transfer)continue;
+    const paid=pl.origin?1:pl.paid+(transfer.free?0:1);
+    const gap=pl.origin?dist(A,[stop[2],stop[3]]):transfer.gap;if(pl.origin&&gap>radiusA)continue;
+    const walk=wmin(gap),ready=(pl.origin?0:pl.cost)+routeBoardWalk(gap,pl.origin,transfer?.free),dep=routeNext(p,pos,ready,day,start);if(!dep||!pl.origin&&isMad(pl.pat.c)!==isMad(p.c)&&dep.m-(start+pl.cost)>90)continue;
+    const bc=dep.m-start,bd=boards.get(paid),cc=bd?bd.cost+Math.max(1,p.cum[pos]-p.cum[bd.pos]):Infinity;if(bc<cc-.01)boards.set(paid,{paid,cost:bc,pos,prev:pl,depart:dep.m,wait:Math.max(0,bc-(pl.origin?0:pl.cost)-walk),walk,estimated:dep.estimated});}
    }}
   prev=new Map([...cur].map(([c,m])=>[c,[...m.values()]]));
  }
  // Evaluate every accessible direct line independently using exact boarding and alighting coordinates.
- for(const p of CL.pats){let best=null;for(let j=0;j<p.v.length;j++){const stop=p.v[j],dm=dist(A,[stop[2],stop[3]]);if(dm<=radiusA){const walk=wmin(dm),dep=routeNext(p,j,walk,day,start);if(dep){const cost=dep.m-start;const candidate={pos:j,cost,walk,dep};if(!best||cost-p.cum[j]<best.cost-p.cum[best.pos])best=candidate}}if(!best||best.pos>=j)continue;const end=dist(B,[stop[2],stop[3]]);if(end>radiusB)continue;const ride=Math.max(1,p.cum[j]-p.cum[best.pos]),arr=best.cost+ride,walkMin=wmin(end);out.push({n:1,paid:1,tot:arr+walkMin,l:{cost:arr,paid:1,pat:p,bpos:best.pos,apos:j,prev:{origin:true},depart:best.dep.m,wait:Math.max(0,best.cost-best.walk),walk:best.walk,estimated:best.dep.estimated,ride},d:{walkMin}})}}
- const cmp=(a,b)=>a.paid-b.paid||firstDeparture(a.l)-firstDeparture(b.l)||a.tot-b.tot||a.n-b.n;out.sort(cmp);const seen=new Set();const unique=out.filter(o=>{let l=o.l,seq=[];while(l&&!l.origin){seq.unshift(l.pat.c);l=l.prev}const key=o.paid+'|'+seq.join('|');if(seen.has(key))return false;seen.add(key);return true});const result=unique.slice(0,6),fast=out.reduce((a,b)=>!a||b.tot<a.tot?b:a,null);if(fast&&!result.includes(fast)){result[result.length-1]=fast;result.sort(cmp)}return result;
+ for(const p of CL.pats){let best=null;for(let j=0;j<p.v.length;j++){const stop=p.v[j],dm=dist(A,[stop[2],stop[3]]);if(dm<=radiusA){const walk=wmin(dm),dep=routeNext(p,j,routeBoardWalk(dm,true),day,start);if(dep){const cost=dep.m-start;const candidate={pos:j,cost,walk,dep};if(!best||cost-p.cum[j]<best.cost-p.cum[best.pos])best=candidate}}if(!best||!routeValidLeg(p,best.pos,j))continue;const end=dist(B,[stop[2],stop[3]]);if(end>radiusB)continue;const ride=Math.max(1,p.cum[j]-p.cum[best.pos]),arr=best.cost+ride,walkMin=wmin(end);out.push({n:1,paid:1,tot:arr+walkMin,l:{cost:arr,paid:1,pat:p,bpos:best.pos,apos:j,prev:{origin:true},depart:best.dep.m,wait:Math.max(0,best.cost-best.walk),walk:best.walk,estimated:best.dep.estimated,ride},d:{walkMin}})}}
+ out.sort(routeCompare);
+ const seen=new Set(),unique=[];for(const o of out){if(!Number.isFinite(o.tot)||o.tot<1)continue;let l=o.l,seq=[];while(l&&!l.origin){seq.unshift(l.pat.c);l=l.prev}const key=seq.join('|');if(seen.has(key))continue;seen.add(key);unique.push(o)}
+ if(!unique.length)return [];const fastest=unique[0].tot;
+ // Keep useful alternatives rather than routes with excessive detours or waiting.
+ return unique.filter(o=>o.tot<=fastest+Math.max(12,Math.min(30,fastest*.35))).slice(0,6);
 }
 function firstDeparture(l){while(l?.prev&&!l.prev.origin)l=l.prev;return l?.depart??Infinity}
 function rec(o,A,B){const legs=[];let l=o.l;while(l&&!l.origin){legs.unshift({p:l.pat,b:l.bpos,a:l.apos,board:l.pat.v[l.bpos],alight:l.pat.v[l.apos],min:l.ride,depart:l.depart,wait:l.wait,walk:l.walk,estimated:l.estimated});l=l.prev}
  let paid=1;legs.forEach((g,i)=>{if(i){const f=freeRouteTransfer(legs[i-1].alight,g.board);g.free=f;g.gap=dist([legs[i-1].alight[2],legs[i-1].alight[3]],[g.board[2],g.board[3]]);if(!f)paid++}});
  return {legs,paid,w1:dist(A,[legs[0].board[2],legs[0].board[3]]),w2:dist(B,[legs.at(-1).alight[2],legs.at(-1).alight[3]]),tot:o.tot,start:nowMin()}}
 const sn=s=>esc(displayStopName(s[1]));
-function optHtml(r,i){const ni=r.legs.length-1,tag=i===0?(r.paid===1?'Primeiro ônibus · 1 passagem':'Primeiro ônibus entre as opções de menor custo'):r.tot===Math.min(...RT.opts.map(x=>x.tot))?'Mais rápida entre as opções':'',lab=ni===0?'Direto':ni+(ni>1?' integrações':' integração');
+function optHtml(r,i){const ni=r.legs.length-1,tag=i===0?'Mais rápida · tempo total':'',lab=ni===0?'Direto':ni+(ni>1?' integrações':' integração');
  let h=`<div class="rt-opt"><div class="rt-oh"><b>${Math.round(r.tot)} min</b><span>${lab} · ${r.paid} ${r.paid===1?'passagem':'passagens'} · chegada ~${fmt((r.start+Math.ceil(r.tot))%1440)}</span>${tag?`<em>${tag}</em>`:''}<span class="rt-fare">${money(r.paid*fare())}</span></div>`;
  h+=`<div class="rt-st">🚶 Caminhe ${fD(r.w1)} (${wmin(r.w1)} min) até <b>${sn(r.legs[0].board)}</b></div>`;
  r.legs.forEach((g,j)=>{const l=byCod[g.p.c],col=lc(l);
@@ -2667,15 +2683,16 @@ function go2(forceBus=false){
  const w=shouldSuggestWalk(direct)?(sameWalk(walkOption,A,B)?walkOption:{A:[...A],B:[...B],direct,path:null,loading:false}):null;walkOption=w;if(w)w.loading=false;
  RT.out=(w?walkOptionHtml(w,false):'')+'<p class=m>Calculando opções de ônibus…</p>';render();
  setTimeout(()=>{if(!valid())return;try{build();
- const radiusA=near(A).length?800:near(A,1600).length?1600:2500,radiusB=near(B).length?800:near(B,1600).length?1600:2500;
+ // Include nearby rapid-transit alternatives even if a conventional stop is closer.
+ const radiusA=near(A,1600).length?1600:2500,radiusB=near(B,1600).length?1600:2500;
  const O=new Map(near(A,radiusA).map(([c,x])=>[c,{origin:true,cost:wmin(x.d),walkM:x.d,sid:x.sid}])),D=new Map(near(B,radiusB).map(([c,x])=>[c,{walkMin:wmin(x.d),walkM:x.d}]));
  let h='';
  if(!O.size)h='<p class=m>Origem localizada, mas não há paradas acessíveis em até 2,5 km. Confira o mapa.</p>';
  else if(!D.size)h='<p class=m>Destino localizado, mas não há paradas acessíveis em até 2,5 km. Confira o mapa.</p>';
  else {const res=raptor(O,D,A,B,nowMin(),todayDay(),radiusA,radiusB);RT.opts=res.map(o=>rec(o,A,B));
- h=RT.opts.length?RT.opts.map(optHtml).join('')+`<p class=m>Tarifa estimada: ${money(fare())} por passagem paga. O tempo inclui caminhada, espera, viagem e integração. Integrações sem nova tarifa são estimadas no mesmo local integrado. Horários podem variar; recalcule antes de sair.</p>`:'<p class=m>Não achei rota com até 2 integrações. Tente outro ponto de origem ou destino.</p>'}
+ h=RT.opts.length?RT.opts.map(optHtml).join('')+`<p class=m>Tarifa estimada: ${money(fare())} por passagem paga. O tempo total estimado inclui caminhada, espera, viagem e margem de conexão. Integrações sem nova tarifa são estimadas no mesmo local integrado. Horários podem variar; recalcule antes de sair.</p>`:'<p class=m>Não encontramos uma combinação de ônibus com os horários disponíveis. Confira os endereços ou tente outra hora.</p>'}
  const mo=amepPlan(A,B),mh=amepPlanHtml(A,B,mo);if(mh&&!RT.opts.length)h='';
- const metroFirst=mo.length&&mo[0].total<Math.min(...RT.opts.map(o=>o.tot));
+ const metroFirst=mo.length&&mo[0].total<Math.min(...RT.opts.map(o=>o.tot));if(metroFirst)h=h.replace('Mais rápida · tempo total','Mais rápida · URBS');
  RT.out=(w?walkOptionHtml(w,false):'')+(metroFirst?mh+h:h+mh);
  }catch(e){RT.out='<p class=m>Erro ao calcular a rota.</p>';console.error(e)}
  if(valid()&&$('vRoute').classList.contains('on')&&!RT.edit)render()},30)
