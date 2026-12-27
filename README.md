@@ -34,3 +34,7 @@ A linha 206 Barreirinha / São José é um único serviço confirmado nas duas b
 O botão de aparência no cabeçalho abre as opções Sistema, Claro, Escuro e Full Black (AMOLED). A escolha fica salva no dispositivo. Sistema usa Full Black quando a preferência do sistema é escura, e Claro caso contrário. Preferências Claro/Escuro já salvas continuam válidas. O modo Full Black usa fundo preto absoluto e cartões em cinza quase preto, preservando as cores das linhas, os mapas e a navegação.
 
 Teste: `node tests/theme.test.mjs`.
+
+O modo Escuro e Full Black também usam a marca monocromática no cabeçalho e no ícone da aba do navegador. O modo Claro conserva a marca original. O modo Sistema acompanha a preferência do dispositivo. O ícone de instalação (manifesto e tela inicial do sistema) continua original, pois é gerenciado pelo sistema operacional.
+
+Teste da marca: `node tests/theme-branding.test.mjs`.

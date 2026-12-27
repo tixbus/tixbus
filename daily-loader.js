@@ -1,3 +1,34 @@
+/* Theme branding is independent of daily transit data. The existing header
+   selects the light/dark logo via data-theme; follow the same state for favicons. */
+(()=>{
+ 'use strict';
+ const root=document.documentElement;
+ const darkLogo=document.querySelector('.logo.logo-dark');
+ const logoImage=darkLogo?.querySelector('img');
+ if(logoImage){
+  logoImage.src='./icon-dark-192.png';
+  logoImage.style.transform='none';
+  darkLogo.style.background='transparent';
+ }
+ const darkIcons={
+  './favicon-32.png':'./favicon-dark-32.png',
+  './icon-192.png':'./icon-dark-192.png',
+  './icon.png':'./icon-dark.png'
+ };
+ const icons=Array.from(document.querySelectorAll('link[rel="icon"]'))
+  .map(link=>({link,light:link.getAttribute('href')}))
+  .filter(({light})=>Object.hasOwn(darkIcons,light));
+ const sync=()=>{
+  const dark=root.dataset.theme==='dark';
+  for(const {link,light} of icons){
+   const href=dark?darkIcons[light]:light;
+   if(link.getAttribute('href')!==href)link.setAttribute('href',href);
+  }
+ };
+ sync();
+ new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['data-theme']});
+})();
+
 /* TIXBUS daily static data. The server downloads from URBS once per day; the
    browser only reads the server's snapshot and keeps a last validated patch. */
 (()=>{
