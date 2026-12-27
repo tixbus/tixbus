@@ -13,7 +13,8 @@ assert.match(q.amepFareHtml({COD:'G11'},true),/R\$ 7,67/);assert.match(q.amepFar
 const metro=q.amepFareHtml({COD:'206'},true);
 assert.match(metro,/Tarifa \(dinheiro\):<\/span><span>R\$ 6,00/);
 assert.match(metro,/Cartões de Crédito\/Débito:<\/span><span>R\$ 6,13/);
-assert.match(metro,/Metrocard:<\/span><span>R\$ 5,90/);
+assert.match(metro,/metrocard-logo\.png[^>]*><span>R\$ 5,90/);
+assert.doesNotMatch(metro,/<span>Metrocard:<\/span>/);
 for(const brand of ['Elo','Mastercard','Visa'])assert.match(metro,new RegExp('aria-label="'+brand+'"'));
 assert.doesNotMatch(metro,/Carteira Google|Integração temporal Metrocard/);
 assert.match(metro,/metrocard-logo\.png/);
