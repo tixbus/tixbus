@@ -3,9 +3,29 @@ const TABLES=['routes.txt','stops.txt','calendar.txt','calendar_dates.txt','trip
 const norm=v=>String(v??'').trim(),canon=v=>{v=norm(v).toUpperCase();return /^\d{1,3}$/.test(v)?v.padStart(3,'0'):v};
 const COLS=['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
 const date8=d=>d.toISOString().slice(0,10).replaceAll('-','');
-function representativeDays(date){
- const start=new Date(date+'T12:00:00Z'),out={};
- for(let i=0;i<8;i++){const d=new Date(start);d.setUTCDate(d.getUTCDate()+i);const n=d.getUTCDay(),k=n===0?'3':n===6?'2':'1';if(!out[k])out[k]={date:date8(d),weekday:COLS[(n+6)%7]}}
+// Never use a holiday / one-off service as the permanent weekday template.
+export function representativeDays(date,cal,exc,official={}){
+ const start=new Date(date+'T12:00:00Z'),out={},exceptionDates=new Set(exc.map(e=>e.date));
+ if(cal.length){
+  for(let i=0;i<35;i++){
+   const d=new Date(start);d.setUTCDate(d.getUTCDate()+i);
+   const n=d.getUTCDay(),k=n===0?'3':n===6?'2':'1',iso=d.toISOString().slice(0,10),key=date8(d),weekday=COLS[(n+6)%7];
+   if(out[k]||official[iso]||exceptionDates.has(key)||!cal.some(c=>c.start_date<=key&&key<=c.end_date&&c[weekday]==='1'))continue;
+   out[k]={date:key,weekday};
+  }
+ }else{
+  // Some GTFS feeds use only calendar_dates. Require a service set that repeats
+  // on at least two ordinary matching days before replacing a reusable table.
+  const dates=new Map(),groups={};
+  for(const e of exc){if(e.exception_type!=='1')continue;(dates.get(e.date)||dates.set(e.date,new Set()).get(e.date)).add(e.service_id)}
+  for(let i=0;i<35;i++){
+   const d=new Date(start);d.setUTCDate(d.getUTCDate()+i);const n=d.getUTCDay(),k=n===0?'3':n===6?'2':'1',iso=d.toISOString().slice(0,10),key=date8(d),ids=dates.get(key);
+   if(official[iso]||!ids?.size)continue;
+   const signature=JSON.stringify([...ids].sort()),m=groups[k]??=new Map(),v=m.get(signature)||{count:0,info:{date:key,weekday:COLS[(n+6)%7]}};
+   v.count++;m.set(signature,v);
+  }
+  for(const [k,m] of Object.entries(groups)){const ranked=[...m.values()].sort((a,b)=>b.count-a.count);if(ranked[0].count>=2&&(!ranked[1]||ranked[0].count>ranked[1].count))out[k]=ranked[0].info}
+ }
  return out;
 }
 async function table(z,name,required,optional=false){
@@ -17,13 +37,13 @@ async function table(z,name,required,optional=false){
 function matchDist(a,b){return Math.hypot((a[0]-b[0])*111000,(a[1]-b[1])*100000)}
 function point(lat,lon){lat=Number(lat);lon=Number(lon);return Number.isFinite(lat)&&Number.isFinite(lon)&&lat>-25.95&&lat<-25.05&&lon>-49.85&&lon<-48.85?[lat,lon]:null}
 function time(v){const m=norm(v).match(/^(\d{1,2}):([0-5]\d)(?::[0-5]\d)?$/);return m&&+m[1]<48?m[1].padStart(2,'0')+':'+m[2]:null}
-export async function buildPatch(bytes,base,date){
+export async function buildPatch(bytes,base,date,official={}){
  const z=zipEntries(bytes),[lines,shapes,stops,times]=base,known=new Map(lines.filter(l=>!l.METRO).map(l=>[l.COD,l]));
  const rs=await table(z,'routes.txt',['route_id']),ss=await table(z,'stops.txt',['stop_id','stop_lat','stop_lon','stop_name']),cal=await table(z,'calendar.txt',['service_id','start_date','end_date',...COLS],true),exc=await table(z,'calendar_dates.txt',['service_id','date','exception_type'],true),ts=await table(z,'trips.txt',['route_id','trip_id','service_id']);
  const route=new Map(rs.map(r=>[r.route_id,canon(r.route_short_name||r.route_id)])),stop=new Map(),coords=new Map(),amb=new Set();
  const validPts=new Set(Object.values(stops).flatMap(v=>v.map(s=>s[0])));
  for(const s of ss){const code=norm(s.stop_code||s.stop_id);if(!code)continue;const p=point(s.stop_lat,s.stop_lon);if(!p)continue;stop.set(s.stop_id,code);if(coords.has(code)&&matchDist(coords.get(code),p)>8)amb.add(code);else if(!coords.has(code))coords.set(code,p)}
- const days=representativeDays(date),services=new Map();
+ const days=representativeDays(date,cal,exc,official),services=new Map();
  for(const c of cal){const set=services.get(c.service_id)||new Set();for(const [day,info] of Object.entries(days))if(c.start_date<=info.date&&info.date<=c.end_date&&c[info.weekday]==='1')set.add(day);services.set(c.service_id,set)}
  for(const e of exc){const set=services.get(e.service_id)||new Set();for(const [day,info] of Object.entries(days))if(e.date===info.date){if(e.exception_type==='1')set.add(day);else if(e.exception_type==='2')set.delete(day)}services.set(e.service_id,set)}
  if(![...services.values()].some(s=>s.size))throw Error('calendar_inactive');
@@ -101,7 +121,7 @@ if(typeof self!=='undefined'&&typeof self.postMessage==='function')self.onmessag
   if(bytes.length>30*1024*1024)throw Error('archive_size');
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
   if(hash!==data.version)throw Error('archive_hash');
-  const patch=await buildPatch(bytes,data.base,data.date);
+  const patch=await buildPatch(bytes,data.base,data.date,data.official);
   self.postMessage({ok:true,patch});
  }catch(e){self.postMessage({ok:false,status:String(e?.message||'invalid_dataset').slice(0,80)})}
 };

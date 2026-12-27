@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "dates": {
+    "2026-12-24": {"day":"2","label":"Véspera de Natal","lines":{"979":"1"},"source":"https://www.urbs.curitiba.pr.gov.br/portal/saiba-como-vao-funcionar-os-servicos-da-urbs-durante-o-periodo-de-natal-e-ano-novo/","published":"2026-12-18"},
+    "2026-12-25": {"day":"3","label":"Natal","holiday":true,"source":"https://www.urbs.curitiba.pr.gov.br/portal/saiba-como-vao-funcionar-os-servicos-da-urbs-durante-o-periodo-de-natal-e-ano-novo/","published":"2026-12-18"},
+    "2026-12-31": {"day":"2","label":"Véspera de Ano Novo","lines":{"979":"1"},"source":"https://www.curitiba.pr.gov.br/noticias/saiba-como-vao-funcionar-os-servicos-da-prefeitura-de-curitiba-no-natal-e-ano-novo/86452","published":"2026-12-18"},
+    "2027-01-01": {"day":"3","label":"Confraternização Universal","holiday":true,"source":"https://www.urbs.curitiba.pr.gov.br/portal/saiba-como-vao-funcionar-os-servicos-da-urbs-durante-o-periodo-de-natal-e-ano-novo/","published":"2026-12-18"}
+  }
+}
