@@ -6,7 +6,7 @@
  const darkLogo=document.querySelector('.logo.logo-dark');
  const logoImage=darkLogo?.querySelector('img');
  if(logoImage){
-  logoImage.src='./icon-dark-192.png';
+  logoImage.src='./header-logo-dark.png';
   logoImage.style.transform='none';
   darkLogo.style.background='transparent';
  }
