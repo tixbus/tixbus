@@ -2943,13 +2943,43 @@ const dayHour=ms=>Number(new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_
 const coords=v=>[v.lat,v.lon], kmh=(m,ms)=>m/ms*3600;
 const timeFmt=ms=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(ms);
 function project(p,shape){let best=null,along=0;const k=111320*Math.cos(p[0]*Math.PI/180);for(let i=1;i<shape.length;i++){const a=shape[i-1],b=shape[i],x=(b[1]-a[1])*k,y=(b[0]-a[0])*110540,px=(p[1]-a[1])*k,py=(p[0]-a[0])*110540,len=Math.hypot(x,y);if(!len)continue;const t=Math.max(0,Math.min(1,(x*px+y*py)/(len*len))),off=Math.hypot(px-t*x,py-t*y);if(!best||off<best.off)best={off,pos:along+t*len};along+=len;}return best;}
+// A circular route can contain the same road at multiple positions. Keep
+// plausible local projections and reject impossible jumps between rotations.
+function gpsRouteProjections(p,shape,limit=75){
+ const out=[];let along=0;const k=111320*Math.cos(p[0]*Math.PI/180);
+ for(let i=1;i<shape.length;i++){const a=shape[i-1],b=shape[i],x=(b[1]-a[1])*k,y=(b[0]-a[0])*110540,px=(p[1]-a[1])*k,py=(p[0]-a[0])*110540,len=Math.hypot(x,y);if(!len)continue;const f=Math.max(0,Math.min(1,(px*x+py*y)/(len*len))),off=Math.hypot(px-f*x,py-f*y);if(off<=limit)out.push({off,pos:along+f*len});along+=len}
+ const chosen=[];out.sort((a,b)=>a.off-b.off);for(const q of out){if(!chosen.some(z=>Math.abs(q.pos-z.pos)<35))chosen.push(q);if(chosen.length>=6)break}return chosen;
+}
+function gpsFixDistance(a,b){return Math.hypot((a[0]-b[0])*110540,(a[1]-b[1])*111320*Math.cos((a[0]+b[0])/2*Math.PI/180))}
 function predict(code,stop,dir,rows,now=Date.now(),groupKey='',mapOnly=false){
  const all=stops[code]||[], variants=Object.values(shapes[code]||{}), targets=all.filter(s=>s[0]===stop&&(!dir||s[5]===dir)&&(!groupKey||s[5]+'|'+s[7]===groupKey));
- const routes=[];for(const target of targets){const group=all.filter(s=>s[7]===target[7]&&s[5]===target[5]).sort((a,b)=>Number(a[4])-Number(b[4])),i=group.indexOf(target),other=group[i+1]||group[i-1];if(!other)continue;
- for(const shape of variants){if(shape.length<2)continue;const t=project([target[2],target[3]],shape),o=project([other[2],other[3]],shape);if(!t||!o||t.off>75||o.off>75||Math.abs(o.pos-t.pos)<25||Math.abs(o.pos-t.pos)>3500)continue;routes.push({shape,t,sign:Math.sign(o.pos-t.pos)*(group[i+1]?1:-1),dir:target[5]});}}
- const out=[];for(const v of rows){if(v.line!==code||!v.previous||!Number.isFinite(v.lat)||!Number.isFinite(v.lon)||!Number.isFinite(v.previous.lat)||!Number.isFinite(v.previous.lon))continue;const ts=Date.parse(v.timestamp),pt=Date.parse(v.previous.timestamp),dt=ts-pt,age=now-ts;if(!Number.isFinite(age)||age< -10000||age>MAX_AGE||dt<(mapOnly?10000:30000)||dt>300000)continue;const choices=[];
- for(const r of routes){const a=project(coords(v.previous),r.shape),b=project(coords(v),r.shape);if(!a||!b||a.off>70||b.off>70)continue;const movement=(b.pos-a.pos)*r.sign,remaining=(r.t.pos-b.pos)*r.sign,speed=kmh(movement,dt);if(movement<(mapOnly?25:45)||speed<(mapOnly?3:4)||speed>75||remaining<(mapOnly?10:35)||remaining>(mapOnly?15000:4000))continue;const historical=window.FootixHistoricalSpeed?.(code,todayDay(code),dayHour(ts));const effective=historical?0.7*speed+0.3*historical:speed;const eta=ts+remaining/Math.min(40,effective)*3600000/1000;if(eta<now+(mapOnly?5000:15000)||eta>now+(mapOnly?60:25)*60000)continue;choices.push({eta,dir:r.dir,score:a.off+b.off+r.t.off,id:v.id,ts,remaining});}
- choices.sort((a,b)=>a.score-b.score);if(choices.length&& !choices.some(c=>c.score<choices[0].score+40&&Math.abs(c.eta-choices[0].eta)>120000))out.push(choices[0]);}
+ const routes=[];for(const target of targets){const group=all.filter(s=>s[7]===target[7]&&s[5]===target[5]).sort((a,b)=>Number(a[4])-Number(b[4])),i=group.indexOf(target),before=group[i-1],after=group[i+1],other=after||before;if(!other)continue;
+ const stopXY=[target[2],target[3]],otherXY=[other[2],other[3]];
+ for(const shape of variants){if(shape.length<2)continue;
+  const tp=gpsRouteProjections(stopXY,shape),op=gpsRouteProjections(otherXY,shape),bp=before&&after?gpsRouteProjections([before[2],before[3]],shape):[];
+  for(const t of tp)for(const o of op){const delta=o.pos-t.pos,gap=gpsFixDistance(stopXY,otherXY),sign=Math.sign(delta)*(after?1:-1);if(Math.abs(delta)<25||Math.abs(delta)>Math.min(3500,Math.max(350,gap*3+150)))continue;
+   const prev=bp.filter(b=>(t.pos-b.pos)*sign>=25&&(t.pos-b.pos)*sign<=Math.min(3500,Math.max(350,gpsFixDistance(stopXY,[before[2],before[3]])*3+150))).sort((a,b)=>a.off-b.off)[0];
+   if(bp.length&&gpsFixDistance(stopXY,[before[2],before[3]])<3500&&!prev)continue;
+   routes.push({shape,t,sign,dir:target[5],stopXY,penalty:o.off*.4+(prev?.off||0)*.4});
+  }
+ }}
+ const out=[];for(const v of rows){if(v.line!==code||!v.previous||!Number.isFinite(v.lat)||!Number.isFinite(v.lon)||!Number.isFinite(v.previous.lat)||!Number.isFinite(v.previous.lon))continue;const ts=Date.parse(v.timestamp),pt=Date.parse(v.previous.timestamp),dt=ts-pt,age=now-ts;if(!Number.isFinite(age)||age< -10000||age>MAX_AGE||dt<(mapOnly?10000:30000)||dt>300000)continue;const choices=[],fix=coords(v),prior=coords(v.previous),directTravel=gpsFixDistance(fix,prior),cache=new Map();
+ for(const r of routes){let pairs=cache.get(r.shape);if(!pairs){pairs=[gpsRouteProjections(prior,r.shape,70),gpsRouteProjections(fix,r.shape,70)];cache.set(r.shape,pairs)}
+  const direct=gpsFixDistance(fix,r.stopXY);
+  for(const a of pairs[0])for(const b of pairs[1]){const movement=(b.pos-a.pos)*r.sign,remaining=(r.t.pos-b.pos)*r.sign,speed=kmh(movement,dt);
+   if(movement<(mapOnly?25:45)||movement>directTravel*3+130||speed<(mapOnly?3:4)||speed>75||remaining<(mapOnly?10:35)||remaining>(mapOnly?15000:4000))continue;
+   // Do not forecast an entire remote portion of the loop for a vehicle
+   // physically beside the selected platform. If the local approach cannot
+   // be confirmed, leave the ETA to the timetable rather than guessing.
+   if(direct<1000&&remaining>Math.max(1800,direct*3.5+150))continue;
+   const historical=window.FootixHistoricalSpeed?.(code,todayDay(code),dayHour(ts));const effective=historical?0.7*speed+0.3*historical:speed;const eta=ts+remaining/Math.min(40,effective)*3600000/1000;
+   if(eta<now+(mapOnly?5000:15000)||eta>now+(mapOnly?60:25)*60000)continue;
+   choices.push({eta,dir:r.dir,score:a.off+b.off+r.t.off+r.penalty+Math.abs(movement-directTravel)*.05,id:v.id,ts,remaining,direct});
+  }
+ }
+ choices.sort((a,b)=>a.score-b.score);
+ if(choices.length){let best=choices[0];const local=choices.filter(c=>c.direct<1000&&c.remaining<=Math.max(1000,c.direct*2+150)&&c.score<=best.score+30).sort((a,b)=>a.score-b.score||a.remaining-b.remaining);if(local.length)best=local[0];if(!choices.some(c=>c.score<best.score+30&&Math.abs(c.eta-best.eta)>120000&&!(best.direct<1000&&c.remaining>best.remaining+900)))out.push(best);}
+ }
  return out.sort((a,b)=>a.eta-b.eta).slice(0,3);
 }
 let liveVehicleLayer=null, liveVehicleSignature=null;
@@ -3202,8 +3232,41 @@ function precomputeVehicleDirections(){
  setTimeout(work,0);
 }
 
+// Public direction on circular lines is the next terminal along the actual
+// ordered route, not the generic clockwise/anticlockwise catalogue label.
+function isCircularLine(line){return /(?:anti[- ]?)?hor[aá]rio|circular/i.test(String(line?.NOME||''))}
+const circularTerminalCache=new Map();let circularTerminalStops=null,circularTerminalShapes=null;
+function circularTerminalModel(code){
+ if(circularTerminalStops!==stops||circularTerminalShapes!==shapes){circularTerminalCache.clear();circularTerminalStops=stops;circularTerminalShapes=shapes}
+ if(circularTerminalCache.has(code))return circularTerminalCache.get(code);
+ const groups=new Map();for(const t of stops[code]||[]){if(!Number.isFinite(t[2])||!Number.isFinite(t[3]))continue;const k=t[5]+'|'+t[7];(groups.get(k)||groups.set(k,[]).get(k)).push(t)}
+ const g=[...groups.values()].sort((a,b)=>Number(/hor[aá]rio|circular/i.test(b[0][5]))-Number(/hor[aá]rio|circular/i.test(a[0][5]))||b.length-a.length)[0]?.slice().sort((a,b)=>Number(a[4])-Number(b[4]))||[];
+ const terminals=g.filter(t=>/^terminal\b/i.test(t[1])),points=terminals.length?terminals:g,models=[];
+ for(const shape of Object.values(shapes[code]||{})){
+  if(shape.length<3)continue;const positions=g.map(t=>project([t[2],t[3]],shape)).filter(x=>x&&x.off<=90);if(positions.length<3||positions.length<g.length*.65)continue;
+  let positive=0,negative=0;for(let i=1;i<positions.length;i++){const delta=positions[i].pos-positions[i-1].pos;if(delta>25)positive++;else if(delta< -25)negative++}
+  if(Math.max(positive,negative)<Math.max(2,(positive+negative)*.75))continue;
+  const sign=positive>negative?1:-1;let length=0;for(let i=1;i<shape.length;i++)length+=gpsFixDistance(shape[i-1],shape[i]);
+  const closed=gpsFixDistance(shape[0],shape.at(-1))<120,targets=points.map(t=>({name:displayStopName(t[1]),p:project([t[2],t[3]],shape)})).filter(x=>x.p&&x.p.off<=90);
+  if(targets.length)models.push({shape,sign,length,closed,targets});
+ }
+ const result={models,hasTerminals:terminals.length>0};circularTerminalCache.set(code,result);return result;
+}
+function circularNextTerminal(v,line){
+ if(!v||!isCircularLine(line))return '';
+ const {models,hasTerminals}=circularTerminalModel(v.line),fix=coords(v),prior=v.previous&&Number.isFinite(v.previous.lat)&&Number.isFinite(v.previous.lon)?coords(v.previous):null,choices=[];
+ for(const m of models){const current=project(fix,m.shape);if(!current||current.off>65)continue;
+  const old=prior&&project(prior,m.shape);
+  if(old&&old.off<=65){let motion=(current.pos-old.pos)*m.sign;if(m.closed&&motion< -m.length/2)motion+=m.length;if(motion< -70&&Math.abs(motion)<m.length/2)continue;}
+  let best=null;for(const x of m.targets){let distance=(x.p.pos-current.pos)*m.sign;if(distance< -12){if(!m.closed)continue;distance+=m.length}distance=Math.max(0,distance);if(!best||distance<best.distance)best={name:x.name,distance}}
+  if(best)choices.push({...best,score:current.off});
+ }
+ choices.sort((a,b)=>a.score-b.score||a.distance-b.distance);const best=choices[0];if(!best||choices.some(x=>x.score<best.score+15&&x.name!==best.name&&Math.abs(x.distance-best.distance)>120))return '';
+ return hasTerminals?best.name:'Próxima parada: '+best.name;
+}
+function visibleBusDirection(v,line,direction){return isCircularLine(line)?circularNextTerminal(v,line)||'':direction}
 function vehiclePopupHtml(v,line,col,ink,direction=vehicleTravelDirection(v,line)){
- const name=String(line?.NOME||'Linha '+v.line).trim(),stamp=Date.parse(v.timestamp);
+ direction=visibleBusDirection(v,line,direction);const name=String(line?.NOME||'Linha '+v.line).trim(),stamp=Date.parse(v.timestamp);
  const time=Number.isFinite(stamp)?timeFmt(stamp):'Horário indisponível';
  return `<div class="fb-vehicle-info"><div class="fb-vehicle-title">${esc(v.id)} – ${esc(vehicleOperator(v.id))}</div><div class="fb-vehicle-route"><span class="fb-vehicle-code" style="background:${esc(col)};color:${esc(ink)}">${esc(v.line)}</span><span class="fb-vehicle-name">${esc(name)}</span></div><div class="fb-vehicle-direction">${direction?'Sentido: '+esc(direction):'Identificando sentido · aguardando GPS'}</div><div class="fb-vehicle-time">URBS GPS - ${esc(time)}</div></div>`;
 }
@@ -3719,8 +3782,8 @@ function active(){return alertTargetActive()&&cur.tab==='h';}
   }
   if(r){
    const minutes=Math.max(1,Math.ceil((r.eta-now)/60000));
-   const l=cur.l,sp=(stops[l.COD]||[]).find(x=>x[0]===cur.stop&&(!r.dir||x[5]===r.dir))||(stops[l.COD]||[]).find(x=>x[0]===cur.stop);
-   const html=`<div class="ah"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(l.COD)}</span><div class="i"><div class="n">${esc(l.NOME)}</div><div class="m">${sp?esc(displayStopName(sp[1])):'Parada selecionada'}</div></div></div><hr><div class="m up">PRÓXIMO ÔNIBUS · GPS URBS</div><strong>${timeFmt(r.eta)}</strong><div><b>Em cerca de ${minutes} min</b></div><div class="m">${r.dir?'→ '+esc(r.dir)+' · ':''}Atualizado às ${timeFmt(r.ts)}</div>`;
+   const l=cur.l,vehicle=feed.vehicles.find(v=>v.id===r.id&&v.line===l.COD),direction=visibleBusDirection(vehicle,l,r.dir),sp=(stops[l.COD]||[]).find(x=>x[0]===cur.stop&&(!r.dir||x[5]===r.dir))||(stops[l.COD]||[]).find(x=>x[0]===cur.stop);
+   const html=`<div class="ah"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(l.COD)}</span><div class="i"><div class="n">${esc(l.NOME)}</div><div class="m">${sp?esc(displayStopName(sp[1])):'Parada selecionada'}</div></div></div><hr><div class="m up">PRÓXIMO ÔNIBUS · GPS URBS</div><strong>${timeFmt(r.eta)}</strong><div><b>Em cerca de ${minutes} min</b></div><div class="m">Parada: <b>${sp?esc(displayStopName(sp[1])):'selecionada'}</b></div><div class="m">Ônibus ${esc(r.id)} · ${direction?'→ '+esc(direction)+' · ':''}GPS ${timeFmt(r.ts)}</div>`;
    if(el.dataset.rendered!==html){el.innerHTML=html;el.dataset.rendered=html}
   }else if(el.dataset.rendered){el.innerHTML='';delete el.dataset.rendered}
   const status=gpsArrivalStatus(cur.l.COD,now);

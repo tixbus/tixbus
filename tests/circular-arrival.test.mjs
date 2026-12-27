@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const chunk=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert(i>=0&&j>i);return html.slice(i,j)};
+const data=JSON.parse(html.match(/<script[^>]*id="data"[^>]*>(.*?)<\/script>/s)[1]);
+const now=Date.parse('2026-12-27T17:20:00Z'),stamp=n=>new Date(n).toISOString();
+const context=vm.createContext({stops:data[2],shapes:data[1],coords:v=>[v.lat,v.lon],kmh:(d,dt)=>d/dt*3600,MAX_AGE:240000,window:{FootixHistoricalSpeed:()=>20},todayDay:()=>3,dayHour:()=>14,displayStopName:n=>n.split(/[-(]/)[0].trim()});
+vm.runInContext(chunk('function project(p,shape)','let liveVehicleLayer=')+chunk('function isCircularLine(line)','function vehiclePopupHtml(')+'\nglobalThis.api={predict,circularNextTerminal,visibleBusDirection};',context);
+const q=context.api,line=data[0].find(l=>l.COD==='502'),reverse=data[0].find(l=>l.COD==='602');
+const term=data[2]['502'].find(t=>t[0]==='104301'),park=data[2]['502'].find(t=>t[0]==='108111');
+const at=f=>({lat:term[2]+f*(park[2]-term[2]),lon:term[3]+f*(park[3]-term[3])});
+// Simulated observations along the actual official half-kilometre section.
+const bus={line:'502',id:'GL665',...at(.40),timestamp:stamp(now-10000),previous:{...at(.04),timestamp:stamp(now-50000)}};
+const eta=q.predict('502','108111','Terminal Boqueirão',[bus],now,'Terminal Boqueirão|2683',true);
+assert(eta.length,'approaching vehicle should have a confirmed ETA on actual 502 itinerary');
+assert(eta[0].remaining<700,'must not match a remote segment of the circular route');
+assert(eta[0].eta-now<4*60000,'short approach cannot be reported as a 20-minute ride');
+assert.equal(q.circularNextTerminal(bus,line),'Terminal Sítio Cercado');
+const rev={line:'602',id:'test',...at(.65),timestamp:stamp(now-10000),previous:{...at(.97),timestamp:stamp(now-50000)}};
+assert.equal(q.circularNextTerminal(rev,reverse),'Terminal Boqueirão');
+assert.equal(q.visibleBusDirection(bus,line,'Horário'),'Terminal Sítio Cercado');
+assert.match(html,/Ônibus \$\{esc\(r.id\)\}/);
+console.log('Real 502/602 geometry: local ETA, upcoming terminal in both directions, predicted bus identifier.');
