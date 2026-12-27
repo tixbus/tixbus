@@ -10,8 +10,41 @@
  const stored=k=>{try{return localStorage.getItem(k)}catch{return null}};
  const save=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
  const supported=()=>window.isSecureContext&&'Notification' in window;
+ const PUSH_ON='tixbus-push-enabled-v1',PUSH_TOKEN='tixbus-push-token-v1',PUSH_ASKED='tixbus-push-welcome-v1';
+ const pushSupported=()=>supported()&&'serviceWorker' in navigator&&'PushManager' in window;
+ let pushReg=null,pushKey=null,pushSub=null,pushWarm=null,lastRemote='',lastRemoteAt=0,remoteBusy=false;
+ const pushUrl=()=>cloudURL+'/functions/v1/tixbus-push';
+ function pushToken(){let t=stored(PUSH_TOKEN);if(!t){t=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');save(PUSH_TOKEN,t)}return t}
+ function b64(s){return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0))}
+ async function pushRequest(x){const r=await fetch(pushUrl(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...x,token:pushToken()}),signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('push');return r.json()}
+ function warmPush(){
+  if(!pushSupported())return Promise.resolve(false);
+  if(pushWarm)return pushWarm;
+  pushWarm=(async()=>{
+   try{
+    const [r,reg]=await Promise.all([fetch(pushUrl(),{cache:'no-store',signal:AbortSignal.timeout(10000)}),navigator.serviceWorker.register('./bus-alert-sw.js',{scope:'./'})]);
+    if(!r.ok)throw Error('config');
+    const data=await r.json();pushKey=b64(data.publicKey);
+    pushReg=reg.active?reg:await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('worker')),10000))]);
+    pushSub=await pushReg.pushManager.getSubscription();
+    if(pushSub&&stored(PUSH_ON)==='1'&&Notification.permission==='granted'){save(PREF,'0');document.documentElement.dataset.tixPush='on'}
+    return true;
+   }catch{pushWarm=null;return false}
+  })();return pushWarm;
+ }
+ async function enablePush(){
+  if(!pushSupported())return false;
+  try{
+   if(!pushReg||!pushKey){if(!await warmPush())return false}
+   // Subscription is requested from a direct user gesture. Existing permissions
+   // are reused without another prompt.
+   pushSub=pushSub||await pushReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKey});
+   save(PUSH_ON,'1');save(PREF,'0');document.documentElement.dataset.tixPush='on';syncRemote();return true;
+  }catch{return false}
+ }
  const setPermission=async()=>{
   if(!supported())return false;
+  if(pushSupported()&&await enablePush())return true;
   try{
    const status=Notification.permission==='granted'?'granted':await Notification.requestPermission();
    if(status==='granted'){save(PREF,'1');return true}
@@ -20,16 +53,56 @@
  };
  function welcome(){
   if(!supported())return;
-  if(Notification.permission==='granted'){if(stored(PREF)===null)save(PREF,'1');return}
-  if(Notification.permission!=='default'||stored(ASKED))return;
+  const upgrade=pushSupported()&&stored(PUSH_ON)!=='1'&&!stored(PUSH_ASKED);
+  if(Notification.permission==='granted'&&!upgrade){if(stored(PREF)===null&&stored(PUSH_ON)!=='1')save(PREF,'1');return}
+  if(Notification.permission==='denied'||(!upgrade&&stored(ASKED)))return;
   const d=document.createElement('dialog');d.id='tixWelcomeAlerts';d.setAttribute('aria-labelledby','tixWelcomeTitle');
-  d.innerHTML='<h2 id="tixWelcomeTitle">Avisos de chegada</h2><p>Permita notificações para ser avisado quando o ônibus estiver perto do ponto que você consultou. O GPS é usado durante a consulta.</p><button type="button" class="act" id="tixWelcomeEnable">Permitir avisos</button><button type="button" class="chip" id="tixWelcomeLater">Agora não</button>';
+  d.innerHTML='<h2 id="tixWelcomeTitle">Avisos de chegada</h2><p>Receba avisos da linha consultada quando estiver perto da parada, inclusive em segundo plano nos dispositivos compatíveis. O acompanhamento da última parada dura até 30 minutos.</p><button type="button" class="act" id="tixWelcomeEnable">Permitir avisos</button><button type="button" class="chip" id="tixWelcomeLater">Agora não</button>';
   document.body.append(d);
-  const close=()=>{save(ASKED,'1');d.close();d.remove()};
-  get('tixWelcomeEnable').onclick=()=>{const pending=setPermission();close();pending.then(ok=>{if(!ok&&typeof toast==='function')toast('Avisos do aparelho não autorizados.')})};
+  const close=()=>{save(ASKED,'1');if(upgrade)save(PUSH_ASKED,'1');d.close();d.remove()};
+  const allow=get('tixWelcomeEnable');
+  if(upgrade){allow.disabled=true;warmPush().finally(()=>{allow.disabled=false})}
+  allow.onclick=()=>{const pending=setPermission();close();pending.then(ok=>{if(!ok&&typeof toast==='function')toast('Avisos do aparelho não autorizados.')})};
   get('tixWelcomeLater').onclick=close;
-  d.addEventListener('cancel',e=>{e.preventDefault();close()});
-  d.showModal();
+  d.addEventListener('cancel',e=>{e.preventDefault();close()});d.showModal();
+ }
+ function routeProjection(p,shape){
+  let best=null,along=0;const k=111320*Math.cos(p[0]*Math.PI/180);
+  for(let i=1;i<shape.length;i++){const a=shape[i-1],b=shape[i],x=(b[1]-a[1])*k,y=(b[0]-a[0])*110540,px=(p[1]-a[1])*k,py=(p[0]-a[0])*110540,len=Math.hypot(x,y);if(!len)continue;const t=Math.max(0,Math.min(1,(x*px+y*py)/(len*len))),off=Math.hypot(px-t*x,py-t*y);if(!best||off<best.off)best={off,pos:along+t*len};along+=len}
+  return best;
+ }
+ function remoteTarget(){
+  if(!active()||cur.l.METRO||!cur.stop||cur.day!==todayDay(cur.l.COD)||!me||meAcc>80||Date.now()-meAt>180000)return null;
+  const code=cur.l.COD,all=stops[code]||[],candidates=all.filter(s=>s[0]===cur.stop&&(!cur.dir||s[5]===cur.dir)&&Number.isFinite(s[2])&&Number.isFinite(s[3]));
+  let choice='';try{choice=JSON.parse(cur.scheduleChoice||'null')?.[0]||''}catch{}
+  const selected=choice?candidates.filter(s=>s[5]+'|'+s[7]===choice):candidates;
+  if(!selected.length||new Set(selected.map(s=>s[5])).size!==1)return null;
+  const byDistance=selected.map(s=>({s,d:dist(me,[s[2],s[3]])})).sort((a,b)=>a.d-b.d),near=byDistance[0];
+  if(near.d>350||!near.s[5])return null;
+  if(cur.auto&&!cur.dir&&!choice&&all.some(s=>s[0]!==near.s[0]&&s[5]!==near.s[5]&&dist(me,[s[2],s[3]])<=near.d+Math.max(10,Math.min(40,meAcc))&&dist([near.s[2],near.s[3]],[s[2],s[3]])>12))return null;
+  const routes=[];
+  for(const target of selected){
+   const group=all.filter(s=>s[7]===target[7]&&s[5]===target[5]).sort((a,b)=>Number(a[4])-Number(b[4])),i=group.indexOf(target),other=group[i+1]||group[i-1];if(!other)continue;
+   const stop=[target[2],target[3]],otherPoint=[other[2],other[3]];
+   for(const shape of Object.values(shapes[code]||{})){
+    if(shape.length<2||shape.length>3000)continue;
+    const a=routeProjection(stop,shape),b=routeProjection(otherPoint,shape);
+    if(a&&b&&a.off<=75&&b.off<=75&&Math.abs(a.pos-b.pos)>=25&&Math.abs(a.pos-b.pos)<=3500)routes.push({stop,other:otherPoint,order:group[i+1]?1:-1,shape});
+   }
+  }
+  if(!routes.length||routes.length>8)return null;
+  return {key:[code,cur.stop,near.s[5],choice].join('|'),code,stopId:String(cur.stop),direction:near.s[5],lineName:cur.l.NOME,routes};
+ }
+ async function syncRemote(){
+  if(document.hidden||remoteBusy||!pushSupported()||stored(PUSH_ON)!=='1'||Notification.permission!=='granted')return;
+  if(!pushSub){await warmPush();if(!pushSub)return}
+  const t=remoteTarget(),now=Date.now();if(!t&&!lastRemote)return;
+  if(t&&t.key===lastRemote&&now-lastRemoteAt<60000)return;
+  remoteBusy=true;
+  try{
+   if(!t){await pushRequest({action:'cancel'});lastRemote='';lastRemoteAt=0}
+   else {const r=await pushRequest({action:'watch',code:t.code,stopId:t.stopId,direction:t.direction,lineName:t.lineName,routes:t.routes,subscription:pushSub.toJSON()});if(r.ok){lastRemote=t.key;lastRemoteAt=now}}
+  }catch{}finally{remoteBusy=false}
  }
  const css=`
  #tixWelcomeAlerts{width:min(360px,calc(100% - 32px));box-sizing:border-box;border:1px solid var(--bd);border-radius:18px;background:var(--card);color:var(--fg);padding:20px;box-shadow:0 18px 80px #0007}
@@ -39,7 +112,12 @@
  #tixWelcomeAlerts button{width:100%;margin-top:8px}
  #sb>button[data-a="share"],#sb button[data-a="nearest"],#sb button[data-a="sstop"][data-v=""],#sb #liveInfo,#sb .tix-terminal-duplicate,#vRoute .ndpref{display:none!important}
  #sb>.fb-photo-btn,#sb>button[data-a="pin"],#sb>.chips>button[data-a="pin"],#sb>.chips>button[data-a="amepLocate"]{display:none!important}
- #sb #urbsArrivalMeta>.m{font-size:12px;margin:4px 0!important}
+ #sb #urbsArrivalMeta>.m{display:none!important}
+ #sb #urbsArrivalMeta:not(:has(button:not([aria-pressed="true"]))){display:none!important}
+ [data-tix-push="on"] #sb #fbDeviceBusAlert{display:none!important}
+ [data-tix-push="on"] #sb #urbsArrivalMeta:not(:has(#fbAlertLocate)){display:none!important}
+ #sb .tix-arrival-source{font-size:12px;color:var(--mut);margin-top:4px}
+ .card>.i>.n,#sheet .sh>.i>.n,.arrival .i>.n{white-space:normal;overflow-wrap:anywhere;text-overflow:clip;line-height:1.2}
  #sb #fbDeviceBusAlert[aria-pressed="true"]{display:none!important}
  #rtStops{margin-top:12px}
  #rtStops>summary{cursor:default;list-style:none}
@@ -69,13 +147,19 @@
   }
   const meta=get('urbsArrivalMeta');
   if(meta){
-   for(const el of qsa(':scope > .m',meta)){
-    const v=el.textContent.trim();
-    if(v.startsWith('Consultando GPS'))text(el,'Consultando GPS URBS…');
-    else if(v.startsWith('Sem previsão GPS'))text(el,'Sem GPS · previsão pela tabela.');
-    else if(v.startsWith('Dados de operação:'))el.hidden=true;
-    else if(v.startsWith('Avisos de 5 a 2 min'))text(el,'Avisos GPS de 5 a 2 min · app aberto');
-   }
+   for(const el of qsa(':scope > .m',meta))el.hidden=true;
+   const enabled=qsa('button',meta).some(button=>button.id!=='fbDeviceBusAlert'||button.getAttribute('aria-pressed')!=='true');
+   meta.hidden=!enabled;
+  }
+  // Mark the prediction source in the arrival card itself, not above it.
+  for(const card of qsa('.arrival',sb)){
+   const header=qs('.up',card),time=qs('strong',card);
+   if(!header||!time)continue;
+   const gps=card.id==='urbsGpsPanel';
+   const label=gps?'Com GPS · URBS':'Sem GPS · tabela '+(cur?.l.METRO?'AMEP':'URBS');
+   let source=qs('.tix-arrival-source',card);
+   if(!source){source=document.createElement('div');source.className='tix-arrival-source';time.insertAdjacentElement('afterend',source)}
+   text(source,label);
   }
   text(get('urbsScheduleSummary'),'Tabela de horários e feedback');
   for(const el of qsa('#amepSchedule p.m',sb)){
@@ -84,9 +168,8 @@
   }
   if(cur?.tab==='h'){
    for(const el of qsa('.m',sb)){
-    if(el.textContent.includes('passagens estimadas')&&qs('button[data-a="sstop"][data-v=""]',el)){
-     const match=el.textContent.match(/\d+ passagens estimadas/);
-     if(match)text(el,match[0]);
+    if(/\d+ passagens estimadas/.test(el.textContent)&&(qs('button[data-a="sstop"][data-v=""]',el)||/^\d+ passagens estimadas$/.test(el.textContent.trim()))){
+     el.hidden=true;
     }else if(el.textContent.startsWith('Estimativa calculada pelo TIXBUS'))text(el,'Estimativa pela tabela URBS; sujeita ao trânsito.');
    }
   }
@@ -172,18 +255,47 @@
   pending=false;if(!granted||cur!==target||!active()){watchTarget=null;return}
   try{watch=navigator.geolocation.watchPosition(p=>updatePosition(p,target),()=>{}, {enableHighAccuracy:true,maximumAge:10000,timeout:20000})}catch{watchTarget=null}
  }
+ function fitLineNames(){
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)return;
+  for(const el of qsa('.card>.i>.n,#sheet .sh>.i>.n,.arrival .i>.n')){
+   const width=el.clientWidth;if(!width)continue;
+   const css=getComputedStyle(el),base=Number(el.dataset.tixBaseFont)||parseFloat(css.fontSize)||16;
+   if(!el.dataset.tixBaseFont)el.dataset.tixBaseFont=String(base);
+   ctx.font=css.fontWeight+' '+base+'px '+css.fontFamily;
+   const measured=ctx.measureText(el.textContent).width;
+   const size=Math.max(Math.min(12,base),Math.min(base,Math.floor(base*width/Math.max(1,measured))));
+   if(el.style.fontSize!==size+'px')el.style.fontSize=size+'px';
+  }
+ }
  function init(){
   const sheet=get('sheet'),route=get('vRoute');if(!sheet||!route)return;
   // Watch only the relevant views, with coalesced, idempotent updates.
   let frame=0;
-  const refresh=()=>{if(frame)return;frame=requestAnimationFrame(()=>{frame=0;cleanSheet();cleanRoutes();syncWatch()})};
+  const refresh=()=>{if(frame)return;frame=requestAnimationFrame(()=>{frame=0;cleanSheet();cleanRoutes();fitLineNames();syncWatch();syncRemote()})};
   const observer=new MutationObserver(refresh);
   observer.observe(sheet,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
   observer.observe(route,{childList:true,subtree:true});
+  for(const id of ['vLines','vFav']){const el=get(id);if(el)observer.observe(el,{childList:true,subtree:true})}
+  window.addEventListener('resize',refresh);
   observer.observe(get('vMap'),{attributes:true,attributeFilter:['class']});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopWatch();else refresh()});
   window.addEventListener('pagehide',stopWatch);
-  setInterval(syncWatch,8000);
+  setInterval(()=>{syncWatch();syncRemote()},8000);
+  if(pushSupported()){
+   warmPush();
+   document.addEventListener('click',e=>{
+    if(!e.target.closest('#fbDeviceBusAlert')||(pushSub&&stored(PUSH_ON)==='1'))return;
+    e.stopImmediatePropagation();setPermission().then(ok=>{if(ok&&typeof toast==='function')toast('Avisos autorizados');else if(typeof toast==='function')toast('Não foi possível ativar os avisos.')});
+   },true);
+   // Turning permission off at the OS prevents notifications; revocation is
+   // also available in the appearance dialog without adding clutter to the line.
+   document.addEventListener('click',e=>{
+    if(!e.target.closest('#thb')||stored(PUSH_ON)!=='1')return;
+    setTimeout(()=>{const d=get('fbThemeDialog');if(!d||get('tixPushOff'))return;
+     const b=document.createElement('button');b.type='button';b.className='chip';b.id='tixPushOff';b.textContent='Desativar avisos em segundo plano';b.onclick=async()=>{try{await pushRequest({action:'cancel'});await pushSub?.unsubscribe()}catch{}pushSub=null;lastRemote='';save(PUSH_ON,'0');save(PREF,'0');delete document.documentElement.dataset.tixPush;b.remove()};d.append(b);
+    },0)
+   });
+  }
   refresh();welcome();
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();

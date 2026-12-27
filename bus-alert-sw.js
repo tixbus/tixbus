@@ -1,4 +1,6 @@
-// Notification clicks only. No network interception or offline caching.
+// Notification worker only. No network interception or offline caching.
+self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
+self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('notificationclick',event=>{
  const d=event.notification.data||{};event.notification.close();
  if(!/^[A-Z0-9]{3}$/.test(String(d.code||''))||!/^\d{1,12}$/.test(String(d.stopId||'')))return;
@@ -10,4 +12,13 @@ self.addEventListener('notificationclick',event=>{
   if(d.dir)url.searchParams.set('sentido',String(d.dir).slice(0,150));
   await self.clients.openWindow(url.href);
  })());
+});
+
+// Web Push is delivered even when no TixBus tab is open. Ignore expired
+// predictions; short server TTL prevents late alerts after the bus passes.
+self.addEventListener('push',event=>{
+ let d;try{d=event.data.json()}catch{return}
+ const now=Date.now();
+ if(!d||!Number.isFinite(d.eta)||!Number.isFinite(d.expires)||d.expires<=now||d.eta<=now+30000||!Number.isInteger(d.minutes)||d.minutes<2||d.minutes>5||!(/^[A-Z0-9]{3}$/).test(String(d.code))||!(/^\d{1,12}$/).test(String(d.stopId)))return;
+ event.waitUntil(self.registration.showNotification('Seu ônibus está próximo!',{body:String(d.body||'').slice(0,200),icon:'./icon-192.png',badge:'./favicon-32.png',tag:'tixbus-arrival-countdown',renotify:true,data:{code:d.code,stopId:d.stopId,dir:d.dir,eta:d.eta}}));
 });

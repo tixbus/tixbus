@@ -43,6 +43,12 @@ Teste da marca: `node tests/theme-branding.test.mjs`.
 
 O compartilhamento fica no cabeçalho da linha. Os botões duplicados de ponto próximo, fotos, fixação e saídas da tabela não aparecem nos horários; fotos do percurso, paradas, conexões e favoritos existentes são preservados. A lista repetida de terminais é omitida no percurso. Os controles do mapa 2D/3D e tema continuam na navegação GPS, não no formulário de rota.
 
-A primeira abertura oferece a autorização de avisos quando a plataforma permite. Com a localização autorizada, o ponto mais próximo é acompanhado durante a consulta da linha, respeitando escolhas manuais e o sentido. Os alertas URBS continuam condicionados a GPS recente e confiável, proximidade do ponto e chegada futura; não são garantidos com o app fechado. A busca de rotas inclui paradas e terminais AMEP e URBS, preserva as coordenadas dos endereços e locais selecionados e usa o planejamento existente; a geocodificação externa depende de seus provedores.
+A primeira abertura oferece a autorização de avisos quando a plataforma permite. Com a localização autorizada, o ponto mais próximo é acompanhado durante a consulta da linha, respeitando escolhas manuais e o sentido. Os alertas URBS continuam condicionados a GPS recente e confiável, proximidade do ponto e chegada futura; o acompanhamento em segundo plano usa Web Push nos dispositivos compatíveis. A busca de rotas inclui paradas e terminais AMEP e URBS, preserva as coordenadas dos endereços e locais selecionados e usa o planejamento existente; a geocodificação externa depende de seus provedores.
 
 Teste: `node tests/passenger-ui.test.mjs`.
+
+### Avisos em segundo plano
+
+`backend/tixbus-push` contém a função Supabase, o esquema privado de acompanhamento e a projeção de ETA. O job `tixbus-background-arrivals` é executado por minuto e só chama a função quando existem acompanhamentos; usa a mesma função URBS com o controle de frequência existente. A assinatura Web Push e o identificador da parada ficam no servidor por até 30 minutos após a última confirmação; a posição do passageiro permanece no aparelho. O aplicativo cancela a consulta ao sair da linha enquanto visível. Desativar avisos em segundo plano pela aparência ou pela permissão do sistema. iOS exige instalação na Tela de Início; WebView sem PushManager depende de integração nativa.
+
+Teste: `node tests/background-alerts.test.mjs`.
