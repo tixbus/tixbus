@@ -78,6 +78,17 @@ assert.match(result(),/Nenhum terminal ou estação-tubo encontrado/);
 assert(!result().includes('<line>'));
 // Confirmed identity: one public record, full source data and compatibility
 // for the old AMEP identifier. Never deduplicate arbitrary matching numbers.
+const categories=vm.runInNewContext(between('const categoryDefs=','const busGlyph=')+';({categoryDefs,categoryOf,categoryName})',{colors:{TURISMO:'#A7BD16'},METRO_COLOR:'#B0AF9A'});
+assert.equal(categories.categoryDefs.filter(c=>c[0]==='TRONCAL').length,0);
+assert.equal(categories.categoryOf({CATEGORIA_SERVICO:'TRONCAL'}),'CONVENCIONAL');
+assert.equal(categories.categoryName({CATEGORIA_SERVICO:'TRONCAL'}),'Troncal');
+assert.equal(categories.categoryOf({CATEGORIA_SERVICO:'CONVENCIONAL'}),'CONVENCIONAL');
+assert.equal(categories.categoryName({CATEGORIA_SERVICO:'CONVENCIONAL'}),'Convencional');
+assert.equal(categories.categoryOf({CATEGORIA_SERVICO:'METROPOLITANO'}),'METROPOLITANO');
+const grouped=lines.filter(l=>categories.categoryOf(l)==='CONVENCIONAL');
+assert.equal(grouped.length,lines.filter(l=>['CONVENCIONAL','TRONCAL'].includes(l.CATEGORIA_SERVICO)).length);
+assert(grouped.some(l=>l.CATEGORIA_SERVICO==='TRONCAL'));
+console.log('Convencional + Troncal:',grouped.length,'linhas, tipos originais preservados');
 const byCod=Object.fromEntries(lines.map(l=>[l.COD,l]));
 const saved={};
 const shareContext=vm.createContext({byCod,fav:new Set(['AMEP-206','206','A01']),ls:{s:(k,v)=>saved[k]=v},esc:String,amepDocs:l=>l.LINKS.map(x=>x[0]).join('|')});
