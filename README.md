@@ -38,3 +38,11 @@ Teste: `node tests/theme.test.mjs`.
 O modo Escuro e Full Black também usam a marca monocromática no cabeçalho e no ícone da aba do navegador. O modo Claro conserva a marca original. O modo Sistema acompanha a preferência do dispositivo. O ícone de instalação (manifesto e tela inicial do sistema) continua original, pois é gerenciado pelo sistema operacional.
 
 Teste da marca: `node tests/theme-branding.test.mjs`.
+
+### Painéis de horários e rotas simplificados
+
+O compartilhamento fica no cabeçalho da linha. Os botões duplicados de ponto próximo, fotos, fixação e saídas da tabela não aparecem nos horários; fotos do percurso, paradas, conexões e favoritos existentes são preservados. A lista repetida de terminais é omitida no percurso. Os controles do mapa 2D/3D e tema continuam na navegação GPS, não no formulário de rota.
+
+A primeira abertura oferece a autorização de avisos quando a plataforma permite. Com a localização autorizada, o ponto mais próximo é acompanhado durante a consulta da linha, respeitando escolhas manuais e o sentido. Os alertas URBS continuam condicionados a GPS recente e confiável, proximidade do ponto e chegada futura; não são garantidos com o app fechado. A busca de rotas inclui paradas e terminais AMEP e URBS, preserva as coordenadas dos endereços e locais selecionados e usa o planejamento existente; a geocodificação externa depende de seus provedores.
+
+Teste: `node tests/passenger-ui.test.mjs`.
