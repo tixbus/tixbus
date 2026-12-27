@@ -21,7 +21,9 @@ assert.match(metro,/fare-cash-icon/);
 assert.match(q.fareMini({COD:'AMEP-B16',AMEP_CODE:'B16',METRO:true}),/Metrocard/,'AMEP list card must show payment information');
 context.stops['182']=[['term','Terminal Barreirinha',0,0,0,'','Plataforma']];
 context.stops['809']=[['street','Rua X',0,0,0,'','Chapéu chinês']];
-assert.match(q.fareMini({COD:'182'}),/Dinheiro nos terminais\/tubos/);
+assert.doesNotMatch(q.fareMini({COD:'182'}),/fare-cash-icon|Dinheiro nos terminais\/tubos/);
+assert.doesNotMatch(q.fareMini({COD:'182'},false,true),/fare-cash-icon|Dinheiro nos terminais\/tubos/);
+assert.match(q.fareMini(null,true),/fare-cash-icon/);
 assert.doesNotMatch(q.fareMini({COD:'809'}),/fare-cash-icon/);
 assert.doesNotMatch(q.amepFareHtml({COD:'R99'}),/fare-cash-icon|metrocard-logo/);
 
