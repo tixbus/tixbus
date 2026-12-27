@@ -120,4 +120,4 @@
 })();
 
 // Passenger layout and location monitoring are kept separate from the daily data loader.
-(()=>{const script=document.createElement('script');script.src='./passenger-ui.js?v=3';script.async=false;document.head.append(script)})();
+(()=>{const script=document.createElement('script');script.src='./passenger-ui.js?v=4';script.async=false;document.head.append(script)})();
