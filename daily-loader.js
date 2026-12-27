@@ -2,7 +2,7 @@
    browser only reads the server's snapshot and keeps a last validated patch. */
 (()=>{
  'use strict';
- const BASELINE='2026-12-16',DB='tixbus-static-v1',STORE='snapshot';
+ const PATCH_SCHEMA=2,BASELINE='2026-12-16',DB='tixbus-static-v1',STORE='snapshot';
  const day=()=>{const x=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));return x.year+'-'+x.month+'-'+x.day};
  function openDB(){return new Promise((resolve,reject)=>{if(!window.indexedDB)return reject(Error('no_idb'));const req=indexedDB.open(DB,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE)};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('blocked'))})}
  async function read(){let db;try{db=await openDB();return await new Promise((resolve,reject)=>{const r=db.transaction(STORE).objectStore(STORE).get('current');r.onsuccess=()=>resolve(r.result||{});r.onerror=()=>reject(r.error)})}catch{return{}}finally{db?.close()}}
@@ -61,14 +61,14 @@
    const catalog=safeCatalog(meta);if(catalog){cache.catalog=catalog;await write(cache)}
    const m=meta.manifest;
    if(!acceptable(m)||(cache.feedDate&&m.feed_date<cache.feedDate))return;
-   if(cache.version===m.version&&cache.date===day()&&cache.patch)return;
+   if(cache.patchSchema===PATCH_SCHEMA&&cache.version===m.version&&cache.date===day()&&cache.patch)return;
    // Do not process a large archive until after the app has opened.
    const base=JSON.parse(document.getElementById('data').textContent);
    const url=config.url+'/storage/v1/object/public/tixbus-gtfs/'+m.path;
-   const patch=await workerPatch({url,version:m.version,date:day(),base});
+   const patch=await workerPatch({url,version:m.version,date:day(),base,official:window.TixBusCalendar?.dates()||{}});
    if(!patch?.stats||!Number.isFinite(patch.stats.matchedLines)||!patch.stats.matchedLines)return;
    // Persist a complete validated patch before advertising the update.
-   const next={...cache,version:m.version,feedDate:m.feed_date,date:day(),patch};
+   const next={...cache,patchSchema:PATCH_SCHEMA,version:m.version,feedDate:m.feed_date,date:day(),patch};
    if(await write(next))status('Base URBS atualizada · '+patch.stats.matchedLines+' linhas conciliadas. Será usada na próxima abertura.');
   }catch{/* The previously validated data is retained. */}
  }
@@ -78,7 +78,7 @@
    const meta=await Promise.race([metaPromise,timeout(2200,null)]);const catalog=safeCatalog(meta)||cache.catalog;
    if(catalog)cache.catalog=catalog;
    const catalogCount=applyCatalog(data,catalog);
-   let n=0;if(cache.patch&&dateOK(cache.feedDate)&&cache.feedDate>=BASELINE&&cache.feedDate<=day())n=applyPatch(data,cache.patch);
+   let n=0;if(cache.patchSchema===PATCH_SCHEMA&&cache.patch&&dateOK(cache.feedDate)&&cache.feedDate>=BASELINE&&cache.feedDate<=day())n=applyPatch(data,cache.patch);
    show(meta,cache,n,catalogCount);
    // Refresh is asynchronous and only applies new schedules on the next opening,
    // so a route already in use never changes under a passenger.
