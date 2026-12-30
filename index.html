@@ -3725,7 +3725,16 @@ function refreshAlertLocation(manual=false){
  const locate=()=>{if(cur!==target||!alertTargetActive()){finish();return}
   navigator.geolocation.getCurrentPosition(x=>{
    finish();if(cur!==target||!alertTargetActive())return;
-   me=[x.coords.latitude,x.coords.longitude];meAcc=Number.isFinite(x.coords.accuracy)?x.coords.accuracy:Infinity;meAt=x.timestamp||Date.now();renderBusNotice();if(manual)render();
+   me=[x.coords.latitude,x.coords.longitude];meAcc=Number.isFinite(x.coords.accuracy)?x.coords.accuracy:Infinity;meAt=x.timestamp||Date.now();
+   if(target.auto&&!target.dir&&meAcc<=80){
+    const nearest=nearStop(target.l.COD);
+    if(nearest&&nearest!==target.stop){
+     const following=!!(arrivalFollow?.context===target||arrivalMapFocus?.context===target);
+     target.stop=nearest;target.scheduleChoice='';target.gpsState='ready';body();draw(false);
+     if(following)armArrivalMapFocus();
+    }
+   }
+   renderBusNotice();queueArrivalMapFocus();if(manual)render();
   },()=>{finish();if(manual)toast('Não consegui sua localização. Confira a permissão de GPS.')},{enableHighAccuracy:true,timeout:12000,maximumAge:15000})
  };
  if(manual){locate();return}
@@ -3833,7 +3842,7 @@ async function consumeGpsRequest(task){
 // Automatic camera focus and follow per selected boarding stop/direction.
 // Raw GPS positions may be shown without a confirmed direction; only the
 // direction-aware forecast can label a vehicle as approaching the selected stop.
-const ARRIVAL_MAP_FOCUS_WINDOW=60000,ARRIVAL_MAP_ZOOM=18,ARRIVAL_STOP_ZOOM=17;
+const ARRIVAL_MAP_ZOOM=18,ARRIVAL_STOP_ZOOM=17;
 let arrivalFollow=null;
 let arrivalMapFocus=null,arrivalFocusQueued=false,arrivalFocusMap=null,arrivalFocusPanelBusy=false;
 let arrivalMapApproachCache={feed:null,rows:new Map()},arrivalMapFocusedContext=null,arrivalMapStatus='';
@@ -3873,9 +3882,15 @@ function bindArrivalFocusControls(){
  panel.addEventListener('touchstart',arrivalFocusTouchStart,{passive:true});
  panel.addEventListener('wheel',cancelArrivalMapFocus,{passive:true});
 }
-function startArrivalFollow(v,confirmed){
- arrivalFollow={context:cur,line:v.line,id:v.id,confirmed,lastFrame:0};
- updateArrivalMapStatus(confirmed?'Acompanhando próximo ônibus · GPS URBS':'Acompanhando GPS · sentido a confirmar');
+function arrivalTargetKey(target){return target?[target.code,target.stop,target.dir,target.groupKey||''].join('|'):''}
+function selectApproachingVehicle(target,fleet,now){
+ if(!target?.dir||!fleet.length)return null;
+ const rows=mapApproachingRows(target,now);
+ return rows.filter(r=>r.dir===target.dir&&r.eta>now+5000).sort((a,b)=>a.eta-b.eta).map(r=>fleet.find(v=>v.id===r.id)).find(Boolean)||null;
+}
+function startArrivalFollow(v,target){
+ arrivalFollow={context:cur,line:v.line,id:v.id,targetKey:arrivalTargetKey(target),lastFrame:0};
+ updateArrivalMapStatus('Acompanhando próximo ônibus · GPS URBS');
 }
 function followArrivalVehicleFrame(v,rec,force=false){
  const f=arrivalFollow,now=Date.now();
@@ -3889,10 +3904,13 @@ function followArrivalVehicleFrame(v,rec,force=false){
 }
 function syncArrivalFollow(){
  const f=arrivalFollow;if(!f||f.context!==cur||!liveMapActive()||arrivalFocusPanelBusy||$('sheet').classList.contains('big'))return;
- const now=Date.now(),v=validFeed(now)?feed.vehicles.find(v=>v.id===f.id&&v.line===f.line&&validVehicle(v,now)):null;
+ const now=Date.now(),target=arrivalFocusSelection();
+ const fleet=validFeed(now)?feed.vehicles.filter(v=>v.line===f.line&&validVehicle(v,now)):[];
+ const v=selectApproachingVehicle(target,fleet,now);
+ if(!v||v.id!==f.id||arrivalTargetKey(target)!==f.targetKey){armArrivalMapFocus();return}
  const rec=liveBusMarkers.get(f.id);
- if(!v||!rec){updateArrivalMapStatus('Acompanhamento pausado · GPS indisponível');return}
- updateArrivalMapStatus(f.confirmed?'Acompanhando próximo ônibus · GPS URBS':'Acompanhando GPS · sentido a confirmar');
+ if(!rec)return;
+ updateArrivalMapStatus('Acompanhando próximo ônibus · GPS URBS');
  followArrivalVehicleFrame(v,rec,!rec.anim);
 }
 function armArrivalMapFocus(){
@@ -3901,7 +3919,7 @@ function armArrivalMapFocus(){
  bindArrivalFocusControls();
  // The timeout starts once the map is visible, not while the timetable panel
  // is expanded and the passenger is choosing their boarding platform.
- arrivalMapFocus={context:cur,expires:0,key:'',preview:'',mode:''};
+ arrivalMapFocus={context:cur,key:'',preview:'',mode:''};
  updateArrivalMapStatus('Buscando próximo ônibus');queueArrivalMapFocus();
 }
 function arrivalFocusSelection(){
@@ -3918,9 +3936,9 @@ function arrivalFocusSelection(){
  if(cur.dir)rows=rows.filter(s=>s[5]===cur.dir);
  if(!rows.length)return null;
  if(cur.auto&&!groupKey&&!cur.dir){
+  const age=Date.now()-meAt;
+  if(!Array.isArray(me)||!me.every(Number.isFinite)||!Number.isFinite(meAcc)||meAcc>80||age< -10000||age>180000||nearStop(code)!==stop)return null;
   if(cur.gpsState==='loading'){
-   const age=Date.now()-meAt;
-   if(!Array.isArray(me)||!me.every(Number.isFinite)||!Number.isFinite(meAcc)||meAcc>80||age< -10000||age>15000)return null;
    const dirs=new Set(rows.map(s=>s[5]).filter(Boolean));if(dirs.size!==1)return null;
    const near=rows.map(s=>({s,d:dist(me,[s[2],s[3]])})).sort((a,b)=>a.d-b.d)[0];
    const ambiguity=Math.max(10,Math.min(40,meAcc));
@@ -3987,43 +4005,24 @@ function attemptArrivalMapFocus(){
  // Reset the provisional camera if GPS/geolocation chose a new platform
  // asynchronously; explicit changes also arm a brand-new request.
  const key=[cur.l.COD,cur.l.METRO?cur.amepTrip:cur.dir,cur.l.METRO?cur.amepStop:cur.stop,cur.scheduleChoice||'',cur.day].join('|');
- if(key!==request.key){request.key=key;request.expires=now+ARRIVAL_MAP_FOCUS_WINDOW;request.preview='';request.mode='';arrivalFollow=null}
- if(!request.expires)request.expires=now+ARRIVAL_MAP_FOCUS_WINDOW;
- if(now>request.expires){arrivalMapFocus=null;updateArrivalMapStatus(arrivalFollow?arrivalMapStatus:'');return}
+ if(key!==request.key){request.key=key;request.preview='';request.mode='';arrivalFollow=null}
  const ref=arrivalFocusReference(),target=arrivalFocusSelection();
  const fleet=cur.l.METRO||!validFeed(now)?[]:feed.vehicles.filter(v=>v.line===cur.l.COD&&validVehicle(v,now));
- let bus=null;
- if(target?.dir&&fleet.length){
-  const arrivals=cachedStopArrivals(target.code,target.stop,target.dir,now,target.groupKey);
-  const first=arrivals.find(r=>r.dir===target.dir&&Number.isFinite(r.eta)&&r.eta>now+15000)||mapApproachingRows(target,now)[0];
-  if(first)bus=fleet.find(v=>v.id===first.id);
- }
+ const bus=selectApproachingVehicle(target,fleet,now);
  if(bus){
   // This is the next approaching bus in the chosen direction.
   // Clear the pending request BEFORE camera changes, to avoid zoomend loops.
   arrivalMapFocus=null;
-  if(focusArrivalCamera(coords(bus),ARRIVAL_MAP_ZOOM,'Acompanhando próximo ônibus · GPS URBS'))startArrivalFollow(bus,true);else arrivalMapFocus=request;
+  if(focusArrivalCamera(coords(bus),ARRIVAL_MAP_ZOOM,'Acompanhando próximo ônibus · GPS URBS'))startArrivalFollow(bus,target);else arrivalMapFocus=request;
   return;
  }
- // A line opening WITHOUT an explicitly chosen direction must still zoom
- // immediately, even if the only GPS fix is the first fix for that vehicle.
- // This is an actual vehicle position, not an assertion that it is approaching.
+ // Never center the map on a bus based on straight-line distance alone.
+ // Wait at the actual boarding stop until an approaching vehicle is confirmed.
  const explicit=!!cur.dir||!!cur.scheduleChoice||(!cur.auto&&!!cur.stop);
- if(!cur.l.METRO&&!explicit&&fleet.length&&cur.day===todayDay(cur.l.COD)){
-  const where=Array.isArray(me)&&me.every(Number.isFinite)?me:ref?.xy;
-  const nearest=where?fleet.reduce((a,b)=>dist(where,coords(a))<=dist(where,coords(b))?a:b):fleet[0];
-  // Do not jump between unconfirmed vehicles on every GPS poll.
-  if(request.mode!=='gps'){
-   if(focusArrivalCamera(coords(nearest),ARRIVAL_MAP_ZOOM,'GPS URBS · sentido a confirmar')){
-    request.preview='gps:'+nearest.id;request.mode='gps';startArrivalFollow(nearest,false);
-   }
-  }
-  return;
- }
  // No reliable arriving vehicle: still open at street level by the actual
  // boarding point, and upgrade to the correct vehicle when data becomes available.
  if(ref&&request.preview!=='stop:'+ref.id){
-  const status=cur.l.METRO?'Parada selecionada · AMEP':cur.day!==todayDay(cur.l.COD)?'Parada selecionada':explicit?'Parada · aguardando ônibus neste sentido':'Parada · aguardando GPS';
+  const status=cur.l.METRO?'Parada selecionada · AMEP':cur.day!==todayDay(cur.l.COD)?'Parada selecionada':target?.dir||explicit?'Parada · aguardando ônibus neste sentido':'Parada · aguardando localização/sentido';
   if(focusArrivalCamera(ref.xy,ARRIVAL_STOP_ZOOM,status)){request.preview='stop:'+ref.id;request.mode='stop'}
  }
  if(cur.l.METRO&&!['loading'].includes(cur.amepLoc)&&!cur.amepAuto){arrivalMapFocus=null;updateArrivalMapStatus()}
