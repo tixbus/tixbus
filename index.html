@@ -2127,9 +2127,29 @@ function diagramArrivalRows(code,id,dir,n=nowMin(),day=todayDay(code),tomorrow){
  }
  return [...seen.values()].sort((a,b)=>a.m-b.m).slice(0,3);
 }
+// A terminal's published departure is not the arrival of an inbound GPS vehicle.
+function terminalScheduledDeparture(code,id,day=todayDay(code)){
+ return (stops[code]||[]).some(s=>s[0]===id&&stopKind(s)==='terminal')&&(times[code]||[]).some(t=>t[3]===id&&t[2]===day);
+}
+function passengerGpsDirection(code,id,dir='',groupKey=''){
+ const rows=(stops[code]||[]).filter(s=>s[0]===id&&(!groupKey||s[5]+'|'+s[7]===groupKey));
+ const dirs=[...new Set(rows.map(s=>s[5]).filter(Boolean))];
+ return dir?(dirs.includes(dir)?dir:null):dirs.length===1?dirs[0]:null;
+}
+function mergePassengerArrivals(scheduled,gps,n,departure=false){
+ const byMinute=new Map(scheduled.map(r=>[r.m,r]));
+ if(!departure)for(const r of gps){
+  if(!r.time||!Number.isFinite(r.minutes)||r.minutes<0)continue;
+  let m=toMin(r.time);if(m<n)m+=1440;
+  if(!Number.isFinite(m)||m<n||m-n>26)continue;
+  // The actual reported clock minute determines ordering; never drop an earlier timetable entry.
+  const prior=byMinute.get(m);if(!prior?.time)byMinute.set(m,{...r,m,estimated:false});
+ }
+ return [...byMinute.values()].sort((a,b)=>a.m-b.m).slice(0,3);
+}
 function diagramArrivalHtml(code,id,dir){
- const gps=window.TixBusArrivalRows?.(code,id,dir)||[];
- const a=gps.length?gps:diagramArrivalRows(code,id,dir);
+ const gps=window.TixBusArrivalRows?.(code,id,dir)||[],n=nowMin();
+ const a=mergePassengerArrivals(diagramArrivalRows(code,id,dir,n),gps,n,terminalScheduledDeparture(code,id));
  return Array.from({length:3},(_,i)=>{
   const r=a[i];if(!r)return '<span class="fb-diagram-time empty" aria-label="Sem próximo horário disponível">—</span>';
   const nextDay=r.m>=1440,txt=r.time||fmt(r.m),label=r.time?'Previsão GPS URBS':r.estimated?'Previsão estimada':'Horário da tabela';
@@ -2356,8 +2376,9 @@ function buildStops(){
 const dist=(a,b)=>Math.hypot((a[1]-b[1])*Math.cos(a[0]*Math.PI/180)*111320,(a[0]-b[0])*110540);
 // A previsão mantém o identificador da plataforma real, inclusive dentro de terminais.
 function nearArrival(c,id,n=nowMin(),day=todayDay(c),dir=''){
- const live=window.TixBusArrivalRows?.(c,id,dir)?.[0];
- if(live&&Number.isFinite(Number(live.minutes))&&Number(live.minutes)>=0&&live.time)return {id,minutes:Number(live.minutes),text:live.time+' ('+live.minutes+'min)'};
+ const gps=day===todayDay(c)?window.TixBusArrivalRows?.(c,id,dir)||[]:[];
+ const live=mergePassengerArrivals(diagramArrivalRows(c,id,dir,n,day),gps,n,terminalScheduledDeparture(c,id,day))[0];
+ if(live?.time)return {id,minutes:Number(live.minutes),text:live.time+' ('+live.minutes+'min)'};
  let b=Infinity;for(const t of times[c]||[])if(t[3]===id&&t[2]===day){const m=toMin(t[0]);if(m>=n&&m<b)b=m}
  if(Number.isFinite(b))return {id,minutes:b-n,text:fmt(b)+' ('+(b-n)+'min)'};
  const x=fc(c,id,day,dir).find(y=>y[0]>=n);
@@ -3899,16 +3920,23 @@ function active(){return alertTargetActive()&&cur.tab==='h';}
   // Keep the selected itinerary even when the passenger has not shared location.
   let groupKey='';
   try{const v=JSON.parse(cur.scheduleChoice||'null');if(Array.isArray(v)&&String(v[2])===String(cur.stop)&&(stops[cur.l.COD]||[]).some(s=>s[0]===cur.stop&&s[5]+'|'+s[7]===v[0]))groupKey=v[0]}catch{}
-  const selected=selectedAlertStop(cur.l.COD),dir=selected?.dir||cur.dir||'';
-  return cachedStopArrivals(cur.l.COD,cur.stop,dir,now,groupKey);
+  const selected=selectedAlertStop(cur.l.COD),dir=cur.dir||selected?.dir||'';
+  const n=nowMin(),gps=passengerStopGpsRows(cur.l.COD,cur.stop,dir,now,groupKey);
+  const first=mergePassengerArrivals(diagramArrivalRows(cur.l.COD,cur.stop,dir,n),gps,n,terminalScheduledDeparture(cur.l.COD,cur.stop))[0];
+  return first?.time?gps.filter(r=>r.eta===first.eta):[];
  }
  let arrivalStopCache={feed:null,rows:new Map()};
+ function passengerStopGpsRows(code,stop,dir,now,groupKey=''){
+  if(terminalScheduledDeparture(code,stop))return [];
+  const direction=passengerGpsDirection(code,stop,dir,groupKey);
+  return direction===null?[]:cachedStopArrivals(code,stop,direction,now,groupKey);
+ }
  function cachedStopArrivals(code,stop,dir,now,groupKey=''){
   if(!validFeed(now))return [];
   if(arrivalStopCache.feed!==feed)arrivalStopCache={feed,rows:new Map()};
   const key=[code,stop,dir,groupKey].join('|');
   if(!arrivalStopCache.rows.has(key)){
-   const rows=predict(code,stop,dir,feed.vehicles.filter(v=>v.line===code&&validVehicle(v,now)),now,groupKey,true);
+   const rows=predict(code,stop,dir,feed.vehicles.filter(v=>v.line===code&&validVehicle(v,now)),now,groupKey,false);
    arrivalStopCache.rows.set(key,rows);
   }
   return arrivalStopCache.rows.get(key).filter(r=>Number.isFinite(r.eta)&&r.eta>now+5000&&Number.isFinite(r.ts)&&r.ts<=now+10000&&now-r.ts<=MAX_AGE).map(r=>({...r,time:timeFmt(r.eta),minutes:Math.max(1,Math.ceil((r.eta-now)/60000))})).sort((a,b)=>a.eta-b.eta);
@@ -3920,10 +3948,10 @@ function active(){return alertTargetActive()&&cur.tab==='h';}
   if(!vehicles.length)return 'no-vehicle';
   return vehicles.some(v=>v.previous&&Number.isFinite(v.previous.lat)&&Number.isFinite(v.previous.lon))?'active':'waiting';
  }
- window.TixBusGpsArrivalStatus=gpsArrivalStatus;
+ window.TixBusGpsArrivalStatus=(code,now=Date.now())=>cur?.l?.COD===code&&cur.stop&&terminalScheduledDeparture(code,cur.stop)?'departure':gpsArrivalStatus(code,now);
  window.TixBusArrivalRows=(code,stop,dir='')=>{
   if(typeof cur==='undefined'||!cur?.l||code!==cur.l.COD)return [];
-  return cachedStopArrivals(code,stop,dir,Date.now());
+  return passengerStopGpsRows(code,stop,dir,Date.now());
  };
 
  function render(){
@@ -3988,7 +4016,7 @@ async function consumeGpsRequest(task){
 // Automatic camera focus and follow per selected boarding stop/direction.
 // Raw GPS positions may be shown without a confirmed direction; only the
 // direction-aware forecast can label a vehicle as approaching the selected stop.
-const ARRIVAL_MAP_ZOOM=18,ARRIVAL_STOP_ZOOM=17;
+const ARRIVAL_MAP_ZOOM=18;
 let arrivalFollow=null;
 let arrivalMapFocus=null,arrivalFocusQueued=false,arrivalFocusMap=null,arrivalFocusPanelBusy=false;
 let arrivalMapApproachCache={feed:null,rows:new Map()},arrivalMapFocusedContext=null,arrivalMapStatus='';
@@ -4068,6 +4096,15 @@ function armArrivalMapFocus(){
  arrivalMapFocus={context:cur,key:'',preview:'',mode:''};
  updateArrivalMapStatus('Buscando próximo ônibus');queueArrivalMapFocus();
 }
+// A shared terminal platform can be the end of one direction and the
+// start of another. Track the unique inbound service, not a guessed departure.
+function terminalApproachTarget(code,stop,rows,all){
+ if(!terminalScheduledDeparture(code,stop)||rows.length<2||rows.some(s=>stopKind(s)!=='terminal'||dist([s[2],s[3]],[rows[0][2],rows[0][3]])>20))return null;
+ const inbound=rows.filter(s=>all.some(x=>x[5]===s[5]&&x[7]===s[7]&&Number(x[4])<Number(s[4])&&x[0]!==stop)&&!all.some(x=>x[5]===s[5]&&x[7]===s[7]&&Number(x[4])>Number(s[4])&&x[0]!==stop));
+ const keys=[...new Set(inbound.map(s=>s[5]+'|'+s[7]))];
+ if(keys.length!==1)return null;
+ return {code,stop,dir:inbound[0][5],groupKey:keys[0],terminalInbound:true};
+}
 function arrivalFocusSelection(){
  if(!cur?.stop||cur.l.METRO||cur.day!==todayDay(cur.l.COD))return null;
  const code=cur.l.COD,stop=cur.stop,all=stops[code]||[];
@@ -4084,6 +4121,7 @@ function arrivalFocusSelection(){
  if(cur.auto&&!groupKey&&!cur.dir){
   const age=Date.now()-meAt;
   if(!Array.isArray(me)||!me.every(Number.isFinite)||!Number.isFinite(meAcc)||meAcc>80||age< -10000||age>180000||nearStop(code)!==stop)return null;
+  const inbound=terminalApproachTarget(code,stop,rows,all);if(inbound)return inbound;
   if(cur.gpsState==='loading'){
    const dirs=new Set(rows.map(s=>s[5]).filter(Boolean));if(dirs.size!==1)return null;
    const near=rows.map(s=>({s,d:dist(me,[s[2],s[3]])})).sort((a,b)=>a.d-b.d)[0];
@@ -4109,30 +4147,6 @@ function mapApproachingRows(target,now){
  }
  return arrivalMapApproachCache.rows.get(key).filter(r=>r.dir===target.dir&&Number.isFinite(r.eta)&&r.eta>now+5000&&Number.isFinite(r.ts)&&now-r.ts<=MAX_AGE&&r.ts<=now+10000);
 }
-function arrivalFocusReference(){
- if(!cur?.l)return null;
- let row=null;
- if(cur.l.METRO){
-  const rec=amepRecord(cur.l),trip=amepSelectTrip(rec);
-  row=amepStopRow(rec,cur.amepTrip,cur.amepStop)||trip?.t?.find(s=>Number.isFinite(s[2])&&Number.isFinite(s[3]))||rec?.p?.[0]?.t?.[0];
- }else{
-  const all=stops[cur.l.COD]||[];
-  let choice='';try{choice=JSON.parse(cur.scheduleChoice||'null')?.[0]||''}catch{}
-  const candidates=all.filter(s=>s[0]===cur.stop&&Number.isFinite(s[2])&&Number.isFinite(s[3]));
-  row=candidates.find(s=>choice&&s[5]+'|'+s[7]===choice)||candidates.find(s=>cur.dir&&s[5]===cur.dir)||candidates[0];
-  // "Todos os terminais" or incomplete stop catalogue: use a real stop on this
-  // line rather than opening a city-wide map.
-  if(!row){
-   const rows=all.filter(s=>Number.isFinite(s[2])&&Number.isFinite(s[3])&&(!cur.dir||s[5]===cur.dir));
-   if(Array.isArray(me)&&me.every(Number.isFinite)&&rows.length)row=rows.reduce((a,b)=>dist(me,[a[2],a[3]])<=dist(me,[b[2],b[3]])?a:b);
-   else row=rows[0]||all.find(s=>Number.isFinite(s[2])&&Number.isFinite(s[3]));
-  }
- }
- if(row&&Number.isFinite(row[2])&&Number.isFinite(row[3]))return {id:String(row[0]),xy:[row[2],row[3]]};
- // Last resort for a line without stop coordinates: its actual route geometry.
- const route=cur.l.METRO?amepPoly(amepSelectTrip(amepRecord(cur.l))?.g||''):Object.values(shapes[cur.l.COD]||{}).find(s=>Array.isArray(s)&&s.length);
- const xy=route?.find(p=>Array.isArray(p)&&p.every(Number.isFinite));return xy?{id:'route',xy}:null;
-}
 function focusArrivalCamera(xy,zoom,text){
  if(!Array.isArray(xy)||xy.length!==2||!xy.every(Number.isFinite))return false;
  map.invalidateSize({pan:false,animate:false});
@@ -4152,7 +4166,7 @@ function attemptArrivalMapFocus(){
  // asynchronously; explicit changes also arm a brand-new request.
  const key=[cur.l.COD,cur.l.METRO?cur.amepTrip:cur.dir,cur.l.METRO?cur.amepStop:cur.stop,cur.scheduleChoice||'',cur.day].join('|');
  if(key!==request.key){request.key=key;request.preview='';request.mode='';arrivalFollow=null}
- const ref=arrivalFocusReference(),target=arrivalFocusSelection();
+ const target=arrivalFocusSelection();
  const fleet=cur.l.METRO||!validFeed(now)?[]:feed.vehicles.filter(v=>v.line===cur.l.COD&&validVehicle(v,now));
  const bus=selectApproachingVehicle(target,fleet,now);
  if(bus){
@@ -4163,16 +4177,10 @@ function attemptArrivalMapFocus(){
   if(focusArrivalCamera(pos?[pos.lat,pos.lng]:coords(bus),ARRIVAL_MAP_ZOOM,'Acompanhando próximo ônibus · GPS URBS'))startArrivalFollow(bus,target);else arrivalMapFocus=request;
   return;
  }
- // Never center the map on a bus based on straight-line distance alone.
- // Wait at the actual boarding stop until an approaching vehicle is confirmed.
- const explicit=!!cur.dir||!!cur.scheduleChoice||(!cur.auto&&!!cur.stop);
- // No reliable arriving vehicle: still open at street level by the actual
- // boarding point, and upgrade to the correct vehicle when data becomes available.
- if(ref&&request.preview!=='stop:'+ref.id){
-  const status=cur.l.METRO?'Parada selecionada · AMEP':cur.day!==todayDay(cur.l.COD)?'Parada selecionada':target?.dir||explicit?'Parada · aguardando ônibus neste sentido':'Parada · aguardando localização/sentido';
-  if(focusArrivalCamera(ref.xy,ARRIVAL_STOP_ZOOM,status)){request.preview='stop:'+ref.id;request.mode='stop'}
- }
- if(cur.l.METRO&&!['loading'].includes(cur.amepLoc)&&!cur.amepAuto){arrivalMapFocus=null;updateArrivalMapStatus()}
+ // While there is no confirmed approaching vehicle, leave the camera alone.
+ // The stop and route remain visible and can still be selected manually.
+ if(cur.l.METRO||cur.day!==todayDay(cur.l.COD)){arrivalMapFocus=null;updateArrivalMapStatus('');return}
+ updateArrivalMapStatus(target?.dir?'Aguardando ônibus neste sentido':'Aguardando localização/sentido');
 }
 function queueArrivalMapFocus(){
  if(!arrivalMapFocus||arrivalFocusQueued)return;
