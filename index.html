@@ -3538,7 +3538,8 @@ function liveBusRouteHeading(v,reference,line,selectedShape){
 }
 // Map-only short-horizon dead reckoning. Never update the real feed or use
 // these coordinates for arrival forecasts, notifications or feedback.
-const BUS_ESTIMATE_MS=130000,BUS_ESTIMATE_MAX_METERS=1000,BUS_STOP_RADIUS=20;
+// Allow one shared-cache poll after its 130 s lease, never extrapolate indefinitely.
+const BUS_ESTIMATE_MS=145000,BUS_ESTIMATE_MAX_METERS=1000,BUS_STOP_RADIUS=20,BUS_ESTIMATE_FRAME_MS=100;
 const busPathCache=new WeakMap();
 function busPath(shape){
  if(busPathCache.has(shape))return busPathCache.get(shape);
@@ -3591,7 +3592,10 @@ function estimateBusTravel(v,fixes,variants,direction='',model=null){
   const path=busPath(shape);
   if(!path.length)continue;
   const allowed=model?.patterns?.find(p=>p.shape===shape)?.matches?.filter(m=>m.dir===direction&&m.penalty<=90);
-  if(direction&&model?.patterns?.length&&!allowed?.length)continue;
+  // Missing classification is not evidence against a route. Use confirmed
+  // GPS movement on its geometry; reject only explicitly conflicting patterns.
+  const matches=model?.patterns?.find(p=>p.shape===shape)?.matches?.filter(m=>m.penalty<=90);
+  if(direction&&matches?.length&&!allowed?.length)continue;
   const old=busPathCandidates([anchor.lat,anchor.lon],path),curr=busPathCandidates([v.lat,v.lon],path);
   for(const a of old)for(const b of curr){
    const delta=b.pos-a.pos,sign=Math.sign(delta),meters=Math.abs(delta),speed=meters/dt*3600;
@@ -3617,7 +3621,7 @@ function estimateBusTravel(v,fixes,variants,direction='',model=null){
 function estimatedBusPoint(plan,now){
  if(!plan||plan.stationary||now<=plan.t)return null;
  const elapsed=Math.min(BUS_ESTIMATE_MS,Math.max(0,now-plan.t)),distance=Math.min(plan.cap,plan.speed*elapsed/3600);
- if(distance<3)return null;
+ if(distance<.15)return null;
  return {...busPathPoint(plan.path,plan.pos+plan.sign*distance,plan.sign),paused:elapsed>=BUS_ESTIMATE_MS||distance>=plan.cap};
 }
 
@@ -3630,6 +3634,27 @@ function liveBusIcon(v,col,ink,heading,zoom,line,direction=''){
  return L.divIcon({className:'fb-live-bus fb-live-bus3d',html:'<b class="fb-bus3d-badge" style="background:'+esc(col)+';color:'+esc(ink)+'">'+esc(v.line)+'</b>'+(sprite?'<img class="fb-bus3d-model" title="'+esc((direction?'Sentido '+direction+' · ':'')+liveBusModelTitle(v,line))+'" style="left:'+bodyLeft+'px;top:'+badgeTop+'px;width:'+bodyWidth+'px;height:'+bodyHeight+'px" src="'+sprite.url+'" alt="" draggable="false">':''),iconSize:[w,h],iconAnchor:[ax,ay],popupAnchor:[w/2-ax,-ay]});
 }
 function stopBusAnimation(rec){if(rec.anim){cancelAnimationFrame(rec.anim);rec.anim=0}}
+// The displayed bearing belongs to the displayed position, not to the zoom
+// level or to an older official fix. All icon changes use this single state.
+function paintBusIcon(rec,heading=rec.visualHeading??rec.heading,zoom=map.getZoom()){
+ const v=rec.fix,col=lc(cur.l),ink=fg(cur.l);
+ const bucket=Math.round((heading+360)%360/BUS_HEADING_STEP)%(360/BUS_HEADING_STEP);
+ const key=[liveBusModel(v.type,cur.l,v.id,v.line),liveBusModelTitle(v,cur.l),bucket,zoom,col,ink,rec.direction].join('|');
+ rec.visualHeading=heading;
+ if(rec.iconKey===key)return;
+ rec.marker.options.title=rec.title;
+ rec.marker.setIcon(liveBusIcon(v,col,ink,heading,zoom,cur.l,rec.direction));
+ rec.iconKey=key;rec.displayHeading=bucket;
+ const el=rec.marker.getElement?.();
+ if(el){el.classList.toggle('fb-estimated',rec.estimateState?.startsWith('Posição estimada')||false);el.setAttribute('aria-label',rec.title+(rec.estimateState?' · '+rec.estimateState:''))}
+}
+function resizeLiveBusIcons(){
+ if(!liveMapActive())return;
+ for(const rec of liveBusMarkers.values())paintBusIcon(rec);
+ // A zoom must not select a different shape, restart the estimator, or
+ // return the marker to its last official coordinate.
+ scheduleBusEstimates();
+}
 let busEstimateTimer=0;
 function stopBusEstimateTimer(){if(busEstimateTimer){clearTimeout(busEstimateTimer);busEstimateTimer=0}}
 function setBusEstimateState(rec,state){
@@ -3653,45 +3678,51 @@ function tickBusEstimates(){
   const q=estimatedBusPoint(plan,now);
   if(!q){
    const state=plan?.stationary?'Parado · 3 posições GPS no mesmo local':'';
-   if(rec.estimateState?.startsWith('Posição estimada'))rec.marker.setLatLng(coords(v));
+   // First tick may be before the GPS timestamp or below one pixel of
+   // movement: keep scheduling instead of sleeping until the next poll.
+   if(plan&&!plan.stationary&&now<plan.t+BUS_ESTIMATE_MS)moving=true;
+   if(rec.estimateState?.startsWith('Posição estimada')){rec.marker.setLatLng(coords(v));paintBusIcon(rec,rec.heading)}
    setBusEstimateState(rec,state);continue;
   }
   if(!q.paused)moving=true;
   const state=q.paused?'Posição estimada · aguardando GPS':'Posição estimada pelo percurso';
   const pos=rec.marker.getLatLng();
-  if(gpsFixDistance([pos.lat,pos.lng],q.xy)>0.7)rec.marker.setLatLng(q.xy);
-  const bucket=Math.round(q.heading/BUS_HEADING_STEP)%(360/BUS_HEADING_STEP);
-  if(bucket!==rec.displayHeading){
-   rec.displayHeading=bucket;
-   rec.marker.setIcon(liveBusIcon(v,lc(cur.l),fg(cur.l),q.heading,map.getZoom(),cur.l,rec.direction));
-  }
+  if(gpsFixDistance([pos.lat,pos.lng],q.xy)>.12)rec.marker.setLatLng(q.xy);
+  paintBusIcon(rec,q.heading);
   setBusEstimateState(rec,state);
   if(arrivalFollow?.context===cur&&arrivalFollow.id===v.id){
    updateArrivalMapStatus('Acompanhando próximo ônibus · posição estimada');
    followArrivalVehicleFrame(v,rec,true);
   }
  }
- if(moving)busEstimateTimer=setTimeout(tickBusEstimates,500);
+ if(moving)busEstimateTimer=setTimeout(tickBusEstimates,BUS_ESTIMATE_FRAME_MS);
 }
-function scheduleBusEstimates(){if(!busEstimateTimer&&!document.hidden&&liveMapActive()&&liveBusMarkers.size)busEstimateTimer=setTimeout(tickBusEstimates,500)}
+function scheduleBusEstimates(){if(!busEstimateTimer&&!document.hidden&&liveMapActive()&&liveBusMarkers.size)busEstimateTimer=setTimeout(tickBusEstimates,BUS_ESTIMATE_FRAME_MS)}
 function clearBusMarkers(){
  stopBusEstimateTimer();
  for(const rec of liveBusMarkers.values())stopBusAnimation(rec);
  liveBusMarkers.clear();if(liveVehicleLayer)liveVehicleLayer.clearLayers();liveVehicleSignature=null;liveBusLine=null;
 }
-function moveBusMarker(rec,v,motion){
+function moveBusMarker(rec,v,plan){
  stopBusAnimation(rec);
- const target=coords(v),pos=rec.marker.getLatLng(),from=[pos.lat,pos.lng];
- // Only animate between two received positions, never beyond the newest fix.
+ const now=Date.now(),q=estimatedBusPoint(plan,now);
+ const target=q?.xy||coords(v),heading=q?.heading??rec.heading;
+ const state=q?(q.paused?'Posição estimada · aguardando GPS':'Posição estimada pelo percurso'):plan?.stationary?'Parado · 3 posições GPS no mesmo local':'';
  const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(!motion||motion.dist>650||document.hidden||reduced){rec.marker.setLatLng(target);followArrivalVehicleFrame(v,rec,true);return}
- const start=performance.now(),duration=750;
+ const snap=()=>{rec.marker.setLatLng(target);paintBusIcon(rec,heading);setBusEstimateState(rec,state)};
+ if(!plan||plan.stationary||!q||document.hidden||reduced){snap();return}
+ const from=rec.marker.getLatLng(),end=plan.pos+plan.sign*Math.min(plan.cap,plan.speed*Math.min(BUS_ESTIMATE_MS,Math.max(0,now-plan.t))/3600);
+ const startPos=busPathCandidates([from.lat,from.lng],plan.path).filter(p=>p.off<=22&&Math.abs(end-p.pos)<=850).sort((a,b)=>a.off-b.off||Math.abs(end-a.pos)-Math.abs(end-b.pos))[0];
+ if(!startPos||Math.abs(end-startPos.pos)<2){snap();return}
+ const start=performance.now(),duration=850;
  const tick=at=>{
-  if(document.hidden||!liveMapActive()||liveBusMarkers.get(v.id)!==rec){rec.marker.setLatLng(target);rec.anim=0;return}
-  const t=Math.min(1,Math.max(0,(at-start)/duration));
-  rec.marker.setLatLng([from[0]+(target[0]-from[0])*t,from[1]+(target[1]-from[1])*t]);
-  followArrivalVehicleFrame(v,rec,t>=1);
-  rec.anim=t<1?requestAnimationFrame(tick):0;
+  if(document.hidden||!liveMapActive()||liveBusMarkers.get(v.id)!==rec){rec.anim=0;return}
+  const f=Math.min(1,Math.max(0,(at-start)/duration)),ease=f*f*(3-2*f);
+  const p=busPathPoint(plan.path,startPos.pos+(end-startPos.pos)*ease,plan.sign);
+  rec.marker.setLatLng(p.xy);paintBusIcon(rec,p.heading);setBusEstimateState(rec,state);
+  followArrivalVehicleFrame(v,rec,f>=1);
+  rec.anim=f<1?requestAnimationFrame(tick):0;
+  if(!rec.anim)scheduleBusEstimates();
  };
  rec.anim=requestAnimationFrame(tick);
 }
@@ -3700,8 +3731,8 @@ function renderVehicles(){
  if(!map)return;
  queueArrivalMapFocus();
  if(liveBusZoomMap!==map){
-  if(liveBusZoomMap)liveBusZoomMap.off('zoomend',renderVehicles);
-  liveBusZoomMap=map;map.on('zoomend',renderVehicles);
+  if(liveBusZoomMap)liveBusZoomMap.off('zoomend',resizeLiveBusIcons);
+  liveBusZoomMap=map;map.on('zoomend',resizeLiveBusIcons);
  }
  if(liveBusLayerMap!==map){
   clearBusMarkers();if(liveVehicleLayer&&liveBusLayerMap)liveBusLayerMap.removeLayer(liveVehicleLayer);
@@ -3716,37 +3747,40 @@ function renderVehicles(){
   used.add(v.id);rows.push(v);
  }
  const directions=new Map(rows.map(v=>[v.id,vehicleTravelDirection(v,cur.l,liveBusMarkers.get(v.id)?.fix)]));
- const signature=line+'|'+(cur.shape||'')+'|'+zoom+'|'+col+'|'+rows.map(v=>[v.id,v.timestamp,v.lat,v.lon,v.type,v.previous?.lat,v.previous?.lon,v.previous?.timestamp,directions.get(v.id)].join(',')).join(';');
+ const signature=line+'|'+(cur.shape||'')+'|'+zoom+'|'+col+'|'+rows.map(v=>[v.id,v.timestamp,v.lat,v.lon,v.type,v.previous?.lat,v.previous?.lon,v.previous?.timestamp,(Array.isArray(v.history)?v.history:[]).slice(-8).map(p=>[p.timestamp,p.lat,p.lon].join(',')).join(':'),directions.get(v.id)].join(',')).join(';');
  if(signature===liveVehicleSignature){syncArrivalFollow();scheduleBusEstimates();return}liveVehicleSignature=signature;
  for(const [id,rec] of liveBusMarkers)if(!used.has(id)){stopBusAnimation(rec);liveVehicleLayer.removeLayer(rec.marker);liveBusMarkers.delete(id)}
  for(const v of rows){
   let rec=liveBusMarkers.get(v.id);
   const newer=rec&&Date.parse(v.timestamp)>Date.parse(rec.fix.timestamp);
   const motion=liveBusMotion(v.previous,v)||(newer?liveBusMotion(rec.fix,v):null);
-  const heading=liveBusRouteHeading(v,motion?.heading??rec?.heading,line,cur.shape);
+  // A selected route variant is a passenger preference, not evidence of bus direction.
+  const changed=!rec||newer||v.lat!==rec.fix.lat||v.lon!==rec.fix.lon;
+  const heading=changed?liveBusRouteHeading(v,motion?.heading??rec?.heading,line,null):rec.heading;
   const direction=directions.get(v.id)||'';
   const title='Linha '+v.line+' · '+v.id+' · '+(direction?'Sentido '+direction:'Identificando sentido')+' · '+liveBusModelTitle(v,cur.l);
   const iconKey=[liveBusModel(v.type,cur.l,v.id,v.line),liveBusModelTitle(v,cur.l),Math.round(heading/BUS_HEADING_STEP)%(360/BUS_HEADING_STEP),zoom,col,ink,direction].join('|');
   const routeSet=shapes?.[line];
-  const estimateKey=[v.timestamp,v.lat,v.lon,direction,...(vehicleDirectionTracks.get(v.id)?.fixes||[]).slice(-5).map(p=>p.timestamp+','+p.lat+','+p.lon)].join('|');
+  const estimateKey=[v.timestamp,v.lat,v.lon,direction,...(vehicleDirectionTracks.get(v.id)?.fixes||[]).slice(-5).map(p=>p.timestamp+','+p.lat+','+p.lon),...(Array.isArray(v.history)?v.history:[]).slice(-8).map(p=>p.timestamp+','+p.lat+','+p.lon)].join('|');
   const estimate=rec?.estimateKey===estimateKey&&rec?.estimateShapes===routeSet?rec.estimate:
-    estimateBusTravel(v,vehicleDirectionTracks.get(v.id)?.fixes,Object.values(routeSet||{}),direction,directionModel(line,cur.l));
+    estimateBusTravel(v,[...(vehicleDirectionTracks.get(v.id)?.fixes||[]),...(Array.isArray(v.history)?v.history:[]),rec?.fix],Object.values(routeSet||{}),direction,directionModel(line,cur.l));
   const popup=vehiclePopupHtml(v,cur.l,col,ink,direction,newer?'':rec?.estimateState||'');
   if(!rec){
    const marker=L.marker(coords(v),{icon:liveBusIcon(v,col,ink,heading,zoom,cur.l,direction),zIndexOffset:1500,title,alt:'Ônibus da linha '+v.line}).bindPopup(popup,{className:'fb-vehicle-popup',minWidth:180,maxWidth:280}).addTo(liveVehicleLayer);
-   rec={marker,fix:v,heading,iconKey,popup,direction,anim:0,estimate,estimateKey,estimateShapes:routeSet,estimateState:"",displayHeading:Math.round(heading/BUS_HEADING_STEP)%(360/BUS_HEADING_STEP),title};liveBusMarkers.set(v.id,rec);
+   rec={marker,fix:v,heading,visualHeading:heading,iconKey,popup,direction,anim:0,estimate,estimateKey,estimateShapes:routeSet,estimateState:"",displayHeading:Math.round(heading/BUS_HEADING_STEP)%(360/BUS_HEADING_STEP),title};liveBusMarkers.set(v.id,rec);
   }else{
-   if(rec.iconKey!==iconKey){rec.marker.options.title=title;rec.marker.setIcon(liveBusIcon(v,col,ink,heading,zoom,cur.l,direction));rec.iconKey=iconKey;rec.displayHeading=Math.round(heading/BUS_HEADING_STEP)%(360/BUS_HEADING_STEP)}
    if(popup!==rec.popup){rec.marker.setPopupContent(popup);rec.popup=popup}
-   if(newer||v.lat!==rec.fix.lat||v.lon!==rec.fix.lon){
+   if(changed){
     // Each real fix corrects the visual estimate, even if the position
     // repeats. Do not animate a correction across intervening buildings.
-    stopBusAnimation(rec);rec.marker.setLatLng(coords(v));rec.estimateState='';
+    stopBusAnimation(rec);rec.estimateState='';
    }
    rec.fix=v;rec.heading=heading;rec.direction=direction;rec.title=title;rec.estimate=estimate;rec.estimateKey=estimateKey;rec.estimateShapes=routeSet;
+   // Periodic renders may update labels, but preserve the current model bearing.
+   if(changed)moveBusMarker(rec,v,estimate);else paintBusIcon(rec);
   }
  }
- syncArrivalFollow();scheduleBusEstimates();
+ tickBusEstimates();syncArrivalFollow();scheduleBusEstimates();
 }
 
 // Monitor the selected stop locally; official GPS is the only source of arrival alerts.
