@@ -105,12 +105,12 @@
  }
  window.FootixDailyBase={
   async prepare(data,config){
-   const cache=await Promise.race([read(),timeout(500,{})]);const metaPromise=fetchMeta(config);
-   const meta=await Promise.race([metaPromise,timeout(2200,null)]);const catalog=safeCatalog(meta)||cache.catalog;
-   if(catalog)cache.catalog=catalog;
-   const catalogCount=applyCatalog(data,catalog);
+   const metaPromise=fetchMeta(config);
+   const cache=await Promise.race([read(),timeout(500,{})]);
+   // Never wait for the network to display the last verified local catalogue.
+   const catalogCount=applyCatalog(data,cache.catalog);
    let n=0;if(cache.patchSchema===PATCH_SCHEMA&&cache.patch&&dateOK(cache.feedDate)&&cache.feedDate>=BASELINE&&cache.feedDate<=day())n=applyPatch(data,cache.patch);
-   show(meta,cache,n,catalogCount);
+   show(null,cache,n,catalogCount);
    // Refresh is asynchronous and only applies new schedules on the next opening,
    // so a route already in use never changes under a passenger.
    setTimeout(()=>refresh(config,cache,metaPromise,n),0);
