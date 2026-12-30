@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {webcrypto} from 'node:crypto';
 const source=fs.readFileSync(new URL('../passenger-ui.js',import.meta.url),'utf8');
 const fragment=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i+1);assert(i>=0&&j>i);return source.slice(i,j)};
 let currentScroll,observer,calls=[],writes=0;
@@ -50,7 +51,7 @@ vm.runInContext(fragment(' function installHeadwayCache(){',' function init(){')
 const now=Date.now(),lat=-25.45,lon=-49.25;
 const all=[['s','Stop',lat,lon,1,'Centro','','p'],['n','Next',lat+.004,lon,2,'Centro','','p']];
 const geometry={a:[[lat-.01,lon],[lat,lon],[lat+.004,lon]]};
-const gc=vm.createContext({active:()=>true,cur:{l:{COD:'689',NOME:'Linha 689'},stop:'s',dir:'Centro',auto:true,day:1},todayDay:()=>1,me:[lat,lon],meAt:now,meAcc:20,Date,stops:{'689':all},shapes:{'689':geometry},dist:(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])*110540});
+const gc=vm.createContext({window:{},crypto:webcrypto,active:()=>true,cur:{l:{COD:'689',NOME:'Linha 689'},stop:'s',dir:'Centro',auto:true,day:1},todayDay:()=>1,me:[lat,lon],meAt:now,meAcc:20,Date,stops:{'689':all},shapes:{'689':geometry},dist:(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])*110540});
 vm.runInContext(fragment(' function routeProjection(', ' async function syncRemote(){')+'\nglobalThis.target=remoteTarget;globalThis.projections=0;const oldProjection=routeProjection;routeProjection=(...args)=>{projections++;return oldProjection(...args)};',gc);
 const first=gc.target();assert(first&&first.routes.length===1);assert.equal(gc.projections,2);assert.equal(gc.target(),first);assert.equal(gc.projections,2);
 gc.me=[lat+.01,lon];assert.equal(gc.target(),null,'must recheck distance even for cached route');gc.me=[lat,lon];gc.meAt=now-190000;assert.equal(gc.target(),null,'stale GPS must remain ineligible');gc.meAt=now;gc.meAcc=90;assert.equal(gc.target(),null);gc.meAcc=20;gc.shapes['689']={...geometry};assert.notEqual(gc.target(),first);assert.equal(gc.projections,4);

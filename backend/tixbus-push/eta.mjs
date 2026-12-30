@@ -43,3 +43,17 @@ export function allowedEndpoint(value){
   u.hostname==='wns2-par02p.notify.windows.com'||u.hostname.endsWith('.notify.windows.com')
  )}catch{return false}
 }
+
+// A consultation follows one arrival, never the next bus on the same line.
+export function watchDecision(w,vehicles,now){
+ const previous=w.last_notice||{};
+ if(previous.completed)return {action:'wait'};
+ const a=arrival(w,previous.id?vehicles.filter(v=>v.id===previous.id):vehicles,now);
+ if(!a)return previous.id&&now>=previous.eta-45000
+  ?{action:'complete',marker:{...previous,completed:true}}:{action:'wait'};
+ if(previous.id&&a.ts<=previous.ts)return {action:'wait'};
+ const minutes=Math.ceil((a.eta-now)/60000);
+ if(minutes<2||minutes>5)return {action:'wait'};
+ if(previous.id&&previous.minutes<=minutes)return {action:'update',marker:{...previous,eta:a.eta,ts:a.ts}};
+ return {action:'send',a,minutes,marker:{id:a.id,minutes,eta:a.eta,ts:a.ts}};
+}

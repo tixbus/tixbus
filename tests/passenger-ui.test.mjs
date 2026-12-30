@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {webcrypto} from 'node:crypto';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const html=read('index.html'),script=read('passenger-ui.js'),daily=read('daily-loader.js');
-assert.match(daily,/passenger-ui\.js\?v=5/);
+assert.match(daily,/passenger-ui\.js\?v=6/);
 assert.match(html,/liveMapActive\(\)&&cur.day===todayDay/);
 assert.match(html,/ALERT_RADIUS=350/);
 assert.match(html,/arrivalAlertDecision\(/);
@@ -13,6 +14,7 @@ const storage=new Map();const nodes={sheet:{classList:{contains:()=>true}},vMap:
 const originalStops=[{id:'u1',name:'Rua Teste',lat:0,lng:0,lines:new Set(['100'])}];
 let req=0,cleared=0,draws=0,bodies=0,watchCallback,notificationResult='granted';
 const ctx=vm.createContext({
+ crypto:webcrypto,
  document:{hidden:false,readyState:'loading',getElementById:i=>nodes[i]||null,querySelector:()=>null,querySelectorAll:()=>[],createElement:()=>({}),head:{append(){}},addEventListener(){}},
  window:{isSecureContext:true,Notification:{}},
  Notification:{permission:'default',requestPermission:async()=>{req++;return notificationResult}},
@@ -47,3 +49,20 @@ assert.match(script,/#sb>\.fb-photo-btn,#sb>button\[data-a="pin"\]/);
 assert.doesNotMatch(script,/tix-stop-actions/);
 assert.match(html,/\$\{photoButton\(s\[0\]\)\}/);
 console.log('Passenger UI: permission flow, metro catalogue, combined search, accurate GPS watch, manual selection and cleanup OK.');
+
+// Walking nearby doesn't end the consultation; confirmed vehicle-like movement does.
+ctx.document.hidden=false;ctx.cur={l:{COD:'100'},auto:true,stop:'old',tab:'h',dir:'A'};
+assert(ctx.window.TixBusAlertAllowed('100','old',[0,0],'A'));
+const tick=Date.now();
+ctx.window.TixBusAlertPosition([0,.0002],10,tick-10000,1);
+ctx.window.TixBusAlertPosition([0,.0003],10,tick-5000,1);
+assert(ctx.window.TixBusAlertAllowed('100','old',[0,0],'A'));
+ctx.window.TixBusAlertPosition([0,.0024],10,tick,10);
+assert.equal(ctx.window.TixBusAlertAllowed('100','old',[0,0],'A'),false);
+assert.equal(ctx.window.TixBusAlertAllowed('100','new',[0,.0024],'A'),false);
+ctx.cur={...ctx.cur};
+assert(ctx.window.TixBusAlertAllowed('100','new',[0,.0024],'A'));
+ctx.window.TixBusAlertLock({id:'a',eta:tick+120000,ts:tick});
+assert.deepEqual(Array.from(ctx.window.TixBusAlertRows([{id:'a'},{id:'b'}],tick),r=>r.id),['a']);
+assert.equal(ctx.window.TixBusAlertRows([{id:'b'}],tick+80000).length,0);
+console.log('Boarding session: nearby walking, boarding movement, no automatic rearm, new consultation and single-vehicle lock OK.');

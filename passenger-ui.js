@@ -12,7 +12,7 @@
  const supported=()=>window.isSecureContext&&'Notification' in window;
  const PUSH_ON='tixbus-push-enabled-v1',PUSH_TOKEN='tixbus-push-token-v1',PUSH_ASKED='tixbus-push-welcome-v1';
  const pushSupported=()=>supported()&&'serviceWorker' in navigator&&'PushManager' in window;
- let pushReg=null,pushKey=null,pushSub=null,pushWarm=null,lastRemote='',lastRemoteAt=0,remoteBusy=false;
+ let pushReg=null,pushKey=null,pushSub=null,pushWarm=null,lastRemote=stored('tixbus-remote-watch')||'',lastRemoteAt=0,remoteBusy=false,remoteDirty=false;
  const pushUrl=()=>cloudURL+'/functions/v1/tixbus-push';
  function pushToken(){let t=stored(PUSH_TOKEN);if(!t){t=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');save(PUSH_TOKEN,t)}return t}
  function b64(s){return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0))}
@@ -71,6 +71,46 @@
   for(let i=1;i<shape.length;i++){const a=shape[i-1],b=shape[i],x=(b[1]-a[1])*k,y=(b[0]-a[0])*110540,px=(p[1]-a[1])*k,py=(p[0]-a[0])*110540,len=Math.hypot(x,y);if(!len)continue;const t=Math.max(0,Math.min(1,(x*px+y*py)/(len*len))),off=Math.hypot(px-t*x,py-t*y);if(!best||off<best.off)best={off,pos:along+t*len};along+=len}
   return best;
  }
+ // One automatic boarding consultation is anchored to its original platform.
+ let journey=null;
+ function currentJourney(){
+  if(!cur?.l)return null;
+  if(journey?.context!==cur)journey={context:cur,session:Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join(''),anchor:null,ended:false,vehicle:null,eta:0,ts:0};
+  return journey;
+ }
+ function endJourney(j){
+  if(!j||j.ended)return;
+  j.ended=true;remoteDirty=true;
+  window.TixBusHideLocalAlert?.();syncRemote();
+ }
+ function anchorJourney(code,stopId,xy,dir){
+  const j=currentJourney();if(!j||j.ended)return null;
+  if(!j.anchor)j.anchor={code,stopId:String(stopId),xy,dir};
+  return j.anchor.code===code&&j.anchor.stopId===String(stopId)&&j.anchor.dir===dir?j:null;
+ }
+ function passengerMoved(j,xy,accuracy,ts,speed){
+  if(!j?.anchor||j.ended||!Number.isFinite(accuracy)||accuracy>80||!Number.isFinite(ts)||Date.now()-ts>30000)return false;
+  const d=dist(xy,j.anchor.xy),old=j.fix;
+  if(old&&ts<=old.ts)return false;
+  j.fix={xy,ts,d,accuracy};
+  const moving=old&&ts-old.ts>=3000&&ts-old.ts<=120000&&d-old.d>Math.max(30,accuracy,old.accuracy)&&dist(old.xy,xy)/(ts-old.ts)*1000>=4;
+  return d>350+accuracy||d>150+accuracy&&moving&&(!Number.isFinite(speed)||speed>=3);
+ }
+ function observeJourneyPosition(xy,accuracy,ts,speed){
+  const j=currentJourney();if(passengerMoved(j,xy,accuracy,ts,speed))endJourney(j);
+ }
+ window.TixBusAlertAllowed=(code,stopId,xy,dir)=>!!anchorJourney(code,stopId,xy,dir);
+ window.TixBusAlertPosition=observeJourneyPosition;
+ window.TixBusAlertRows=(rows,now)=>{
+  const j=currentJourney();if(!j||j.ended)return [];
+  if(!j.vehicle)return rows;
+  if(now>=j.eta-45000){endJourney(j);return []}
+  return rows.filter(r=>r.id===j.vehicle);
+ };
+ window.TixBusAlertLock=r=>{
+  const j=currentJourney();if(!j||j.ended)return;
+  if(!j.vehicle||j.vehicle===r.id&&r.ts>j.ts){j.vehicle=r.id;j.eta=r.eta;j.ts=r.ts}
+ };
  let remoteGeometry=null;
  function remoteTarget(){
   if(!active()||cur.l.METRO||!cur.stop||cur.day!==todayDay(cur.l.COD)||!me||meAcc>80||Date.now()-meAt>180000)return null;
@@ -81,9 +121,10 @@
   const byDistance=selected.map(s=>({s,d:dist(me,[s[2],s[3]])})).sort((a,b)=>a.d-b.d),near=byDistance[0];
   if(near.d>350||!near.s[5])return null;
   if(cur.auto&&!cur.dir&&!choice&&all.some(s=>s[0]!==near.s[0]&&s[5]!==near.s[5]&&dist(me,[s[2],s[3]])<=near.d+Math.max(10,Math.min(40,meAcc))&&dist([near.s[2],near.s[3]],[s[2],s[3]])>12))return null;
+  const j=anchorJourney(code,near.s[0],[near.s[2],near.s[3]],near.s[5]);if(!j)return null;
   // Eligibility still depends on each fresh GPS fix. Only the static geometry
   // for the chosen platform/pattern is cached; expiration and alerts are unchanged.
-  const geometryKey=JSON.stringify([code,cur.stop,near.s[5],choice]);
+  const geometryKey=JSON.stringify([code,cur.stop,near.s[5],choice,j.session]);
   const geometry=shapes[code];
   if(remoteGeometry?.key===geometryKey&&remoteGeometry.all===all&&remoteGeometry.geometry===geometry){
    return remoteGeometry.target;
@@ -99,7 +140,7 @@
    }
   }
   if(!routes.length||routes.length>8)return null;
-  const target={key:[code,cur.stop,near.s[5],choice].join('|'),code,stopId:String(cur.stop),direction:near.s[5],lineName:cur.l.NOME,routes};
+  const target={key:[code,cur.stop,near.s[5],choice,j.session].join('|'),session:j.session,code,stopId:String(cur.stop),direction:near.s[5],lineName:cur.l.NOME,routes};
   remoteGeometry={key:geometryKey,all,geometry,target};
   return target;
  }
@@ -107,12 +148,14 @@
   if(document.hidden||remoteBusy||!pushSupported()||stored(PUSH_ON)!=='1'||Notification.permission!=='granted')return;
   if(!pushSub){await warmPush();if(!pushSub)return}
   const t=remoteTarget(),now=Date.now();if(!t&&!lastRemote)return;
+  // A transient GPS failure must not reset the backend's one-vehicle lock.
+  if(!t&&active()&&journey?.anchor&&!journey.ended&&lastRemote.endsWith('|'+journey.session))return;
   if(t&&t.key===lastRemote&&now-lastRemoteAt<60000)return;
-  remoteBusy=true;
+  remoteBusy=true;remoteDirty=false;
   try{
-   if(!t){await pushRequest({action:'cancel'});lastRemote='';lastRemoteAt=0}
-   else {const r=await pushRequest({action:'watch',code:t.code,stopId:t.stopId,direction:t.direction,lineName:t.lineName,routes:t.routes,subscription:pushSub.toJSON()});if(r.ok){lastRemote=t.key;lastRemoteAt=now}}
-  }catch{}finally{remoteBusy=false}
+   if(!t){await pushRequest({action:'cancel'});lastRemote='';lastRemoteAt=0;save('tixbus-remote-watch','')}
+   else {const r=await pushRequest({action:'watch',code:t.code,stopId:t.stopId,direction:t.direction,session:t.session,lineName:t.lineName,routes:t.routes,subscription:pushSub.toJSON()});if(r.ok){lastRemote=t.key;lastRemoteAt=now;save('tixbus-remote-watch',t.key)}}
+  }catch{}finally{remoteBusy=false;if(remoteDirty)queueMicrotask(syncRemote)}
  }
  const css=`
  #tixWelcomeAlerts{width:min(360px,calc(100% - 32px));box-sizing:border-box;border:1px solid var(--bd);border-radius:18px;background:var(--card);color:var(--fg);padding:20px;box-shadow:0 18px 80px #0007}
@@ -240,6 +283,7 @@
   const latitude=p.coords.latitude,longitude=p.coords.longitude,accuracy=p.coords.accuracy;
   if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||!Number.isFinite(accuracy)||accuracy>80)return;
   me=[latitude,longitude];meAt=p.timestamp||Date.now();meAcc=accuracy;
+  observeJourneyPosition(me,accuracy,meAt,p.coords.speed);
   if(target.l.METRO){
    if(!target.amepAuto||target.amepLoc==='loading')return;
    const r=amepRecord(target.l),n=amepBestStop(r,me,target.day),old=amepStopAt(amepSelectTrip(r),target.amepStop);
@@ -403,7 +447,7 @@
    document.addEventListener('click',e=>{
     if(!e.target.closest('#thb')||stored(PUSH_ON)!=='1')return;
     setTimeout(()=>{const d=get('fbThemeDialog');if(!d||get('tixPushOff'))return;
-     const b=document.createElement('button');b.type='button';b.className='chip';b.id='tixPushOff';b.textContent='Desativar avisos em segundo plano';b.onclick=async()=>{try{await pushRequest({action:'cancel'});await pushSub?.unsubscribe()}catch{}pushSub=null;lastRemote='';save(PUSH_ON,'0');save(PREF,'0');delete document.documentElement.dataset.tixPush;b.remove()};d.append(b);
+     const b=document.createElement('button');b.type='button';b.className='chip';b.id='tixPushOff';b.textContent='Desativar avisos em segundo plano';b.onclick=async()=>{try{await pushRequest({action:'cancel'});await pushSub?.unsubscribe()}catch{}pushSub=null;lastRemote='';save('tixbus-remote-watch','');save(PUSH_ON,'0');save(PREF,'0');delete document.documentElement.dataset.tixPush;b.remove()};d.append(b);
     },0)
    });
   }
