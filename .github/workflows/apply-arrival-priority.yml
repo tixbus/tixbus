@@ -1,0 +1,112 @@
+name: Apply arrival priority and camera fix
+on:
+  push:
+    branches: ['fix/arrival-priority-camera']
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply verified patch and run regressions
+        run: |
+          set -euo pipefail
+          test "$(git hash-object index.html)" = 63afca757766c594c50f2d18111354c918dd94da
+          test "$(git hash-object passenger-ui.js)" = 106c6cff40121ee33a72958b0c68779ad9799957
+          test "$(git hash-object tests/amep-fares-gps.test.mjs)" = c38b6e0f3e30b8ef4b7f551a1d45596dc8bd13a4
+          python - <<'PYTHON'
+          from pathlib import Path
+          import hashlib
+          p=Path('index.html'); s=p.read_text()
+          def replace(a,b):
+           global s
+           assert s.count(a)==1, (a[:120],s.count(a))
+           s=s.replace(a,b,1)
+          replace('function diagramArrivalHtml(code,id,dir){\n const gps=window.TixBusArrivalRows?.(code,id,dir)||[];\n const a=gps.length?gps:diagramArrivalRows(code,id,dir);', '''// A terminal's published departure is not the arrival of an inbound GPS vehicle.
+          function terminalScheduledDeparture(code,id,day=todayDay(code)){
+           return (stops[code]||[]).some(s=>s[0]===id&&stopKind(s)==='terminal')&&(times[code]||[]).some(t=>t[3]===id&&t[2]===day);
+          }
+          function passengerGpsDirection(code,id,dir='',groupKey=''){
+           const rows=(stops[code]||[]).filter(s=>s[0]===id&&(!groupKey||s[5]+'|'+s[7]===groupKey));
+           const dirs=[...new Set(rows.map(s=>s[5]).filter(Boolean))];
+           return dir?(dirs.includes(dir)?dir:null):dirs.length===1?dirs[0]:null;
+          }
+          function mergePassengerArrivals(scheduled,gps,n,departure=false){
+           const byMinute=new Map(scheduled.map(r=>[r.m,r]));
+           if(!departure)for(const r of gps){
+            if(!r.time||!Number.isFinite(r.minutes)||r.minutes<0)continue;
+            let m=toMin(r.time);if(m<n)m+=1440;
+            if(!Number.isFinite(m)||m<n||m-n>26)continue;
+            // The actual reported clock minute determines ordering; never drop an earlier timetable entry.
+            const prior=byMinute.get(m);if(!prior?.time)byMinute.set(m,{...r,m,estimated:false});
+           }
+           return [...byMinute.values()].sort((a,b)=>a.m-b.m).slice(0,3);
+          }
+          function diagramArrivalHtml(code,id,dir){
+           const gps=window.TixBusArrivalRows?.(code,id,dir)||[],n=nowMin();
+           const a=mergePassengerArrivals(diagramArrivalRows(code,id,dir,n),gps,n,terminalScheduledDeparture(code,id));''')
+          replace(' const live=window.TixBusArrivalRows?.(c,id,dir)?.[0];\n if(live&&Number.isFinite(Number(live.minutes))&&Number(live.minutes)>=0&&live.time)return {id,minutes:Number(live.minutes),text:live.time+\' (\'+live.minutes+\'min)\'};',''' const gps=day===todayDay(c)?window.TixBusArrivalRows?.(c,id,dir)||[]:[];
+           const live=mergePassengerArrivals(diagramArrivalRows(c,id,dir,n,day),gps,n,terminalScheduledDeparture(c,id,day))[0];
+           if(live?.time)return {id,minutes:Number(live.minutes),text:live.time+' ('+live.minutes+'min)'};''')
+          replace("  const selected=selectedAlertStop(cur.l.COD),dir=selected?.dir||cur.dir||'';\n  return cachedStopArrivals(cur.l.COD,cur.stop,dir,now,groupKey);",'''  const selected=selectedAlertStop(cur.l.COD),dir=cur.dir||selected?.dir||'';
+            const n=nowMin(),gps=passengerStopGpsRows(cur.l.COD,cur.stop,dir,now,groupKey);
+            const first=mergePassengerArrivals(diagramArrivalRows(cur.l.COD,cur.stop,dir,n),gps,n,terminalScheduledDeparture(cur.l.COD,cur.stop))[0];
+            return first?.time?gps.filter(r=>r.eta===first.eta):[];''')
+          replace(" function cachedStopArrivals(code,stop,dir,now,groupKey=''){",''' function passengerStopGpsRows(code,stop,dir,now,groupKey=''){
+            if(terminalScheduledDeparture(code,stop))return [];
+            const direction=passengerGpsDirection(code,stop,dir,groupKey);
+            return direction===null?[]:cachedStopArrivals(code,stop,direction,now,groupKey);
+           }
+           function cachedStopArrivals(code,stop,dir,now,groupKey=''){''')
+          replace("const rows=predict(code,stop,dir,feed.vehicles.filter(v=>v.line===code&&validVehicle(v,now)),now,groupKey,true);","const rows=predict(code,stop,dir,feed.vehicles.filter(v=>v.line===code&&validVehicle(v,now)),now,groupKey,false);")
+          replace(" window.TixBusGpsArrivalStatus=gpsArrivalStatus;"," window.TixBusGpsArrivalStatus=(code,now=Date.now())=>cur?.l?.COD===code&&cur.stop&&terminalScheduledDeparture(code,cur.stop)?'departure':gpsArrivalStatus(code,now);")
+          replace("  return cachedStopArrivals(code,stop,dir,Date.now());","  return passengerStopGpsRows(code,stop,dir,Date.now());")
+          p.write_text(s)
+          # Continue on the same index build: only vehicles can drive the follow camera.
+          replace("const ARRIVAL_MAP_ZOOM=18,ARRIVAL_STOP_ZOOM=17;","const ARRIVAL_MAP_ZOOM=18;")
+          replace("function arrivalFocusSelection(){",'''// A shared terminal platform can be the end of one direction and the
+          // start of another. Track the unique inbound service, not a guessed departure.
+          function terminalApproachTarget(code,stop,rows,all){
+           if(!terminalScheduledDeparture(code,stop)||rows.length<2||rows.some(s=>stopKind(s)!=='terminal'||dist([s[2],s[3]],[rows[0][2],rows[0][3]])>20))return null;
+           const inbound=rows.filter(s=>all.some(x=>x[5]===s[5]&&x[7]===s[7]&&Number(x[4])<Number(s[4])&&x[0]!==stop)&&!all.some(x=>x[5]===s[5]&&x[7]===s[7]&&Number(x[4])>Number(s[4])&&x[0]!==stop));
+           const keys=[...new Set(inbound.map(s=>s[5]+'|'+s[7]))];
+           if(keys.length!==1)return null;
+           return {code,stop,dir:inbound[0][5],groupKey:keys[0],terminalInbound:true};
+          }
+          function arrivalFocusSelection(){''')
+          replace("  if(cur.gpsState==='loading'){\n   const dirs=", "  const inbound=terminalApproachTarget(code,stop,rows,all);if(inbound)return inbound;\n  if(cur.gpsState==='loading'){\n   const dirs=")
+          replace(" const ref=arrivalFocusReference(),target=arrivalFocusSelection();"," const target=arrivalFocusSelection();")
+          a=s.index(" // Never center the map on a bus based on straight-line distance alone.",s.index("function attemptArrivalMapFocus()"))
+          b=s.index("\n}",a)
+          s=s[:a]+''' // While there is no confirmed approaching vehicle, leave the camera alone.
+           // The stop and route remain visible and can still be selected manually.
+           if(cur.l.METRO||cur.day!==todayDay(cur.l.COD)){arrivalMapFocus=null;updateArrivalMapStatus('');return}
+           updateArrivalMapStatus(target?.dir?'Aguardando ônibus neste sentido':'Aguardando localização/sentido');'''+s[b:]
+          # Remove obsolete fallback camera reference.
+          a=s.index("function arrivalFocusReference(){");b=s.index("function focusArrivalCamera(",a);s=s[:a]+s[b:]
+          p.write_text(s)
+          PYTHON
+          python - <<'PYUI'
+          from pathlib import Path
+          p=Path('passenger-ui.js');s=p.read_text();old='const labels={active:';assert s.count(old)==1;s=s.replace(old,"const labels={departure:'Tabela URBS · saída programada',active:");p.write_text(s)
+          PYUI
+          python - <<'PYTEST'
+          from pathlib import Path
+          p=Path('tests/amep-fares-gps.test.mjs');s=p.read_text();old=r'now,groupKey,true\)/);';assert s.count(old)==1;s=s.replace(old,r'now,groupKey,false\)/);');p.write_text(s)
+          PYTEST
+          echo 'aW1wb3J0IGFzc2VydCBmcm9tICdub2RlOmFzc2VydC9zdHJpY3QnOwppbXBvcnQgZnMgZnJvbSAnbm9kZTpmcyc7CmltcG9ydCB2bSBmcm9tICdub2RlOnZtJzsKY29uc3QgaHRtbD1mcy5yZWFkRmlsZVN5bmMobmV3IFVSTCgnLi4vaW5kZXguaHRtbCcsaW1wb3J0Lm1ldGEudXJsKSwndXRmOCcpOwpjb25zdCBkYXRhPUpTT04ucGFyc2UoaHRtbC5tYXRjaCgvPHNjcmlwdFtePl0qaWQ9ImRhdGEiW14+XSo+KC4qPyk8XC9zY3JpcHQ+L3MpWzFdKTsKY29uc3QgY2h1bms9KGEsYik9Pntjb25zdCBpPWh0bWwuaW5kZXhPZihhKSxqPWh0bWwuaW5kZXhPZihiLGkpO2Fzc2VydChpPj0wJiZqPmkpO3JldHVybiBodG1sLnNsaWNlKGksail9Owpjb25zdCB0b01pbj10PT57Y29uc3QgW2gsbV09dC5zcGxpdCgnOicpLm1hcChOdW1iZXIpO3JldHVybiA2MCpoK219Owpjb25zdCBjdHg9dm0uY3JlYXRlQ29udGV4dCh7c3RvcHM6ZGF0YVsyXSx0aW1lczpkYXRhWzNdLHRvZGF5RGF5OigpPT4gJzEnLG5leHREYXlDb2RlOigpPT4gJzEnLHN0b3BLaW5kOnM9Pi9eVGVybWluYWxcYi9pLnRlc3Qoc1sxXSk/J3Rlcm1pbmFsJzonc3RyZWV0JyxmYzooKT0+W1s2MDAsJ0NlbnRybyddLFs2MTUsJ0NlbnRybyddLFs2MzAsJ0NlbnRybyddXSx0b01pbn0pOwp2bS5ydW5JbkNvbnRleHQoY2h1bmsoJ2Z1bmN0aW9uIGRpYWdyYW1BcnJpdmFsUm93cygnLCdmdW5jdGlvbiBkaWFncmFtQXJyaXZhbEh0bWwoJykrJ1xuZ2xvYmFsVGhpcy5hcGk9e2RpYWdyYW1BcnJpdmFsUm93cyx0ZXJtaW5hbFNjaGVkdWxlZERlcGFydHVyZSxwYXNzZW5nZXJHcHNEaXJlY3Rpb24sbWVyZ2VQYXNzZW5nZXJBcnJpdmFsc307JyxjdHgpOwpjb25zdCBxPWN0eC5hcGk7CmNvbnN0IHRlcm1pbmFsPScxMDU1MDgnLG49dG9NaW4oJzA5OjUyJyk7CmNvbnN0IHNjaGVkdWxlZD1xLmRpYWdyYW1BcnJpdmFsUm93cygnNTE1Jyx0ZXJtaW5hbCwnQm9xdWVpcsOjbycsbiwnMScsJzEnKTsKYXNzZXJ0LmRlZXBFcXVhbChBcnJheS5mcm9tKHNjaGVkdWxlZCxyPT5yLm0pLFs1OTksNjE0LDYzMF0pOwphc3NlcnQocS50ZXJtaW5hbFNjaGVkdWxlZERlcGFydHVyZSgnNTE1Jyx0ZXJtaW5hbCkpOwphc3NlcnQuZXF1YWwocS5wYXNzZW5nZXJHcHNEaXJlY3Rpb24oJzUxNScsdGVybWluYWwpLG51bGwpOwphc3NlcnQuZXF1YWwocS5wYXNzZW5nZXJHcHNEaXJlY3Rpb24oJzUxNScsdGVybWluYWwsJycsJ0JvcXVlaXLDo298NzI5JyksJ0JvcXVlaXLDo28nKTsKY29uc3QgbGF0ZT17dGltZTonMTA6NTEnLG1pbnV0ZXM6NTksZXRhOkRhdGUucGFyc2UoJzIwMjYtMTItMzBUMTM6NTE6MDBaJyl9Owphc3NlcnQuZXF1YWwocS5tZXJnZVBhc3NlbmdlckFycml2YWxzKHNjaGVkdWxlZCxbbGF0ZV0sbix0cnVlKVswXS5tLDU5OSk7CmNvbnN0IGF0VGVuPXEuZGlhZ3JhbUFycml2YWxSb3dzKCc1MTUnLHRlcm1pbmFsLCdCb3F1ZWlyw6NvJyw2MDAsJzEnLCcxJyk7CmFzc2VydC5lcXVhbChxLm1lcmdlUGFzc2VuZ2VyQXJyaXZhbHMoYXRUZW4sW2xhdGVdLDYwMCx0cnVlKVswXS5tLDYxNCk7CmFzc2VydC5lcXVhbChxLm1lcmdlUGFzc2VuZ2VyQXJyaXZhbHMoYXRUZW4sW3t0aW1lOicxMDowMScsbWludXRlczoxfV0sNjAwLHRydWUpWzBdLm0sNjE0LCdHUFMgaW5ib3VuZCBkb2VzIG5vdCByZXBsYWNlIGRlcGFydHVyZSB0aW1lJyk7CmNvbnN0IHN0cmVldD1be206NjAwLGVzdGltYXRlZDp0cnVlfSx7bTo2MTUsZXN0aW1hdGVkOnRydWV9XTsKYXNzZXJ0LmVxdWFsKHEubWVyZ2VQYXNzZW5nZXJBcnJpdmFscyhzdHJlZXQsW3t0aW1lOicxMDowOScsbWludXRlczoxN31dLG4pWzBdLm0sNjAwLCdhbiBlYXJsaWVyIHNjaGVkdWxlZCB0cmlwIGlzIG5vdCBoaWRkZW4gYnkgbGF0ZXIgR1BTJyk7CmFzc2VydC5lcXVhbChxLm1lcmdlUGFzc2VuZ2VyQXJyaXZhbHMoc3RyZWV0LFt7dGltZTonMDk6NTcnLG1pbnV0ZXM6NX1dLG4pWzBdLnRpbWUsJzA5OjU3JywnY3JlZGlibGUgZWFybGllciBHUFMgaXMgc2hvd24nKTsKYXNzZXJ0LmRlZXBFcXVhbChBcnJheS5mcm9tKHEubWVyZ2VQYXNzZW5nZXJBcnJpdmFscyhzdHJlZXQsW3t0aW1lOicxMDowMCcsbWludXRlczo4fV0sbikscj0+ci5tKSxbNjAwLDYxNV0sJ3NhbWUtbWludXRlIEdQUyBhbmQgdGltZXRhYmxlIGFwcGVhciBvbmNlJyk7CmFzc2VydC5lcXVhbChxLm1lcmdlUGFzc2VuZ2VyQXJyaXZhbHMoW3ttOjE0NTB9XSwgW3t0aW1lOicwMDowNScsbWludXRlczo2fV0sMTQzOSlbMF0ubSwxNDQ1LCdtaWRuaWdodCByb2xsb3ZlcicpOwphc3NlcnQubWF0Y2goaHRtbCwvZnVuY3Rpb24gcGFzc2VuZ2VyU3RvcEdwc1Jvd3NbXHNcU10qP2lmXCh0ZXJtaW5hbFNjaGVkdWxlZERlcGFydHVyZVwoY29kZSxzdG9wXClcKXJldHVybiBcW1xdLyk7CmFzc2VydC5tYXRjaChodG1sLC9mdW5jdGlvbiBjdXJyZW50QXJyaXZhbFJvd3NbXHNcU10qP21lcmdlUGFzc2VuZ2VyQXJyaXZhbHNcKGRpYWdyYW1BcnJpdmFsUm93cy8pOwpjb25zb2xlLmxvZygnUmVhbCA1MTUgSGF1ZXIgd2Vla2RheSB0aW1ldGFibGU6IDA5OjU5LCAxMDoxNCwgMTA6MzA7IGVhcmxpZXIgc2NoZWR1bGVzIHByZXNlcnZlZCwgdGVybWluYWwgZGVwYXJ0dXJlcyBpc29sYXRlZCwgYW1iaWd1b3VzIGRpcmVjdGlvbiByZWplY3RlZCBhbmQgbWlkbmlnaHQgcm9sbG92ZXIuJyk7CnZtLnJ1bkluQ29udGV4dChjaHVuaygnZnVuY3Rpb24gdGVybWluYWxBcHByb2FjaFRhcmdldCgnLCdmdW5jdGlvbiBhcnJpdmFsRm9jdXNTZWxlY3Rpb24oJykrJ1xuZ2xvYmFsVGhpcy50ZXJtaW5hbEFwcHJvYWNoVGFyZ2V0PXRlcm1pbmFsQXBwcm9hY2hUYXJnZXQ7JyxjdHgpOwpjdHguZGlzdD0oYSxiKT0+TWF0aC5oeXBvdChhWzBdLWJbMF0sYVsxXS1iWzFdKSoxMTEwMDA7CmNvbnN0IGFsbD1kYXRhWzJdWyc1MTUnXSx0ZXJtaW5hbFJvd3M9YWxsLmZpbHRlcihzPT5zWzBdPT09dGVybWluYWwpOwpjb25zdCBpbmJvdW5kPWN0eC50ZXJtaW5hbEFwcHJvYWNoVGFyZ2V0KCc1MTUnLHRlcm1pbmFsLHRlcm1pbmFsUm93cyxhbGwpOwphc3NlcnQuZXF1YWwoaW5ib3VuZC5kaXIsJ0hhdWVyJywnc2hhcmVkIHBsYXRmb3JtOiBmb2xsb3cgdGhlIHZlaGljbGUgZW50ZXJpbmcgdGhlIHRlcm1pbmFsLCBub3Qgb25lIGxlYXZpbmcgaXQnKTsKYXNzZXJ0LmVxdWFsKGluYm91bmQuZ3JvdXBLZXksJ0hhdWVyfDczMCcpOwphc3NlcnQuZXF1YWwoY3R4LnRlcm1pbmFsQXBwcm9hY2hUYXJnZXQoJzUxNScsdGVybWluYWwsW3Rlcm1pbmFsUm93c1swXV0sYWxsKSxudWxsKTsKY29uc3QgY2FtZXJhPWNodW5rKCdmdW5jdGlvbiBhdHRlbXB0QXJyaXZhbE1hcEZvY3VzKCcsJ2Z1bmN0aW9uIHF1ZXVlQXJyaXZhbE1hcEZvY3VzKCcpOwphc3NlcnQuZG9lc05vdE1hdGNoKGNhbWVyYSwvYXJyaXZhbEZvY3VzUmVmZXJlbmNlfEFSUklWQUxfU1RPUF9aT09NfGZvY3VzQXJyaXZhbENhbWVyYVwocmVmLyk7CmFzc2VydC5tYXRjaChjYW1lcmEsL2ZvY3VzQXJyaXZhbENhbWVyYVwocG9zXD9cW3Bvcy5sYXQscG9zLmxuZ1xdOmNvb3Jkc1woYnVzXCkvKTsKYXNzZXJ0Lm1hdGNoKGNhbWVyYSwvQWd1YXJkYW5kbyDDtG5pYnVzIG5lc3RlIHNlbnRpZG8vKTsKY29uc29sZS5sb2coJ0NhbWVyYTogZm9jdXMgb25seSBvbiBhcHByb2FjaGluZyBidXNlcywgcHJlc2VydmUgbWFwIHdoaWxlIHdhaXRpbmcsIHNoYXJlZCBIYXVlciB0ZXJtaW5hbCByZXNvbHZlcyB0aGUgaW5ib3VuZCBpdGluZXJhcnkuJyk7Cg==' | base64 -d > tests/passenger-arrival-priority.test.mjs
+          test "$(git hash-object index.html)" = f25b28b807f90116a1454d3d9623859ef2997bdb
+          test "$(git hash-object passenger-ui.js)" = 2fa2cc83745ef69ef8df93f1fa618dc9eddf6b96
+          test "$(git hash-object tests/amep-fares-gps.test.mjs)" = 4e0c58a5975fd1c2f59d5247c829b4d6e6c44901
+          test "$(git hash-object tests/passenger-arrival-priority.test.mjs)" = 09c1c7fc0a925341f63441e00a3b2ced3632643b
+          node --test tests/*.test.mjs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html passenger-ui.js tests/amep-fares-gps.test.mjs tests/passenger-arrival-priority.test.mjs
+          git rm .github/workflows/apply-arrival-priority.yml
+          git commit -m "Preserve scheduled departures and follow only approaching buses"
+          git push origin HEAD:fix/arrival-priority-camera
