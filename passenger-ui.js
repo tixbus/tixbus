@@ -368,7 +368,7 @@
    if(cur.l.METRO){r=amepRecord(cur.l);p=amepSelectTrip(r)||amepFallback(r,cur.day);clock=amepClock();if(!p)return}
    for(const box of boxes){
     const i=x.index.get(box);if(i===undefined)continue;
-    const html=cur.l.METRO?(i===p.t.length-1?'<span>Fim</span>':p.t[i]?metroArrival(r,p,p.t[i],clock):''):urbanArrival(cur.l.COD,box.dataset.stop,box.dataset.dir);
+    const html=cur.l.METRO?(i===p.t.length-1?'<span>Fim</span>':p.t[i]?metroArrival(r,p,p.t[i],clock):''):urbanArrival(cur.l.COD,box.dataset.stop,box.dataset.dir,box.dataset.group);
     if(x.html.get(box)!==html){box.innerHTML=html;x.html.set(box,html)}
    }
   }
