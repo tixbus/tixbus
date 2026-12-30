@@ -13,7 +13,7 @@ const shape=[xy(0),xy(300),xy(300,1000)];
 const prev=fix(40,0,-120000),current=fix(280,0,0);
 const p=plan(current,[prev,current],[shape]);assert(p&&!p.stationary);
 const at=point(p,t+60000);assert(at.xy[1]>a[1]+80*lon);assert(Math.abs(at.xy[0]-xy(300)[0])<.00001,'must follow the turn, not move through buildings');
-assert.deepEqual(point(p,t+145000).xy,point(p,t+240000).xy,'freeze at bounded horizon');
+assert.deepEqual(point(p,t+220000).xy,point(p,t+240000).xy,'freeze at bounded horizon');
 assert.equal(point(p,t+240000).paused,true);
 const twice=fix(280,0,120000),p2=plan(twice,[prev,current,twice],[shape]);assert(p2&&!p2.stationary);assert(p2.speed<p.speed);
 const thrice=fix(282,1,240000),stopped=plan(thrice,[prev,current,twice,thrice],[shape]);assert.equal(stopped.stationary,true);assert.equal(point(stopped,t+260000),null);
