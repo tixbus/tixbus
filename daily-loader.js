@@ -103,10 +103,64 @@
    if(await write(next))status('Base URBS atualizada · '+patch.stats.matchedLines+' linhas conciliadas. Será usada na próxima abertura.');
   }catch{/* The previously validated data is retained. */}
  }
+ // Paint a lightweight, real catalogue while the verified schedules are restored.
+ // The existing list remains untouched until its normal rendering, including errors.
+ function showEarlyCatalogue(data){
+  try{
+   const list=document.getElementById('list'),counter=document.getElementById('lineCount');
+   if(!list||!counter||!Array.isArray(data?.[0])||!data[0].length||typeof lineAlpha!=='function')return false;
+   if(new URLSearchParams(location.search).has('linha'))return false;
+   const catalog=unifySharedLines(data[0].map(l=>({...l}))).sort(lineAlpha);
+   const preview=document.createElement('section');preview.id='tixEarlyCatalogue';
+   const count=document.createElement('div');count.className='m';count.setAttribute('aria-live','polite');
+   const cards=document.createElement('div');
+   preview.append(count,cards);
+   let selected='',limit=80;
+   const q=document.getElementById('q'),station=document.getElementById('stationQ');
+   function paint(){
+    const query=lineSearchNorm(q?.value||''),tokens=query.split(' ').filter(Boolean);
+    if(station?.value.trim()){count.textContent='Preparando estações e terminais…';cards.replaceChildren();return}
+    const filtered=catalog.filter(l=>tokens.every(t=>lineSearchNorm([l.COD,l.AMEP_CODE,l.NOME,l.CIDADE,categoryName(l)].join(' ')).includes(t)));
+    count.textContent=(query?'':'Todas as categorias · ')+filtered.length+' linha'+(filtered.length===1?'':'s');
+    cards.innerHTML=filtered.slice(0,query?filtered.length:limit).map(l=>'<div class="card" role="button" tabindex="0" data-early-code="'+esc(l.COD)+'"><span class="code" style="background:'+lc(l)+';color:'+fg(l)+'">'+esc(l.AMEP_CODE||l.COD)+'</span><div class="i"><div class="n">'+esc(l.NOME)+'</div><div class="m">'+esc(categoryName(l))+(l.SHARED_AMEP?' · URBS/AMEP':l.METRO?' · AMEP':'')+'</div></div></div>').join('')+(!query&&filtered.length>limit?'<button class="act fb-load-more" type="button" data-early-more>Mostrar mais linhas · '+limit+' de '+filtered.length+'</button>':'');
+   }
+   function search(){selected='';limit=80;paint()}
+   function choose(e){
+    if(e.type==='keydown'&&!['Enter',' '].includes(e.key))return;
+    const target=e.target.closest('[data-early-code]');
+    if(target){e.preventDefault();selected=target.dataset.earlyCode;count.textContent='Abrindo linha '+target.querySelector('.code').textContent+'…'}
+    else if(e.type==='click'&&e.target.closest('[data-early-more]')){limit+=80;paint()}
+   }
+   paint();preview.style.marginBottom='12px';
+   list.before(preview);
+   const oldDisplay=list.style.display,oldCounter=counter.style.display;
+   list.style.display='none';counter.style.display='none';
+   q?.addEventListener('input',search);station?.addEventListener('input',search);
+   preview.addEventListener('click',choose);preview.addEventListener('keydown',choose);
+   const stop=()=>{
+    observer.disconnect();preview.remove();list.style.display=oldDisplay;counter.style.display=oldCounter;
+    q?.removeEventListener('input',search);station?.removeEventListener('input',search);
+    if(selected&&list.querySelector('.card'))setTimeout(()=>{
+     if(document.getElementById('vLines')?.classList.contains('on')&&typeof byCod==='object'&&byCod[selected])openLine(selected);
+    },0);
+   };
+   const observer=new MutationObserver(stop);observer.observe(list,{childList:true});
+   // The intro remains optional but never hides the available line catalogue.
+   window.TixBusStartupReady?.();
+   return true;
+  }catch{return false}
+ }
+ function allowEarlyPaint(){
+  return new Promise(resolve=>{
+   const timer=setTimeout(resolve,90);
+   if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(timer);resolve()}));
+  });
+ }
  window.FootixDailyBase={
   async prepare(data,config){
    const metaPromise=fetchMeta(config);
-   const cache=await Promise.race([read(),timeout(500,{})]);
+   const early=showEarlyCatalogue(data);
+   const [cache]=await Promise.all([Promise.race([read(),timeout(500,{})]),early?allowEarlyPaint():Promise.resolve()]);
    // Never wait for the network to display the last verified local catalogue.
    const catalogCount=applyCatalog(data,cache.catalog);
    let n=0;if(cache.patchSchema===PATCH_SCHEMA&&cache.patch&&dateOK(cache.feedDate)&&cache.feedDate>=BASELINE&&cache.feedDate<=day())n=applyPatch(data,cache.patch);
