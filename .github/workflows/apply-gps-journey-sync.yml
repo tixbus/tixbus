@@ -1,0 +1,146 @@
+name: Validate synchronized GPS journey forecasts
+on:
+  push:
+    branches: ['fix/gps-journey-sync']
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply and verify GPS journey forecasts
+        run: |
+          set -euo pipefail
+          test "$(git hash-object index.html)" = 3a7c18201981c6ed01a6c1c3e04e43f806c6d9ea
+          test "$(git hash-object passenger-ui.js)" = 2fa2cc83745ef69ef8df93f1fa618dc9eddf6b96
+          test "$(git hash-object backend/tixbus-push/index.ts)" = c7f42a446a7d1f6df6163e40dd30727c071a01bf
+          test "$(git hash-object tests/amep-fares-gps.test.mjs)" = 4e0c58a5975fd1c2f59d5247c829b4d6e6c44901
+          echo 'Ly8gQSBHUFMgZm9yZWNhc3QgaXMgYSBzaW5nbGUgdGltZWxpbmUgcGVyIHZlaGljbGUvaXRpbmVyYXJ5LCBhbmNob3JlZCB0bwovLyBjb25zZWN1dGl2ZSBSRUFMIFVSQlMgZml4ZXMuIEl0IG5ldmVyIGFkdmFuY2VzIGZyb20gdGhlIGFuaW1hdGVkIG1hcmtlciBvcgovLyB3cml0ZXMgdG8gdGhlIHB1Ymxpc2hlZCB0aW1ldGFibGUuIERpc3RhbmNlcyBmb2xsb3cgdGhlIHNlcnZlZCBzdG9wIG9yZGVyLgpjb25zdCBqb3VybmV5R2VvbWV0cnlDYWNoZT1uZXcgTWFwKCksSk9VUk5FWV9IT1JJWk9OPTYwKjYwMDAwOwpmdW5jdGlvbiBqb3VybmV5U3RvcFBhdGhzKGNvZGUpewogY29uc3Qgcm91dGVTZXQ9c2hhcGVzW2NvZGVdLHN0b3BTZXQ9c3RvcHNbY29kZV0sb2xkPWpvdXJuZXlHZW9tZXRyeUNhY2hlLmdldChjb2RlKTsKIGlmKG9sZD8ucm91dGVTZXQ9PT1yb3V0ZVNldCYmb2xkPy5zdG9wU2V0PT09c3RvcFNldClyZXR1cm4gb2xkLnBhdGhzOwogY29uc3QgZ3JvdXBzPW5ldyBNYXAoKTsKIGZvcihjb25zdCBzIG9mIHN0b3BTZXR8fFtdKXtjb25zdCBrZXk9c1s1XSsnfCcrc1s3XTtpZighZ3JvdXBzLmhhcyhrZXkpKWdyb3Vwcy5zZXQoa2V5LFtdKTtncm91cHMuZ2V0KGtleSkucHVzaChzKX0KIGNvbnN0IHBhdGhzPVtdOwogZm9yKGNvbnN0IHNoYXBlIG9mIE9iamVjdC52YWx1ZXMocm91dGVTZXR8fHt9KSl7CiAgaWYoc2hhcGUubGVuZ3RoPDIpY29udGludWU7CiAgY29uc3QgY2FjaGU9bmV3IE1hcCgpOwogIGZvcihjb25zdCBba2V5LHVuc29ydGVkXSBvZiBncm91cHMpewogICAvLyBFbXB0eS9kZWFkaGVhZCBpdGluZXJhcmllcyBhcmUgbm90IHBhc3NlbmdlciB0cmlwcy4KICAgaWYoL1xidmF6aW9cYnxcYmdhcmFnZW1cYi9pLnRlc3Qoa2V5KSljb250aW51ZTsKICAgY29uc3Qgdj1bLi4udW5zb3J0ZWRdLnNvcnQoKGEsYik9PithWzRdLStiWzRdKTtpZih2Lmxlbmd0aDwyKWNvbnRpbnVlOwogICBjb25zdCBjYW5kaWRhdGVzPXYubWFwKHM9Pntjb25zdCBrPXNbMF0rJ3wnK3NbMl0rJ3wnK3NbM107aWYoIWNhY2hlLmhhcyhrKSljYWNoZS5zZXQoayxncHNSb3V0ZVByb2plY3Rpb25zKFtzWzJdLHNbM11dLHNoYXBlLDEwMCkpO3JldHVybiBjYWNoZS5nZXQoayl9KTsKICAgZm9yKGNvbnN0IHNpZ24gb2YgWzEsLTFdKXsKICAgIC8vIEJvdW5kZWQgZHluYW1pYyBhbGlnbm1lbnQgb2YgdGhlIHN0b3Agc2VxdWVuY2UsIG5vdCBhbiBpbmRlcGVuZGVudAogICAgLy8gbmVhcmVzdCBwcm9qZWN0aW9uIGZvciBlYWNoIHN0b3AgKHBhcmFsbGVsIHJvYWRzIGFuZCBsb29wcyBjYW4gb3ZlcmxhcCkuCiAgICBsZXQgc3RhdGVzPVt7bm9kZXM6W10sbGFzdDpudWxsLHNjb3JlOjAsbWlzczowfV07CiAgICBmb3IobGV0IGk9MDtpPHYubGVuZ3RoO2krKyl7CiAgICAgY29uc3Qgcz12W2ldLG5leHQ9W107CiAgICAgZm9yKGNvbnN0IHEgb2Ygc3RhdGVzKXsKICAgICAgaWYocS5taXNzPE1hdGguY2VpbCh2Lmxlbmd0aCouMTUpKW5leHQucHVzaCh7Li4ucSxtaXNzOnEubWlzcysxLHNjb3JlOnEuc2NvcmUrMTUwfSk7CiAgICAgIGZvcihjb25zdCBwIG9mIGNhbmRpZGF0ZXNbaV0pewogICAgICAgY29uc3QgcG9zPXAucG9zKnNpZ24scHJldj1xLmxhc3Q7CiAgICAgICBsZXQgcGVuYWx0eT0wOwogICAgICAgaWYocHJldil7CiAgICAgICAgY29uc3QgZGVsdGE9cG9zLXByZXYucG9zLGdhcD1ncHNGaXhEaXN0YW5jZShbc1syXSxzWzNdXSxbcHJldi5zWzJdLHByZXYuc1szXV0pOwogICAgICAgIGlmKGRlbHRhPCAtNXx8ZGVsdGE+TWF0aC5tYXgoMzUwLGdhcCozKzE4MCkpY29udGludWU7CiAgICAgICAgcGVuYWx0eT1NYXRoLmFicyhkZWx0YS1nYXApKi4wNDsKICAgICAgIH0KICAgICAgIGNvbnN0IG5vZGU9e3MscG9zLG9mZjpwLm9mZn07bmV4dC5wdXNoKHtub2RlczpbLi4ucS5ub2Rlcyxub2RlXSxsYXN0Om5vZGUsc2NvcmU6cS5zY29yZStwLm9mZitwZW5hbHR5LG1pc3M6cS5taXNzfSk7CiAgICAgIH0KICAgICB9CiAgICAgbmV4dC5zb3J0KChhLGIpPT5hLnNjb3JlLWIuc2NvcmUpOwogICAgIC8vIFByZXNlcnZlIGRpc3RpbmN0IGFsaWdubWVudHMgd2hlbiBhIHJvYWQgb2NjdXJzIG1vcmUgdGhhbiBvbmNlLgogICAgIHN0YXRlcz1bXTtmb3IoY29uc3QgcSBvZiBuZXh0KXtpZighc3RhdGVzLnNvbWUoej0+ei5taXNzPT09cS5taXNzJiZ6Lmxhc3Q/LnM9PT1xLmxhc3Q/LnMmJk1hdGguYWJzKCh6Lmxhc3Q/LnBvc3x8MCktKHEubGFzdD8ucG9zfHwwKSk8MjApKXN0YXRlcy5wdXNoKHEpO2lmKHN0YXRlcy5sZW5ndGg+PTEyKWJyZWFrfQogICAgIGlmKCFzdGF0ZXMubGVuZ3RoKWJyZWFrOwogICAgfQogICAgZm9yKGNvbnN0IHEgb2Ygc3RhdGVzLnNsaWNlKDAsMikpewogICAgIGlmKHEubm9kZXMubGVuZ3RoPE1hdGgubWF4KDIsTWF0aC5jZWlsKHYubGVuZ3RoKi44NSkpKWNvbnRpbnVlOwogICAgIGlmKHEubm9kZXNbMF0ucyE9PXZbMF18fHEubm9kZXMuYXQoLTEpLnMhPT12LmF0KC0xKSljb250aW51ZTsKICAgICBpZihxLm5vZGVzLmF0KC0xKS5wb3MtcS5ub2Rlc1swXS5wb3M8MzApY29udGludWU7CiAgICAgcGF0aHMucHVzaCh7a2V5LGRpcjp2WzBdWzVdLHNoYXBlLHNpZ24sbm9kZXM6cS5ub2RlcyxxdWFsaXR5OnEuc2NvcmUvdi5sZW5ndGgsbG9vcDpncHNGaXhEaXN0YW5jZShzaGFwZVswXSxzaGFwZS5hdCgtMSkpPDEwMH0pOwogICAgfQogICB9CiAgfQogfQogLy8gSWdub3JlIHBvb3IgbWF0Y2hlcyB3aGVuZXZlciBhIGZ1bGwsIGdlb2dyYXBoaWNhbGx5IGJldHRlciByb3V0ZSBleGlzdHMuCiBjb25zdCBiZXN0PW5ldyBNYXAoKTtmb3IoY29uc3QgcCBvZiBwYXRocyliZXN0LnNldChwLmtleSxNYXRoLm1pbihiZXN0LmdldChwLmtleSk/P0luZmluaXR5LHAucXVhbGl0eSkpOwogY29uc3QgdXNhYmxlPXBhdGhzLmZpbHRlcihwPT5wLnF1YWxpdHk8PWJlc3QuZ2V0KHAua2V5KSsyNSk7CiBpZihqb3VybmV5R2VvbWV0cnlDYWNoZS5zaXplPj0xMiYmIWpvdXJuZXlHZW9tZXRyeUNhY2hlLmhhcyhjb2RlKSlqb3VybmV5R2VvbWV0cnlDYWNoZS5kZWxldGUoam91cm5leUdlb21ldHJ5Q2FjaGUua2V5cygpLm5leHQoKS52YWx1ZSk7CiBqb3VybmV5R2VvbWV0cnlDYWNoZS5zZXQoY29kZSx7cm91dGVTZXQsc3RvcFNldCxwYXRoczp1c2FibGV9KTtyZXR1cm4gdXNhYmxlOwp9CmZ1bmN0aW9uIGpvdXJuZXlUaW1lbGluZXMoY29kZSxyb3dzLG5vdyl7CiBjb25zdCBwYXRocz1qb3VybmV5U3RvcFBhdGhzKGNvZGUpLG91dD1uZXcgTWFwKCk7CiBmb3IoY29uc3QgdiBvZiByb3dzKXsKICBpZih2LmxpbmUhPT1jb2RlfHwhdi5wcmV2aW91c3x8IVt2LmxhdCx2Lmxvbix2LnByZXZpb3VzLmxhdCx2LnByZXZpb3VzLmxvbl0uZXZlcnkoTnVtYmVyLmlzRmluaXRlKSljb250aW51ZTsKICBjb25zdCB0cz1EYXRlLnBhcnNlKHYudGltZXN0YW1wKSxwdD1EYXRlLnBhcnNlKHYucHJldmlvdXMudGltZXN0YW1wKSxkdD10cy1wdCxhZ2U9bm93LXRzOwogIGlmKCFOdW1iZXIuaXNGaW5pdGUoYWdlKXx8YWdlPCAtMTAwMDB8fGFnZT5NQVhfQUdFfHxkdDwzMDAwMHx8ZHQ+MzAwMDAwKWNvbnRpbnVlOwogIGNvbnN0IGZpeD1jb29yZHModikscHJpb3I9Y29vcmRzKHYucHJldmlvdXMpLGRpcmVjdFRyYXZlbD1ncHNGaXhEaXN0YW5jZShmaXgscHJpb3IpOwogIGlmKGRpcmVjdFRyYXZlbDwyNSljb250aW51ZTsKICBjb25zdCBwcm9qZWN0aW9uQ2FjaGU9bmV3IE1hcCgpLGJ5R3JvdXA9bmV3IE1hcCgpLGhpc3RvcmljYWw9d2luZG93LkZvb3RpeEhpc3RvcmljYWxTcGVlZD8uKGNvZGUsdG9kYXlEYXkoY29kZSksZGF5SG91cih0cykpOwogIGZvcihjb25zdCBwYXRoIG9mIHBhdGhzKXsKICAgbGV0IHBhaXJzPXByb2plY3Rpb25DYWNoZS5nZXQocGF0aC5zaGFwZSk7CiAgIGlmKCFwYWlycyl7cGFpcnM9W2dwc1JvdXRlUHJvamVjdGlvbnMocHJpb3IscGF0aC5zaGFwZSw3MCksZ3BzUm91dGVQcm9qZWN0aW9ucyhmaXgscGF0aC5zaGFwZSw3MCldO3Byb2plY3Rpb25DYWNoZS5zZXQocGF0aC5zaGFwZSxwYWlycyl9CiAgIGZvcihjb25zdCBhIG9mIHBhaXJzWzBdKWZvcihjb25zdCBiIG9mIHBhaXJzWzFdKXsKICAgIGNvbnN0IHBvcz1iLnBvcypwYXRoLnNpZ24sbW92ZW1lbnQ9KGIucG9zLWEucG9zKSpwYXRoLnNpZ24sc3BlZWQ9a21oKG1vdmVtZW50LGR0KTsKICAgIGlmKG1vdmVtZW50PDQ1fHxtb3ZlbWVudD5kaXJlY3RUcmF2ZWwqMysxMzB8fHNwZWVkPDR8fHNwZWVkPjc1fHxwb3M8cGF0aC5ub2Rlc1swXS5wb3MtMTIwfHxwb3M+cGF0aC5ub2Rlcy5hdCgtMSkucG9zKzM1KWNvbnRpbnVlOwogICAgY29uc3QgZWZmZWN0aXZlPU1hdGgubWluKDQwLE51bWJlci5pc0Zpbml0ZShoaXN0b3JpY2FsKSYmaGlzdG9yaWNhbD4wID8gLjcqc3BlZWQrLjMqaGlzdG9yaWNhbCA6IHNwZWVkKTsKICAgIGNvbnN0IHNjb3JlPWEub2ZmK2Iub2ZmK3BhdGgucXVhbGl0eSouNStNYXRoLmFicyhtb3ZlbWVudC1kaXJlY3RUcmF2ZWwpKi4wNTsKICAgIGNvbnN0IGNhbmRpZGF0ZT17cGF0aCxwb3Msc3BlZWQ6ZWZmZWN0aXZlLHNjb3JlfTsKICAgIGlmKCFieUdyb3VwLmhhcyhwYXRoLmtleSkpYnlHcm91cC5zZXQocGF0aC5rZXksW10pO2J5R3JvdXAuZ2V0KHBhdGgua2V5KS5wdXNoKGNhbmRpZGF0ZSk7CiAgIH0KICB9CiAgY29uc3QgYWxsPVsuLi5ieUdyb3VwLnZhbHVlcygpXS5mbGF0KCkuc29ydCgoYSxiKT0+YS5zY29yZS1iLnNjb3JlKTsKICBpZighYWxsLmxlbmd0aCljb250aW51ZTsKICAvLyBBbGwgYXJyaXZhbHMgb24gb25lIGNhbmRpZGF0ZSBzaGFyZSB0aGUgZml4IHRpbWVzdGFtcCBhbmQgc3BlZWQuCiAgLy8gRG9uJ3QgY2xhaW0gYSBicmFuY2ggb3IgZGlyZWN0aW9uIHRoYXQgaXMgY29udHJhZGljdGVkIGJ5IHRoZSBiZXN0IG1hdGNoLgogIGZvcihjb25zdCBba2V5LGNob2ljZXNdIG9mIGJ5R3JvdXApewogICBjaG9pY2VzLnNvcnQoKGEsYik9PmEuc2NvcmUtYi5zY29yZSk7CiAgIGNvbnN0IGJlc3Q9Y2hvaWNlc1swXTtpZihiZXN0LnNjb3JlPmFsbFswXS5zY29yZSszMCljb250aW51ZTsKICAgY29uc3QgcGxhdXNpYmxlPWNob2ljZXMuZmlsdGVyKGM9PmMuc2NvcmU8PWJlc3Quc2NvcmUrMzApOwogICBmdW5jdGlvbiBhdChjLGlkKXsKICAgIGNvbnN0IG5vZGU9Yy5wYXRoLm5vZGVzLmZpbmQobj0+bi5zWzBdPT09aWQmJm4ucG9zLWMucG9zPj0zNSk7CiAgICBpZighbm9kZSlyZXR1cm4gbnVsbDsKICAgIGNvbnN0IHJlbWFpbmluZz1ub2RlLnBvcy1jLnBvcyxkaXJlY3Q9Z3BzRml4RGlzdGFuY2UoZml4LFtub2RlLnNbMl0sbm9kZS5zWzNdXSk7CiAgICBpZihkaXJlY3Q8MTAwMCYmcmVtYWluaW5nPk1hdGgubWF4KDE4MDAsZGlyZWN0KjMuNSsxNTApKXJldHVybiBudWxsOwogICAgcmV0dXJuIHtldGE6dHMrcmVtYWluaW5nL2Muc3BlZWQqMzYwMCxyZW1haW5pbmd9OwogICB9CiAgIGZvcihjb25zdCBub2RlIG9mIGJlc3QucGF0aC5ub2Rlcyl7CiAgICBjb25zdCBpZD1ub2RlLnNbMF0scj1hdChiZXN0LGlkKTsKICAgIGlmKCFyfHxyLmV0YTxub3crMTUwMDB8fHIuZXRhPm5vdytKT1VSTkVZX0hPUklaT04pY29udGludWU7CiAgICAvLyBSZWZ1c2UgYW1iaWd1b3VzIHBhdGhzIHRocm91Z2ggY29tcGxleCBqdW5jdGlvbnMgb3IgcmVwZWF0ZWQgcm9hZHMuCiAgICBpZihwbGF1c2libGUuc29tZShjPT57Y29uc3Qgb3RoZXI9YXQoYyxpZCk7cmV0dXJuICFvdGhlcnx8TWF0aC5hYnMob3RoZXIuZXRhLXIuZXRhKT4xMjAwMDB9KSljb250aW51ZTsKICAgIC8vIEF0IGEgZm9yaywgYSBidXMgc3RpbGwgb24gdGhlIGNvbW1vbiByb2FkIG1heSBzZXJ2ZSBlaXRoZXIgYnJhbmNoLgogICAgLy8gUmVxdWlyZSB0aGUgb3RoZXIgY3JlZGlibGUgbm9uLWNpcmN1bGFyIHJvdXRlIHRvIHJlYWNoIHRoaXMgcGxhdGZvcm0uCiAgICAvLyBSb3RhdGVkIHZlcnNpb25zIG9mIGEgY2xvc2VkIGNpcmN1aXQgbWF5IGVuZCBhdCBkaWZmZXJlbnQgdGVybWluYWxzLgogICAgaWYoYWxsLnNvbWUoYz0+Yy5wYXRoLmtleSE9PWtleSYmYy5zY29yZTw9YWxsWzBdLnNjb3JlKzIwJiYoKCk9PnsKICAgICBjb25zdCBvdGhlcj1hdChjLGlkKTsKICAgICByZXR1cm4gb3RoZXI/TWF0aC5hYnMob3RoZXIuZXRhLXIuZXRhKT4xMjAwMDA6IShiZXN0LnBhdGgubG9vcCYmYy5wYXRoLmxvb3ApOwogICAgfSkoKSkpY29udGludWU7CiAgICBjb25zdCBrPUpTT04uc3RyaW5naWZ5KFtrZXksaWRdKSxsaXN0PW91dC5nZXQoayl8fFtdOwogICAgaWYoIWxpc3Quc29tZSh4PT54LmlkPT09di5pZCkpbGlzdC5wdXNoKHsuLi5yLGRpcjpiZXN0LnBhdGguZGlyLGlkOnYuaWQsdHMsc2NvcmU6YmVzdC5zY29yZX0pOwogICAgb3V0LnNldChrLGxpc3QpOwogICB9CiAgfQogfQogcmV0dXJuIG91dDsKfQpmdW5jdGlvbiBqb3VybmV5Um93c0Zvcih0aW1lbGluZSxjb2RlLHN0b3AsZGlyLGdyb3VwS2V5PScnKXsKIGNvbnN0IGtleXM9bmV3IFNldCgoc3RvcHNbY29kZV18fFtdKS5maWx0ZXIocz0+c1swXT09PXN0b3AmJnNbNV09PT1kaXImJighZ3JvdXBLZXl8fHNbNV0rJ3wnK3NbN109PT1ncm91cEtleSkpLm1hcChzPT5zWzVdKyd8JytzWzddKSk7CiBjb25zdCBieUJ1cz1uZXcgTWFwKCk7CiBmb3IoY29uc3Qga2V5IG9mIGtleXMpZm9yKGNvbnN0IHJvdyBvZiB0aW1lbGluZS5nZXQoSlNPTi5zdHJpbmdpZnkoW2tleSxzdG9wXSkpfHxbXSl7CiAgY29uc3Qgb2xkPWJ5QnVzLmdldChyb3cuaWQpOwogIGlmKG9sZD8uYW1iaWd1b3VzKWNvbnRpbnVlOwogIGlmKG9sZCYmTWF0aC5hYnMob2xkLmV0YS1yb3cuZXRhKT4xMjAwMDApe2J5QnVzLnNldChyb3cuaWQse2FtYmlndW91czp0cnVlfSk7Y29udGludWV9CiAgaWYoIW9sZHx8IW9sZC5hbWJpZ3VvdXMmJnJvdy5zY29yZTxvbGQuc2NvcmUpYnlCdXMuc2V0KHJvdy5pZCxyb3cpOwogfQogcmV0dXJuIFsuLi5ieUJ1cy52YWx1ZXMoKV0uZmlsdGVyKHI9PiFyLmFtYmlndW91cykuc29ydCgoYSxiKT0+YS5ldGEtYi5ldGEpLnNsaWNlKDAsMyk7Cn0K' | base64 -d > /tmp/gps-journey-sync-model.js
+          python - <<'PYTHON'
+          from pathlib import Path
+          p=Path('index.html')
+          s=p.read_text()
+          def rep(a,b):
+           global s
+           assert s.count(a)==1,(a[:100],s.count(a))
+           s=s.replace(a,b,1)
+          MODEL = Path('/tmp/gps-journey-sync-model.js').read_text()
+          rep('// Reject out-of-itinerary GPS observations for map display and tracking.',MODEL+'\n// Reject out-of-itinerary GPS observations for map display and tracking.')
+          # Preserve earlier scheduled services and label both sources. At a terminal,
+          # a GPS arrival is distinct from a departure given by the official timetable.
+          a=s.index('function diagramArrivalHtml('); b=s.index('function refreshDiagramArrivals(',a)
+          s=s[:a]+'''function journeyDiagramRows(scheduled,gps,n,departure=false){
+           const live=gps.map(r=>{let m=toMin(r.time);if(m<n)m+=1440;return {...r,m}}).filter(r=>Number.isFinite(r.m)&&r.m>=n&&r.m-n<=60).sort((a,b)=>a.m-b.m);
+           if(!live.length)return scheduled.slice(0,3);
+           const rows=scheduled.map(r=>({...r}));for(const r of live){
+            const same=rows.findIndex(t=>t.m===r.m&&!t.time);
+            if(same>=0&&!departure)rows[same]=r;else if(!rows.some(t=>t.time&&t.m===r.m))rows.push(r);
+           }
+           rows.sort((a,b)=>a.m-b.m);
+           let result=rows.slice(0,3);
+           // Reserve a slot for the actual forecast even when three earlier times
+           // are in the table; keep at least one published time if there is one.
+           if(!result.some(r=>r.time))result=[...result.slice(0,2),live[0]];
+           if(scheduled.length&&!result.some(r=>!r.time)){
+            const official=rows.find(r=>!r.time);if(official)result=[...result.slice(0,2),official];
+           }
+           return result.sort((a,b)=>a.m-b.m);
+          }
+          function diagramArrivalHtml(code,id,dir,groupKey=''){
+           const n=nowMin(),departure=terminalScheduledDeparture(code,id);
+           const gps=cur?.day===todayDay(code)?window.TixBusArrivalRows?.(code,id,dir,groupKey,departure)||[]:[];
+           const a=journeyDiagramRows(diagramArrivalRows(code,id,dir,n,cur?.day||todayDay(code)),gps,n,departure);
+           return Array.from({length:3},(_,i)=>{
+            const r=a[i];if(!r)return '<span class="fb-diagram-time empty" aria-label="Sem próximo horário disponível">—</span>';
+            const nextDay=r.m>=1440,txt=r.time||fmt(r.m),label=r.time?(departure?'Chegada GPS URBS':'Previsão GPS URBS'):r.estimated?'Previsão estimada':departure?'Saída da tabela':'Horário da tabela';
+            const short=r.time?(departure?'Chegada GPS':'GPS'):r.estimated?'Estim.':departure?'Saída':'Tabela';
+            return `<span class="fb-diagram-time ${r.estimated?'estimated':''} ${i===0?'next':''}" title="${esc(label)}${nextDay?' · amanhã':''}" aria-label="${esc(txt+' · '+label+(nextDay?' · amanhã':''))}">${esc(txt)}<small> ${esc(short)}${nextDay?' · amanhã':''}</small></span>`;
+           }).join('');
+          }
+          '''+s[b:]
+          # Keep diagram variant exact and avoid predicting other days. Original diagram
+          # was showing today's times even on a selected different day, so leave date
+          # behavior unchanged except gate GPS on today (diagram has no day selector).
+          s=s.replace('const gps=cur?.day===todayDay(code)?window.TixBusArrivalRows?.(code,id,dir,groupKey,departure)||[]:[];', 'const gps=window.TixBusArrivalRows?.(code,id,dir,groupKey,departure)||[];').replace('diagramArrivalRows(code,id,dir,n,cur?.day||todayDay(code))','diagramArrivalRows(code,id,dir,n)')
+          rep('diagramArrivalHtml(cur.l.COD,box.dataset.stop,box.dataset.dir)','diagramArrivalHtml(cur.l.COD,box.dataset.stop,box.dataset.dir,box.dataset.group)')
+          rep('data-stop="${esc(s[0])}" data-dir="${esc(p.d)}">${diagramArrivalHtml(c,s[0],p.d)}','data-stop="${esc(s[0])}" data-dir="${esc(p.d)}" data-group="${esc(p.key)}">${diagramArrivalHtml(c,s[0],p.d,p.key)}')
+          rep('''  const first=mergePassengerArrivals(diagramArrivalRows(cur.l.COD,cur.stop,dir,n),gps,n,terminalScheduledDeparture(cur.l.COD,cur.stop))[0];
+            return first?.time?gps.filter(r=>r.eta===first.eta):[];
+           }
+           let arrivalStopCache={feed:null,rows:new Map()};''','''  const first=mergePassengerArrivals(diagramArrivalRows(cur.l.COD,cur.stop,dir,n),gps,n,terminalScheduledDeparture(cur.l.COD,cur.stop))[0];
+            // A table entry may represent another bus. Never silently replace it
+            // with a later GPS prediction whose scheduled trip is not identified.
+            return gps.length?[{...gps[0],earlierTable:first&&!first.time?first:null}]:[];
+           }
+           let arrivalStopCache={feed:null,lines:new Map()};''')
+          a=s.index(' function cachedStopArrivals(');b=s.index(' // Vehicle position availability',a)
+          s=s[:a]+''' function cachedStopArrivals(code,stop,dir,now,groupKey=''){
+            if(!validFeed(now))return [];
+            if(arrivalStopCache.feed!==feed)arrivalStopCache={feed,lines:new Map()};
+            if(!arrivalStopCache.lines.has(code)){
+             const rows=journeyTimelines(code,feed.vehicles.filter(v=>v.line===code&&validVehicle(v,now)),now);
+             arrivalStopCache.lines.set(code,rows);
+            }
+            return journeyRowsFor(arrivalStopCache.lines.get(code),code,stop,dir,groupKey)
+             .filter(r=>Number.isFinite(r.eta)&&r.eta>now+5000&&Number.isFinite(r.ts)&&r.ts<=now+10000&&now-r.ts<=MAX_AGE)
+             .map(r=>({...r,time:timeFmt(r.eta),minutes:Math.max(1,Math.ceil((r.eta-now)/60000))})).sort((a,b)=>a.eta-b.eta);
+           }
+          '''+s[b:]
+          rep(''' window.TixBusArrivalRows=(code,stop,dir='')=>{
+            if(typeof cur==='undefined'||!cur?.l||code!==cur.l.COD)return [];
+            return passengerStopGpsRows(code,stop,dir,Date.now());
+           };''',''' window.TixBusArrivalRows=(code,stop,dir='',groupKey='',includeTerminalArrival=false)=>{
+            if(typeof cur==='undefined'||!cur?.l||code!==cur.l.COD)return [];
+            if(includeTerminalArrival){
+             const direction=passengerGpsDirection(code,stop,dir,groupKey);
+             return direction===null?[]:cachedStopArrivals(code,stop,direction,Date.now(),groupKey);
+            }
+            return passengerStopGpsRows(code,stop,dir,Date.now(),groupKey);
+           };''')
+          rep('''<div class="m up">PRÓXIMO ÔNIBUS · GPS URBS</div><strong>${timeFmt(r.eta)}</strong><div><b>Em cerca de ${minutes} min</b></div>''','''<div class="m up">${r.earlierTable?'PRÓXIMO ÔNIBUS COM GPS · URBS':'PRÓXIMO ÔNIBUS · GPS URBS'}</div><strong>${timeFmt(r.eta)}</strong><div><b>Em cerca de ${minutes} min</b></div>${r.earlierTable?`<div class="m">${r.earlierTable.estimated?'Estimativa pela tabela':'Horário da tabela'}: <b>${fmt(r.earlierTable.m)}</b></div>`:''}''')
+          # Account for another day across midnight and avoid misleading "earlier" if
+          # GPS falls beyond the short legacy merge horizon yet still precedes a table entry.
+          s=s.replace('earlierTable:first&&!first.time?first:null','earlierTable:first&&!first.time&&(first.m-n)*60000<gps[0].eta-now?first:null')
+          p.write_text(s)
+          p=Path('passenger-ui.js')
+          s=p.read_text()
+          rep('urbanArrival(cur.l.COD,box.dataset.stop,box.dataset.dir)','urbanArrival(cur.l.COD,box.dataset.stop,box.dataset.dir,box.dataset.group)')
+          p.write_text(s)
+          # Adjust cache validity and perform filtering before imposing the visible count.
+          p=Path('index.html')
+          s=p.read_text()
+          rep('if(old?.routeSet===routeSet&&old?.stopSet===stopSet)return old.paths;','if(old&&old.routeSet===routeSet&&old.stopSet===stopSet)return old.paths;')
+          rep('return [...byBus.values()].filter(r=>!r.ambiguous).sort((a,b)=>a.eta-b.eta).slice(0,3);','return [...byBus.values()].filter(r=>!r.ambiguous).sort((a,b)=>a.eta-b.eta);')
+          rep('.map(r=>({...r,time:timeFmt(r.eta),minutes:Math.max(1,Math.ceil((r.eta-now)/60000))})).sort((a,b)=>a.eta-b.eta);','.map(r=>({...r,time:timeFmt(r.eta),minutes:Math.max(1,Math.ceil((r.eta-now)/60000))})).sort((a,b)=>a.eta-b.eta).slice(0,3);')
+          p.write_text(s)
+          # Record the already deployed cache-warming correction, without changing alerts.
+          p=Path('backend/tixbus-push/index.ts')
+          s=p.read_text()
+          rep(""" if(!watches.length)return {active:0,sent:0};
+           const res=await fetch(base+'/functions/v1/urbs-gps',{headers:{apikey:pub},signal:AbortSignal.timeout(16000)});""",""" // Keep the shared fleet warm even without an active notification watch.
+           // urbs-gps enforces the existing global 130-second upstream lease.
+           const res=await fetch(base+'/functions/v1/urbs-gps',{headers:{apikey:pub},signal:AbortSignal.timeout(16000)});
+           if(!watches.length){await res.body?.cancel();return {active:0,sent:0}}""")
+          p.write_text(s)
+          p=Path('tests/amep-fares-gps.test.mjs')
+          s=p.read_text()
+          rep(r'assert.match(html,/predict\(code,stop,dir,feed\.vehicles\.filter\(v=>v\.line===code&&validVehicle\(v,now\)\),now,groupKey,false\)/);',r'assert.match(html,/journeyTimelines\(code,feed\.vehicles\.filter\(v=>v\.line===code&&validVehicle\(v,now\)\),now\)/);')
+          p.write_text(s)
+          PYTHON
+          echo 'aW1wb3J0IGFzc2VydCBmcm9tICdub2RlOmFzc2VydC9zdHJpY3QnOwppbXBvcnQgZnMgZnJvbSAnbm9kZTpmcyc7CmltcG9ydCB2bSBmcm9tICdub2RlOnZtJzsKY29uc3QgaHRtbD1mcy5yZWFkRmlsZVN5bmMobmV3IFVSTCgnLi4vaW5kZXguaHRtbCcsaW1wb3J0Lm1ldGEudXJsKSwndXRmOCcpOwpjb25zdCBjaHVuaz0oYSxiKT0+e2NvbnN0IGk9aHRtbC5pbmRleE9mKGEpLGo9aHRtbC5pbmRleE9mKGIsaSk7YXNzZXJ0KGk+PTAmJmo+aSk7cmV0dXJuIGh0bWwuc2xpY2UoaSxqKX07CmNvbnN0IGRhdGE9SlNPTi5wYXJzZShodG1sLm1hdGNoKC88c2NyaXB0W14+XSppZD0iZGF0YSJbXj5dKj4oLio/KTxcL3NjcmlwdD4vcylbMV0pOwpjb25zdCBiYXNlPS0yNS40NSxsb249LTQ5LjI1LGNvZGU9Jzk5OScsbm93PURhdGUucGFyc2UoJzIwMjYtMTItMzBUMTk6MDA6MDBaJyk7CmNvbnN0IHJvdz0oaWQsbixvcmRlcixkaXI9J0NlbnRybycsZ3JvdXA9JzEnLHg9bG9uKT0+W2lkLGlkLGJhc2UrbiouMDAxLHgsb3JkZXIsZGlyLCdQYXJhZGEnLGdyb3VwXTsKY29uc3Qgdj1bcm93KCdzdGFydCcsMCwwKSxyb3coJ2EnLDUsMSkscm93KCdiJywxMCwyKSxyb3coJ2MnLDE1LDMpLHJvdygnZW5kJywyMCw0KV07CmNvbnN0IHN0b3BzPXsuLi5kYXRhWzJdLFtjb2RlXTp2fSxzaGFwZXM9ey4uLmRhdGFbMV0sW2NvZGVdOnthOltbYmFzZSxsb25dLFtiYXNlKy4wMixsb25dXX19Owpjb25zdCB0aW1lPXQ9Pm5ldyBEYXRlKHQpLnRvSVNPU3RyaW5nKCksdG9NaW49dD0+e2NvbnN0IFtoLG1dPXQuc3BsaXQoJzonKS5tYXAoTnVtYmVyKTtyZXR1cm4gaCo2MCttfTsKY29uc3QgY3R4PXZtLmNyZWF0ZUNvbnRleHQoe3N0b3BzLHNoYXBlcyx3aW5kb3c6e30sTUFYX0FHRToyNDAwMDAsY29vcmRzOnY9Plt2LmxhdCx2Lmxvbl0sa21oOihtLG1zKT0+bS9tcyozNjAwLHRvZGF5RGF5OigpPT4xLGRheUhvdXI6KCk9PjAsdG9NaW59KTsKdm0ucnVuSW5Db250ZXh0KGNodW5rKCdmdW5jdGlvbiBncHNSb3V0ZVByb2plY3Rpb25zKCcsJ2Z1bmN0aW9uIHByZWRpY3QoJykrY2h1bmsoJ2NvbnN0IGpvdXJuZXlHZW9tZXRyeUNhY2hlPScsJy8vIFJlamVjdCBvdXQtb2YtaXRpbmVyYXJ5IEdQUyBvYnNlcnZhdGlvbnMnKStjaHVuaygnZnVuY3Rpb24gbWVyZ2VQYXNzZW5nZXJBcnJpdmFscygnLCdmdW5jdGlvbiBkaWFncmFtQXJyaXZhbEh0bWwoJykrJ1xudGhpcy5hcGk9e2pvdXJuZXlTdG9wUGF0aHMsam91cm5leVRpbWVsaW5lcyxqb3VybmV5Um93c0Zvcixqb3VybmV5RGlhZ3JhbVJvd3N9OycsY3R4KTsKY29uc3QgcT1jdHguYXBpLGZpeD0ocG9zaXRpb24scHJpb3IsdD1ub3csaWQ9J0JVUycpPT4oe2lkLGxpbmU6Y29kZSxsYXQ6YmFzZStwb3NpdGlvbiouMDAxLGxvbix0aW1lc3RhbXA6dGltZSh0KSxwcmV2aW91czp7bGF0OmJhc2UrcHJpb3IqLjAwMSxsb24sdGltZXN0YW1wOnRpbWUodC02MDAwMCl9fSk7CmNvbnN0IHJlYWQ9KHRpbWVsaW5lLHMsZGlyPSdDZW50cm8nLGtleT0nQ2VudHJvfDEnKT0+QXJyYXkuZnJvbShxLmpvdXJuZXlSb3dzRm9yKHRpbWVsaW5lLGNvZGUscyxkaXIsa2V5KSk7CmNvbnN0IGZpcnN0PXEuam91cm5leVRpbWVsaW5lcyhjb2RlLFtmaXgoMywwKV0sbm93KSxhPXJlYWQoZmlyc3QsJ2EnKVswXSxiPXJlYWQoZmlyc3QsJ2InKVswXSxjPXJlYWQoZmlyc3QsJ2MnKVswXTsKYXNzZXJ0KGEmJmImJmMsJ2FsbCB1cGNvbWluZyBzZXJ2ZWQgc3RvcHMgcmVjZWl2ZSBhIGZvcmVjYXN0Jyk7CmFzc2VydChhLmV0YTxiLmV0YSYmYi5ldGE8Yy5ldGEsJ2Fycml2YWwgb3JkZXIgZm9sbG93cyBzdG9wIG9yZGVyJyk7CmFzc2VydChNYXRoLmFicygoYi5ldGEtYS5ldGEpLShjLmV0YS1iLmV0YSkpPDEwMDAsJ3NpbmdsZSBkaXN0YW5jZSBhbmQgc3BlZWQgbW9kZWwnKTsKYXNzZXJ0LmVxdWFsKHJlYWQoZmlyc3QsJ3N0YXJ0JykubGVuZ3RoLDAsJ25vIGZvcmVjYXN0IGJlaGluZCBhIHZlaGljbGUnKTsKY29uc3QgZGVsYXllZD1xLmpvdXJuZXlUaW1lbGluZXMoY29kZSxbZml4KDMuOCwzLG5vdys2MDAwMCldLG5vdys2MDAwMCk7CmZvcihjb25zdCBzIG9mIFsnYScsJ2InLCdjJ10pYXNzZXJ0KHJlYWQoZGVsYXllZCxzKVswXS5ldGE+cmVhZChmaXJzdCxzKVswXS5ldGEsJ2VhY2ggZm9sbG93aW5nIHN0b3AgYWRqdXN0cyB0byBkZWxheScpOwpjb25zdCBmYXN0ZXI9cS5qb3VybmV5VGltZWxpbmVzKGNvZGUsW2ZpeCg0LjgsMS44LG5vdys2MDAwMCldLG5vdys2MDAwMCk7CmFzc2VydChyZWFkKGZhc3RlciwnYicpWzBdLmV0YTxyZWFkKGRlbGF5ZWQsJ2InKVswXS5ldGEsJ25ld2VyIEdQUyBtYXkgYWR2YW5jZSBhcnJpdmFsJyk7CmNvbnN0IGR1cGxpY2F0ZT1xLmpvdXJuZXlUaW1lbGluZXMoY29kZSxbZml4KDMsMCldLG5vdysxNTAwMCk7CmFzc2VydC5lcXVhbChyZWFkKGR1cGxpY2F0ZSwnYicpWzBdLmV0YSxiLmV0YSwnc2FtZSBHUFMgdGltZSBuZXZlciBzbGlkZXMgcHJlZGljdGlvbnMnKTsKYXNzZXJ0LmVxdWFsKHEuam91cm5leVRpbWVsaW5lcyhjb2RlLFtmaXgoMywzKV0sbm93KS5zaXplLDAsJ3N0YXRpb25hcnkgZml4IGRvZXMgbm90IGludmVudCBzcGVlZCcpOwphc3NlcnQuZXF1YWwocS5qb3VybmV5VGltZWxpbmVzKGNvZGUsW2ZpeCgzLDAsbm93LTMwMDAwMCldLG5vdykuc2l6ZSwwLCdzdGFsZSBwb3NpdGlvbiByZWplY3RlZCcpOwphc3NlcnQuZXF1YWwocS5qb3VybmV5VGltZWxpbmVzKGNvZGUsW2ZpeCgzLDUpXSxub3cpLnNpemUsMCwnb3Bwb3NpdGUgZGlyZWN0aW9uIHJlamVjdGVkJyk7CmFzc2VydC5lcXVhbChxLmpvdXJuZXlUaW1lbGluZXMoY29kZSxbey4uLmZpeCgzLDApLGxvbjpsb24rLjAwNn1dLG5vdykuc2l6ZSwwLCdvZmYtcm91dGUgR1BTIHJlamVjdGVkJyk7CmFzc2VydC5lcXVhbChxLmpvdXJuZXlUaW1lbGluZXMoY29kZSxbey4uLmZpeCgzLDApLHByZXZpb3VzOnVuZGVmaW5lZH1dLG5vdykuc2l6ZSwwLCdubyBpbnZlbnRlZCBtb3ZlbWVudHMgd2l0aG91dCBlYXJsaWVyIHJlYWwgZml4Jyk7CmNvbnN0IG11bHRpPXEuam91cm5leVRpbWVsaW5lcyhjb2RlLFtmaXgoMywwLG5vdywnQScpLGZpeCg0LDEsbm93LCdCJyldLG5vdyk7CmFzc2VydC5kZWVwRXF1YWwocmVhZChtdWx0aSwnYicpLm1hcCh4PT54LmlkKSxbJ0InLCdBJ10pOwphc3NlcnQuZXF1YWwocS5qb3VybmV5U3RvcFBhdGhzKGNvZGUpLHEuam91cm5leVN0b3BQYXRocyhjb2RlKSwncm91dGUgYWxpZ25tZW50IGNhY2hlZCcpOwpjb25zdCBvZmZpY2lhbD1PYmplY3QuZnJlZXplKFtPYmplY3QuZnJlZXplKHttOjk3NH0pLE9iamVjdC5mcmVlemUoe206OTc4fSksT2JqZWN0LmZyZWV6ZSh7bTo5ODB9KV0pOwpjb25zdCBkaXNwbGF5PXEuam91cm5leURpYWdyYW1Sb3dzKG9mZmljaWFsLFt7dGltZTonMTY6MjQnLG1pbnV0ZXM6MTR9XSw5NzApOwphc3NlcnQuZGVlcEVxdWFsKEFycmF5LmZyb20oZGlzcGxheSx4PT54Lm0pLFs5NzQsOTc4LDk4NF0sJ2xhdGVyIEdQUyB2aXNpYmxlIGFsb25nc2lkZSB1bmNoYW5nZWQgdGFibGUnKTsKYXNzZXJ0LmRlZXBFcXVhbChvZmZpY2lhbC5tYXAoeD0+eC5tKSxbOTc0LDk3OCw5ODBdKTsKY29uc3QgdGVybWluYWw9cS5qb3VybmV5RGlhZ3JhbVJvd3Mob2ZmaWNpYWwsW3t0aW1lOicxNjoxNCcsbWludXRlczo0fV0sOTcwLHRydWUpOwphc3NlcnQuZXF1YWwoQXJyYXkuZnJvbSh0ZXJtaW5hbCx4PT54Lm0pLmZpbHRlcih4PT54PT09OTc0KS5sZW5ndGgsMiwndGVybWluYWwgYXJyaXZhbCBhbmQgZGVwYXJ0dXJlIHJlbWFpbiBkaXN0aW5jdCcpOwphc3NlcnQuZXF1YWwocS5qb3VybmV5RGlhZ3JhbVJvd3MoW3ttOjE0NTV9XSxbe3RpbWU6JzAwOjA0JyxtaW51dGVzOjV9XSwxNDM5KVswXS5tLDE0NDQpOwpmb3IoY29uc3QgbGluZSBvZiBbJzUwMicsJzUxNScsJzUwMycsJzg2MycsJzQ2NCcsJzIwMycsJzMwMiddKXsKIGNvbnN0IHBhdGhzPXEuam91cm5leVN0b3BQYXRocyhsaW5lKTthc3NlcnQocGF0aHMubGVuZ3RoLGxpbmUrJyByZWFsIGl0aW5lcmFyeScpOwogZm9yKGNvbnN0IHAgb2YgcGF0aHMpZm9yKGxldCBpPTE7aTxwLm5vZGVzLmxlbmd0aDtpKyspYXNzZXJ0KHAubm9kZXNbaV0ucG9zPj1wLm5vZGVzW2ktMV0ucG9zLTUsbGluZSsnIG9yZGVyZWQgcm91dGUnKTsKfQphc3NlcnQoIS9lc3RpbWF0ZWRCdXNQb2ludHxlc3RpbWF0ZUJ1c1RyYXZlbC8udGVzdChjaHVuaygnZnVuY3Rpb24gam91cm5leVRpbWVsaW5lcygnLCdmdW5jdGlvbiBqb3VybmV5Um93c0ZvcignKSksJ2FuaW1hdGlvbiBtdXN0IG5ldmVyIGVudGVyIHRoZSBwYXNzZW5nZXIgRVRBJyk7CmNvbnN0IHB1c2g9ZnMucmVhZEZpbGVTeW5jKG5ldyBVUkwoJy4uL2JhY2tlbmQvdGl4YnVzLXB1c2gvaW5kZXgudHMnLGltcG9ydC5tZXRhLnVybCksJ3V0ZjgnKTsKYXNzZXJ0KHB1c2guaW5kZXhPZigiJy9mdW5jdGlvbnMvdjEvdXJicy1ncHMnIik+PTAmJnB1c2guaW5kZXhPZigiJy9mdW5jdGlvbnMvdjEvdXJicy1ncHMnIik8cHVzaC5pbmRleE9mKCdpZighd2F0Y2hlcy5sZW5ndGgpJyksJ2NhY2hlIHdhcm0gZXZlbiB3aXRob3V0IGFjdGl2ZSBhbGVydHMnKTsKY29uc29sZS5sb2coJ0pvdXJuZXkgZm9yZWNhc3RzOiBwZXItYnVzIGRvd25zdHJlYW0gdGltZWxpbmUsIGZhc3Rlci9zbG93ZXIgcmVhbCBmaXhlcywgZHVwbGljYXRlL3N0YWxlL3BhcmtlZC9vcHBvc2l0ZS9vZmYtcm91dGUgcmVqZWN0aW9uLCBzb3VyY2UgbGFiZWxzIGFuZCBzZXZlbiByZWFsIHJvdXRlIGdlb21ldHJpZXMuJyk7Cg==' | base64 -d > tests/gps-journey-sync.test.mjs
+          test "$(git hash-object index.html)" = d099d011812d40b95c5d9eb80371cd505691744f
+          test "$(git hash-object passenger-ui.js)" = f6503d8a1c6c4fd805b0ad63ffee351728c5a685
+          test "$(git hash-object backend/tixbus-push/index.ts)" = a49d7ab583a6f0dead7b2726e500515256a0ff59
+          test "$(git hash-object tests/amep-fares-gps.test.mjs)" = 149e611aa5d0a368e190812e7db9b5f8ff5e1e94
+          test "$(git hash-object tests/gps-journey-sync.test.mjs)" = 09901d9b289f9c3f5a04d90d9c1cd4766e0e9c6f
+          node --test tests/*.test.mjs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html passenger-ui.js backend/tixbus-push/index.ts tests/amep-fares-gps.test.mjs tests/gps-journey-sync.test.mjs
+          git rm .github/workflows/apply-gps-journey-sync.yml
+          git commit -m "Synchronize downstream forecasts from real GPS; keep fleet cache warm"
+          git push origin HEAD:fix/gps-journey-sync
