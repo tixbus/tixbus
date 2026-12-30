@@ -3569,7 +3569,57 @@ function busPathPoint(path,pos,sign){
  const heading=(Math.atan2((b[1]-a[1])*111320*Math.cos(a[0]*Math.PI/180)*sign,(b[0]-a[0])*110540*sign)*180/Math.PI+360)%360;
  return {xy:[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f],heading};
 }
-function estimateBusTravel(v,fixes,variants,direction='',model=null){
+// Estimate short boarding dwells only at stops belonging to this actual
+// line/direction. Geometry, not the color/category of a bus, determines
+// which stops in the official sequence are served.
+const busStopHoldCache=new WeakMap();
+function busScheduledHolds(plan,rows,direction,model){
+ if(!Array.isArray(rows)||!rows.length||!direction)return [];
+ const normalize=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^sentido\s+/i,'').replace(/\s{2,}/g,' ').trim().toLowerCase();
+ const dir=normalize(direction),circular=!!model?.single&&/horario|circular/.test(normalize(model.single));
+ const path=plan.path;
+ let byRows=busStopHoldCache.get(path);
+ if(!byRows){byRows=new WeakMap();busStopHoldCache.set(path,byRows)}
+ let byDirection=byRows.get(rows);
+ if(!byDirection){byDirection=new Map();byRows.set(rows,byDirection)}
+ const key=dir+'|'+plan.sign+'|'+circular;
+ if(!byDirection.has(key)){
+  const candidates=[];
+  for(const r of rows){
+   if(!Number.isFinite(r[2])||!Number.isFinite(r[3])||(!circular&&normalize(r[5])!==dir))continue;
+   const points=busPathCandidates([r[2],r[3]],path).filter(p=>p.off<=32);
+   if(!points.length)continue;
+   // A terminal may appear at both ends of a loop; avoid ambiguous interior
+   // passages rather than pausing at an unrelated crossing.
+   const point=points[0];
+   if(points.some(p=>p.off<=point.off+8&&Math.abs(p.pos-point.pos)>70))continue;
+   const kind=normalize(r[6]),name=normalize(r[1]);
+   const ms=/^terminal\b/.test(name)||kind.includes('plataforma')?18000:kind.includes('tubo')||name.includes('estacao tubo')?12000:8000;
+   candidates.push({pos:point.pos,ms});
+  }
+  candidates.sort((a,b)=>a.pos-b.pos);
+  const unique=[];
+  for(const x of candidates){const last=unique.at(-1);if(last&&Math.abs(last.pos-x.pos)<24){last.ms=Math.max(last.ms,x.ms)}else unique.push({...x})}
+  byDirection.set(key,unique);
+ }
+ return byDirection.get(key).map(x=>({distance:(x.pos-plan.pos)*plan.sign,ms:x.ms})).filter(x=>x.distance>=10&&x.distance<=plan.cap).sort((a,b)=>a.distance-b.distance);
+}
+function busProjectedDistance(plan,elapsed){
+ // The previous official displacement already includes traffic delays.
+ // Modest stop dwell allowances avoid pretending an uninterrupted cruise.
+ let remaining=Math.max(0,elapsed-(plan.initialHold||0)),distance=0;
+ const metersPerMs=plan.speed/3600;
+ if(!Number.isFinite(metersPerMs)||metersPerMs<=0)return {distance:0,dwelling:false};
+ for(const h of plan.holds||[]){
+  const travel=(h.distance-distance)/metersPerMs;
+  if(remaining<travel)return {distance:Math.min(plan.cap,distance+remaining*metersPerMs),dwelling:false};
+  distance=h.distance;remaining-=travel;
+  if(remaining<h.ms)return {distance,dwelling:true};
+  remaining-=h.ms;
+ }
+ return {distance:Math.min(plan.cap,distance+remaining*metersPerMs),dwelling:false};
+}
+function estimateBusTravel(v,fixes,variants,direction='',model=null,stopRows=[]){
  const t=Date.parse(v.timestamp);
  if(!Number.isFinite(t))return null;
  // A cached response is not a fresh observation: count distinct official
@@ -3616,13 +3666,17 @@ function estimateBusTravel(v,fixes,variants,direction='',model=null){
   }
  }
  if(cap<15)return null;
- return {...best,cap,t,stationary:false};
+ const plan={...best,cap,t,stationary:false,initialHold:repeated?15000:0};
+ plan.holds=busScheduledHolds(plan,stopRows,direction,model);
+ return plan;
 }
 function estimatedBusPoint(plan,now){
  if(!plan||plan.stationary||now<=plan.t)return null;
- const elapsed=Math.min(BUS_ESTIMATE_MS,Math.max(0,now-plan.t)),distance=Math.min(plan.cap,plan.speed*elapsed/3600);
+ const age=Math.max(0,now-plan.t),start=Math.max(plan.t,plan.visualStart||plan.t);
+ const elapsed=Math.min(Math.max(0,plan.t+BUS_ESTIMATE_MS-start),Math.max(0,now-start));
+ const {distance,dwelling}=busProjectedDistance(plan,elapsed);
  if(distance<.15)return null;
- return {...busPathPoint(plan.path,plan.pos+plan.sign*distance,plan.sign),paused:elapsed>=BUS_ESTIMATE_MS||distance>=plan.cap};
+ return {...busPathPoint(plan.path,plan.pos+plan.sign*distance,plan.sign),distance,dwelling,paused:age>=BUS_ESTIMATE_MS||distance>=plan.cap};
 }
 
 function liveBusIcon(v,col,ink,heading,zoom,line,direction=''){
@@ -3703,28 +3757,19 @@ function clearBusMarkers(){
  for(const rec of liveBusMarkers.values())stopBusAnimation(rec);
  liveBusMarkers.clear();if(liveVehicleLayer)liveVehicleLayer.clearLayers();liveVehicleSignature=null;liveBusLine=null;
 }
+// Any newly received official fix outranks the visual estimate. In
+// particular, never animate from an extrapolated point back toward a guess
+// ahead of the actual bus. Show the URBS coordinate immediately, then restart
+// the bounded estimate there after a short visible pause.
 function moveBusMarker(rec,v,plan){
  stopBusAnimation(rec);
- const now=Date.now(),q=estimatedBusPoint(plan,now);
- const target=q?.xy||coords(v),heading=q?.heading??rec.heading;
- const state=q?(q.paused?'Posição estimada · aguardando GPS':'Posição estimada pelo percurso'):plan?.stationary?'Parado · 3 posições GPS no mesmo local':'';
- const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
- const snap=()=>{rec.marker.setLatLng(target);paintBusIcon(rec,heading);setBusEstimateState(rec,state)};
- if(!plan||plan.stationary||!q||document.hidden||reduced){snap();return}
- const from=rec.marker.getLatLng(),end=plan.pos+plan.sign*Math.min(plan.cap,plan.speed*Math.min(BUS_ESTIMATE_MS,Math.max(0,now-plan.t))/3600);
- const startPos=busPathCandidates([from.lat,from.lng],plan.path).filter(p=>p.off<=22&&Math.abs(end-p.pos)<=850).sort((a,b)=>a.off-b.off||Math.abs(end-a.pos)-Math.abs(end-b.pos))[0];
- if(!startPos||Math.abs(end-startPos.pos)<2){snap();return}
- const start=performance.now(),duration=850;
- const tick=at=>{
-  if(document.hidden||!liveMapActive()||liveBusMarkers.get(v.id)!==rec){rec.anim=0;return}
-  const f=Math.min(1,Math.max(0,(at-start)/duration)),ease=f*f*(3-2*f);
-  const p=busPathPoint(plan.path,startPos.pos+(end-startPos.pos)*ease,plan.sign);
-  rec.marker.setLatLng(p.xy);paintBusIcon(rec,p.heading);setBusEstimateState(rec,state);
-  followArrivalVehicleFrame(v,rec,f>=1);
-  rec.anim=f<1?requestAnimationFrame(tick):0;
-  if(!rec.anim)scheduleBusEstimates();
- };
- rec.anim=requestAnimationFrame(tick);
+ const now=Date.now();
+ rec.officialVisualStart=now+1500;
+ if(plan&&!plan.stationary)plan.visualStart=rec.officialVisualStart;
+ rec.marker.setLatLng(coords(v));paintBusIcon(rec,rec.heading);
+ setBusEstimateState(rec,plan?.stationary?'Parado · 3 posições GPS no mesmo local':'');
+ followArrivalVehicleFrame(v,rec,true);
+ scheduleBusEstimates();
 }
 function renderVehicles(){
  precomputeVehicleDirections();
@@ -3752,6 +3797,7 @@ function renderVehicles(){
  for(const [id,rec] of liveBusMarkers)if(!used.has(id)){stopBusAnimation(rec);liveVehicleLayer.removeLayer(rec.marker);liveBusMarkers.delete(id)}
  for(const v of rows){
   let rec=liveBusMarkers.get(v.id);
+  if(rec&&Date.parse(v.timestamp)<Date.parse(rec.fix.timestamp))continue;
   const newer=rec&&Date.parse(v.timestamp)>Date.parse(rec.fix.timestamp);
   const motion=liveBusMotion(v.previous,v)||(newer?liveBusMotion(rec.fix,v):null);
   // A selected route variant is a passenger preference, not evidence of bus direction.
@@ -3763,7 +3809,7 @@ function renderVehicles(){
   const routeSet=shapes?.[line];
   const estimateKey=[v.timestamp,v.lat,v.lon,direction,...(vehicleDirectionTracks.get(v.id)?.fixes||[]).slice(-5).map(p=>p.timestamp+','+p.lat+','+p.lon),...(Array.isArray(v.history)?v.history:[]).slice(-8).map(p=>p.timestamp+','+p.lat+','+p.lon)].join('|');
   const estimate=rec?.estimateKey===estimateKey&&rec?.estimateShapes===routeSet?rec.estimate:
-    estimateBusTravel(v,[...(vehicleDirectionTracks.get(v.id)?.fixes||[]),...(Array.isArray(v.history)?v.history:[]),rec?.fix],Object.values(routeSet||{}),direction,directionModel(line,cur.l));
+    estimateBusTravel(v,[...(vehicleDirectionTracks.get(v.id)?.fixes||[]),...(Array.isArray(v.history)?v.history:[]),rec?.fix],Object.values(routeSet||{}),direction,directionModel(line,cur.l),stops?.[line]);
   const popup=vehiclePopupHtml(v,cur.l,col,ink,direction,newer?'':rec?.estimateState||'');
   if(!rec){
    const marker=L.marker(coords(v),{icon:liveBusIcon(v,col,ink,heading,zoom,cur.l,direction),zIndexOffset:1500,title,alt:'Ônibus da linha '+v.line}).bindPopup(popup,{className:'fb-vehicle-popup',minWidth:180,maxWidth:280}).addTo(liveVehicleLayer);
@@ -3776,6 +3822,9 @@ function renderVehicles(){
     stopBusAnimation(rec);rec.estimateState='';
    }
    rec.fix=v;rec.heading=heading;rec.direction=direction;rec.title=title;rec.estimate=estimate;rec.estimateKey=estimateKey;rec.estimateShapes=routeSet;
+   // A redraw or late-arriving history for the same fix must not undo the
+   // real-coordinate correction or restart its countdown.
+   if(!changed&&estimate&&!estimate.stationary&&rec.officialVisualStart)estimate.visualStart=rec.officialVisualStart;
    // Periodic renders may update labels, but preserve the current model bearing.
    if(changed)moveBusMarker(rec,v,estimate);else paintBusIcon(rec);
   }
