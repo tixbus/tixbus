@@ -71,6 +71,7 @@
   for(let i=1;i<shape.length;i++){const a=shape[i-1],b=shape[i],x=(b[1]-a[1])*k,y=(b[0]-a[0])*110540,px=(p[1]-a[1])*k,py=(p[0]-a[0])*110540,len=Math.hypot(x,y);if(!len)continue;const t=Math.max(0,Math.min(1,(x*px+y*py)/(len*len))),off=Math.hypot(px-t*x,py-t*y);if(!best||off<best.off)best={off,pos:along+t*len};along+=len}
   return best;
  }
+ let remoteGeometry=null;
  function remoteTarget(){
   if(!active()||cur.l.METRO||!cur.stop||cur.day!==todayDay(cur.l.COD)||!me||meAcc>80||Date.now()-meAt>180000)return null;
   const code=cur.l.COD,all=stops[code]||[],candidates=all.filter(s=>s[0]===cur.stop&&(!cur.dir||s[5]===cur.dir)&&Number.isFinite(s[2])&&Number.isFinite(s[3]));
@@ -80,6 +81,13 @@
   const byDistance=selected.map(s=>({s,d:dist(me,[s[2],s[3]])})).sort((a,b)=>a.d-b.d),near=byDistance[0];
   if(near.d>350||!near.s[5])return null;
   if(cur.auto&&!cur.dir&&!choice&&all.some(s=>s[0]!==near.s[0]&&s[5]!==near.s[5]&&dist(me,[s[2],s[3]])<=near.d+Math.max(10,Math.min(40,meAcc))&&dist([near.s[2],near.s[3]],[s[2],s[3]])>12))return null;
+  // Eligibility still depends on each fresh GPS fix. Only the static geometry
+  // for the chosen platform/pattern is cached; expiration and alerts are unchanged.
+  const geometryKey=JSON.stringify([code,cur.stop,near.s[5],choice]);
+  const geometry=shapes[code];
+  if(remoteGeometry?.key===geometryKey&&remoteGeometry.all===all&&remoteGeometry.geometry===geometry){
+   return remoteGeometry.target;
+  }
   const routes=[];
   for(const target of selected){
    const group=all.filter(s=>s[7]===target[7]&&s[5]===target[5]).sort((a,b)=>Number(a[4])-Number(b[4])),i=group.indexOf(target),other=group[i+1]||group[i-1];if(!other)continue;
@@ -91,7 +99,9 @@
    }
   }
   if(!routes.length||routes.length>8)return null;
-  return {key:[code,cur.stop,near.s[5],choice].join('|'),code,stopId:String(cur.stop),direction:near.s[5],lineName:cur.l.NOME,routes};
+  const target={key:[code,cur.stop,near.s[5],choice].join('|'),code,stopId:String(cur.stop),direction:near.s[5],lineName:cur.l.NOME,routes};
+  remoteGeometry={key:geometryKey,all,geometry,target};
+  return target;
  }
  async function syncRemote(){
   if(document.hidden||remoteBusy||!pushSupported()||stored(PUSH_ON)!=='1'||Notification.permission!=='granted')return;
@@ -257,30 +267,129 @@
   pending=false;if(!granted||cur!==target||!active()){watchTarget=null;return}
   try{watch=navigator.geolocation.watchPosition(p=>updatePosition(p,target),()=>{}, {enableHighAccuracy:true,maximumAge:10000,timeout:20000})}catch{watchTarget=null}
  }
+ // Reuse the same font measurement canvas and batch reads before writes.
+ // Measurements are bounded and remain keyed by the actual font and text.
+ const fontWidths=new Map();let fontContext=null;
  function fitLineNames(){
-  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)return;
+  fontContext=fontContext||document.createElement('canvas').getContext('2d');
+  if(!fontContext)return;
+  const ctx=fontContext,updates=[];
   for(const el of qsa('.card>.i>.n,#sheet .sh>.i>.n,.arrival .i>.n')){
    const width=el.clientWidth;if(!width)continue;
    const css=getComputedStyle(el),base=Number(el.dataset.tixBaseFont)||parseFloat(css.fontSize)||16;
-   if(!el.dataset.tixBaseFont)el.dataset.tixBaseFont=String(base);
-   ctx.font=css.fontWeight+' '+base+'px '+css.fontFamily;
-   const measured=ctx.measureText(el.textContent).width;
+   const font=css.fontWeight+' '+base+'px '+css.fontFamily,key=font+'|'+el.textContent;
+   let measured=fontWidths.get(key);
+   if(measured===undefined){
+    ctx.font=font;measured=ctx.measureText(el.textContent).width;
+    if(fontWidths.size>=1024)fontWidths.delete(fontWidths.keys().next().value);
+    fontWidths.set(key,measured);
+   }
    const size=Math.max(Math.min(12,base),Math.min(base,Math.floor(base*width/Math.max(1,measured))));
+   updates.push({el,base,size});
+  }
+  for(const {el,base,size} of updates){
+   if(!el.dataset.tixBaseFont)el.dataset.tixBaseFont=String(base);
    if(el.style.fontSize!==size+'px')el.style.fontSize=size+'px';
   }
+ }
+ // The original headway calculation stays authoritative, but identical
+ // timetable arrays/day types must not be sorted on every filter keystroke.
+ function installHeadwayCache(){
+  const original=hw,cache=new WeakMap();
+  hw=function(code){
+   const rows=times?.[code];if(!Array.isArray(rows))return original(code);
+   const day=todayDay(code);
+   let days=cache.get(rows);if(!days){days=new Map();cache.set(rows,days)}
+   if(!days.has(day))days.set(day,original(code));
+   return days.get(day);
+  };
+ }
+ // Keep all stops in the itinerary and use the original URBS and AMEP arrival
+ // functions. Only the visible/adjacent cells are evaluated and refreshed.
+ // Older browsers without IntersectionObserver retain the original behavior.
+ function installDiagramOptimization(){
+  if(typeof IntersectionObserver!=='function')return ()=>{};
+  const originalBody=body,originalRefresh=refreshDiagramArrivals,
+    originalUrban=lineDiagramTab,originalMetro=amepRouteTab,
+    urbanArrival=diagramArrivalHtml,metroArrival=amepDiagramTimes;
+  const blank='<span class="fb-diagram-time empty" aria-label="Carregando horários">—</span>';
+  let state=null;
+  function reset(){
+   if(state){state.observer?.disconnect();state.scroll.removeEventListener('focusin',state.focus);state=null}
+  }
+  function valid(x){return state===x&&x.context===cur&&cur?.tab==='r'&&x.scroll.isConnected&&get('sheet')?.classList.contains('on')}
+  function update(x,boxes){
+   if(!valid(x)||document.hidden)return;
+   let p,r,clock;
+   if(cur.l.METRO){r=amepRecord(cur.l);p=amepSelectTrip(r)||amepFallback(r,cur.day);clock=amepClock();if(!p)return}
+   for(const box of boxes){
+    const i=x.index.get(box);if(i===undefined)continue;
+    const html=cur.l.METRO?(i===p.t.length-1?'<span>Fim</span>':p.t[i]?metroArrival(r,p,p.t[i],clock):''):urbanArrival(cur.l.COD,box.dataset.stop,box.dataset.dir);
+    if(x.html.get(box)!==html){box.innerHTML=html;x.html.set(box,html)}
+   }
+  }
+  function observe(){
+   const scroll=get('sb')?.querySelector('.fb-diagram-scroll');
+   if(!cur||cur.tab!=='r'||!scroll||!get('sheet')?.classList.contains('on')){reset();return}
+   if(state?.scroll===scroll&&state.context===cur)return;
+   reset();
+   const boxes=Array.from(scroll.querySelectorAll('.fb-diagram-arrivals'));
+   const x={context:cur,scroll,index:new Map(boxes.map((b,i)=>[b,i])),html:new WeakMap(),visible:new Set(),observer:null,focus:null};
+   state=x;
+   x.focus=e=>{
+    const box=e.target.closest('.fb-diagram-station')?.querySelector('.fb-diagram-arrivals');
+    if(box)update(x,[box]);
+   };
+   try{
+    x.observer=new IntersectionObserver(entries=>{
+     if(!valid(x))return;
+     const entered=[];
+     for(const entry of entries){
+      if(entry.isIntersecting){x.visible.add(entry.target);entered.push(entry.target)}
+      else x.visible.delete(entry.target);
+     }
+     update(x,entered);
+    },{root:scroll,rootMargin:'0px 116px',threshold:0});
+    for(const box of boxes)x.observer.observe(box);
+    scroll.addEventListener('focusin',x.focus);
+   }catch{
+    // If observation is unavailable at runtime, preserve every prediction.
+    x.observer?.disconnect();x.observer=null;for(const box of boxes)x.visible.add(box);
+    update(x,boxes);
+   }
+  }
+  lineDiagramTab=function(...args){
+   diagramArrivalHtml=()=>blank.repeat(3);
+   try{return originalUrban.apply(this,args)}finally{diagramArrivalHtml=urbanArrival}
+  };
+  amepRouteTab=function(...args){
+   amepDiagramTimes=()=>blank;
+   try{return originalMetro.apply(this,args)}finally{amepDiagramTimes=metroArrival}
+  };
+  body=function(...args){
+   reset();const result=originalBody.apply(this,args);observe();return result;
+  };
+  refreshDiagramArrivals=function(...args){
+   if(!cur||cur.tab!=='r'||document.hidden)return;
+   observe();
+   if(state)update(state,state.visible);else return originalRefresh.apply(this,args);
+  };
+  return observe;
  }
  function init(){
   const sheet=get('sheet'),route=get('vRoute');if(!sheet||!route)return;
   // Watch only the relevant views, with coalesced, idempotent updates.
+  installHeadwayCache();
+  const syncDiagram=installDiagramOptimization();
   let frame=0;
-  const refresh=()=>{if(frame)return;frame=requestAnimationFrame(()=>{frame=0;cleanSheet();cleanRoutes();fitLineNames();syncWatch();syncRemote()})};
+  const refresh=()=>{if(frame)return;frame=requestAnimationFrame(()=>{frame=0;syncDiagram();cleanSheet();cleanRoutes();fitLineNames();syncWatch();syncRemote()})};
   const observer=new MutationObserver(refresh);
   observer.observe(sheet,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
   observer.observe(route,{childList:true,subtree:true});
   for(const id of ['vLines','vFav']){const el=get(id);if(el)observer.observe(el,{childList:true,subtree:true})}
   window.addEventListener('resize',refresh);
   observer.observe(get('vMap'),{attributes:true,attributeFilter:['class']});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopWatch();else refresh()});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopWatch();else {refresh();if(cur?.tab==='r')refreshDiagramArrivals()}});
   window.addEventListener('pagehide',stopWatch);
   setInterval(()=>{syncWatch();syncRemote()},8000);
   if(pushSupported()){

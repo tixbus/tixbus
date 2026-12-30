@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const html=read('index.html'),script=read('passenger-ui.js'),daily=read('daily-loader.js');
-assert.match(daily,/passenger-ui\.js\?v=4/);
+assert.match(daily,/passenger-ui\.js\?v=5/);
 assert.match(html,/liveMapActive\(\)&&cur.day===todayDay/);
 assert.match(html,/ALERT_RADIUS=350/);
 assert.match(html,/arrivalAlertDecision\(/);
