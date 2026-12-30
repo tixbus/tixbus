@@ -1,0 +1,121 @@
+name: Apply GPS marker motion and zoom fix
+on:
+  push:
+    branches: ['fix/gps-marker-motion-zoom']
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply patch and validate tests
+        run: |
+          set -euo pipefail
+          test "$(git hash-object index.html)" = d4372a77a79b0c9a9267f6a8e8a9dd2157aca2e8
+          python - <<'PYTHON'
+          from pathlib import Path
+          p=Path('index.html');s=p.read_text()
+          def rep(a,b):
+           global s
+           assert s.count(a)==1,(a[:100],s.count(a))
+           s=s.replace(a,b,1)
+          rep('const BUS_ESTIMATE_MS=130000,BUS_ESTIMATE_MAX_METERS=1000,BUS_STOP_RADIUS=20;','// Allow one shared-cache poll after its 130 s lease, never extrapolate indefinitely.\nconst BUS_ESTIMATE_MS=145000,BUS_ESTIMATE_MAX_METERS=1000,BUS_STOP_RADIUS=20,BUS_ESTIMATE_FRAME_MS=100;')
+          rep('if(direction&&model?.patterns?.length&&!allowed?.length)continue;', '''// Missing classification is not evidence against a route. Use confirmed
+            // GPS movement on its geometry; reject only explicitly conflicting patterns.
+            const matches=model?.patterns?.find(p=>p.shape===shape)?.matches?.filter(m=>m.penalty<=90);
+            if(direction&&matches?.length&&!allowed?.length)continue;''')
+          rep('if(distance<3)return null;', 'if(distance<.15)return null;')
+          rep('function stopBusAnimation(rec){if(rec.anim){cancelAnimationFrame(rec.anim);rec.anim=0}}','''function stopBusAnimation(rec){if(rec.anim){cancelAnimationFrame(rec.anim);rec.anim=0}}
+          // The displayed bearing belongs to the displayed position, not to the zoom
+          // level or to an older official fix. All icon changes use this single state.
+          function paintBusIcon(rec,heading=rec.visualHeading??rec.heading,zoom=map.getZoom()){
+           const v=rec.fix,col=lc(cur.l),ink=fg(cur.l);
+           const bucket=Math.round((heading+360)%360/BUS_HEADING_STEP)%(360/BUS_HEADING_STEP);
+           const key=[liveBusModel(v.type,cur.l,v.id,v.line),liveBusModelTitle(v,cur.l),bucket,zoom,col,ink,rec.direction].join('|');
+           rec.visualHeading=heading;
+           if(rec.iconKey===key)return;
+           rec.marker.options.title=rec.title;
+           rec.marker.setIcon(liveBusIcon(v,col,ink,heading,zoom,cur.l,rec.direction));
+           rec.iconKey=key;rec.displayHeading=bucket;
+           const el=rec.marker.getElement?.();
+           if(el){el.classList.toggle('fb-estimated',rec.estimateState?.startsWith('Posição estimada')||false);el.setAttribute('aria-label',rec.title+(rec.estimateState?' · '+rec.estimateState:''))}
+          }
+          function resizeLiveBusIcons(){
+           if(!liveMapActive())return;
+           for(const rec of liveBusMarkers.values())paintBusIcon(rec);
+           // A zoom must not select a different shape, restart the estimator, or
+           // return the marker to its last official coordinate.
+           scheduleBusEstimates();
+          }''')
+          rep('const state=plan?.stationary?\'Parado · 3 posições GPS no mesmo local\':\'\';','''const state=plan?.stationary?'Parado · 3 posições GPS no mesmo local':'';
+             // First tick may be before the GPS timestamp or below one pixel of
+             // movement: keep scheduling instead of sleeping until the next poll.
+             if(plan&&!plan.stationary&&now<plan.t+BUS_ESTIMATE_MS)moving=true;''')
+          rep('if(rec.estimateState?.startsWith(\'Posição estimada\'))rec.marker.setLatLng(coords(v));','''if(rec.estimateState?.startsWith('Posição estimada')){rec.marker.setLatLng(coords(v));paintBusIcon(rec,rec.heading)}''')
+          rep('if(gpsFixDistance([pos.lat,pos.lng],q.xy)>0.7)rec.marker.setLatLng(q.xy);\n  const bucket=Math.round(q.heading/BUS_HEADING_STEP)%(360/BUS_HEADING_STEP);\n  if(bucket!==rec.displayHeading){\n   rec.displayHeading=bucket;\n   rec.marker.setIcon(liveBusIcon(v,lc(cur.l),fg(cur.l),q.heading,map.getZoom(),cur.l,rec.direction));\n  }','''if(gpsFixDistance([pos.lat,pos.lng],q.xy)>.12)rec.marker.setLatLng(q.xy);
+            paintBusIcon(rec,q.heading);''')
+          rep('if(moving)busEstimateTimer=setTimeout(tickBusEstimates,500);','if(moving)busEstimateTimer=setTimeout(tickBusEstimates,BUS_ESTIMATE_FRAME_MS);')
+          rep('function scheduleBusEstimates(){if(!busEstimateTimer&&!document.hidden&&liveMapActive()&&liveBusMarkers.size)busEstimateTimer=setTimeout(tickBusEstimates,500)}','function scheduleBusEstimates(){if(!busEstimateTimer&&!document.hidden&&liveMapActive()&&liveBusMarkers.size)busEstimateTimer=setTimeout(tickBusEstimates,BUS_ESTIMATE_FRAME_MS)}')
+          rep("if(liveBusZoomMap)liveBusZoomMap.off('zoomend',renderVehicles);\n  liveBusZoomMap=map;map.on('zoomend',renderVehicles);","if(liveBusZoomMap)liveBusZoomMap.off('zoomend',resizeLiveBusIcons);\n  liveBusZoomMap=map;map.on('zoomend',resizeLiveBusIcons);")
+          rep("const heading=liveBusRouteHeading(v,motion?.heading??rec?.heading,line,cur.shape);","// A selected route variant is a passenger preference, not evidence of bus direction.\n  const changed=!rec||newer||v.lat!==rec.fix.lat||v.lon!==rec.fix.lon;\n  const heading=changed?liveBusRouteHeading(v,motion?.heading??rec?.heading,line,null):rec.heading;")
+          rep('const estimate=rec?.estimateKey===estimateKey&&rec?.estimateShapes===routeSet?rec.estimate:\n    estimateBusTravel(v,vehicleDirectionTracks.get(v.id)?.fixes,Object.values(routeSet||{}),direction,directionModel(line,cur.l));','''const estimate=rec?.estimateKey===estimateKey&&rec?.estimateShapes===routeSet?rec.estimate:
+              estimateBusTravel(v,[...(vehicleDirectionTracks.get(v.id)?.fixes||[]),...(Array.isArray(v.history)?v.history:[]),rec?.fix],Object.values(routeSet||{}),direction,directionModel(line,cur.l));''')
+          rep('rec={marker,fix:v,heading,iconKey,popup,direction,anim:0,estimate,estimateKey,estimateShapes:routeSet,estimateState:"",displayHeading:Math.round(heading/BUS_HEADING_STEP)%(360/BUS_HEADING_STEP),title};','rec={marker,fix:v,heading,visualHeading:heading,iconKey,popup,direction,anim:0,estimate,estimateKey,estimateShapes:routeSet,estimateState:"",displayHeading:Math.round(heading/BUS_HEADING_STEP)%(360/BUS_HEADING_STEP),title};')
+          rep('   if(rec.iconKey!==iconKey){rec.marker.options.title=title;rec.marker.setIcon(liveBusIcon(v,col,ink,heading,zoom,cur.l,direction));rec.iconKey=iconKey;rec.displayHeading=Math.round(heading/BUS_HEADING_STEP)%(360/BUS_HEADING_STEP)}\n   if(popup!==rec.popup){rec.marker.setPopupContent(popup);rec.popup=popup}\n   if(newer||v.lat!==rec.fix.lat||v.lon!==rec.fix.lon){','''   if(popup!==rec.popup){rec.marker.setPopupContent(popup);rec.popup=popup}
+             if(changed){''')
+          rep("stopBusAnimation(rec);rec.marker.setLatLng(coords(v));rec.estimateState='';","stopBusAnimation(rec);rec.estimateState='';")
+          rep('   rec.fix=v;rec.heading=heading;rec.direction=direction;rec.title=title;rec.estimate=estimate;rec.estimateKey=estimateKey;rec.estimateShapes=routeSet;','''   rec.fix=v;rec.heading=heading;rec.direction=direction;rec.title=title;rec.estimate=estimate;rec.estimateKey=estimateKey;rec.estimateShapes=routeSet;
+             // Periodic renders may update labels, but preserve the current model bearing.
+             if(changed)moveBusMarker(rec,v,estimate);else paintBusIcon(rec);''')
+          # Smoothly reconcile new GPS updates along the confirmed geometry, not
+          # the straight chord between street positions (which could cross buildings).
+          a=s.index('function moveBusMarker(rec,v,motion){')
+          b=s.index('function renderVehicles(){',a)
+          s=s[:a]+"""function moveBusMarker(rec,v,plan){
+           stopBusAnimation(rec);
+           const now=Date.now(),q=estimatedBusPoint(plan,now);
+           const target=q?.xy||coords(v),heading=q?.heading??rec.heading;
+           const state=q?(q.paused?'Posição estimada · aguardando GPS':'Posição estimada pelo percurso'):plan?.stationary?'Parado · 3 posições GPS no mesmo local':'';
+           const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+           const snap=()=>{rec.marker.setLatLng(target);paintBusIcon(rec,heading);setBusEstimateState(rec,state)};
+           if(!plan||plan.stationary||!q||document.hidden||reduced){snap();return}
+           const from=rec.marker.getLatLng(),end=plan.pos+plan.sign*Math.min(plan.cap,plan.speed*Math.min(BUS_ESTIMATE_MS,Math.max(0,now-plan.t))/3600);
+           const startPos=busPathCandidates([from.lat,from.lng],plan.path).filter(p=>p.off<=22&&Math.abs(end-p.pos)<=850).sort((a,b)=>a.off-b.off||Math.abs(end-a.pos)-Math.abs(end-b.pos))[0];
+           if(!startPos||Math.abs(end-startPos.pos)<2){snap();return}
+           const start=performance.now(),duration=850;
+           const tick=at=>{
+            if(document.hidden||!liveMapActive()||liveBusMarkers.get(v.id)!==rec){rec.anim=0;return}
+            const f=Math.min(1,Math.max(0,(at-start)/duration)),ease=f*f*(3-2*f);
+            const p=busPathPoint(plan.path,startPos.pos+(end-startPos.pos)*ease,plan.sign);
+            rec.marker.setLatLng(p.xy);paintBusIcon(rec,p.heading);setBusEstimateState(rec,state);
+            followArrivalVehicleFrame(v,rec,f>=1);
+            rec.anim=f<1?requestAnimationFrame(tick):0;
+            if(!rec.anim)scheduleBusEstimates();
+           };
+           rec.anim=requestAnimationFrame(tick);
+          }
+          """+s[b:]
+          rep("v.previous?.timestamp,directions.get(v.id)","v.previous?.timestamp,(Array.isArray(v.history)?v.history:[]).slice(-8).map(p=>[p.timestamp,p.lat,p.lon].join(',')).join(':'),directions.get(v.id)")
+          rep("...(vehicleDirectionTracks.get(v.id)?.fixes||[]).slice(-5).map(p=>p.timestamp+','+p.lat+','+p.lon)", "...(vehicleDirectionTracks.get(v.id)?.fixes||[]).slice(-5).map(p=>p.timestamp+','+p.lat+','+p.lon),...(Array.isArray(v.history)?v.history:[]).slice(-8).map(p=>p.timestamp+','+p.lat+','+p.lon)")
+          # New snapshot should display the estimated along-route position immediately (when evidence exists),
+          # rather than flashing raw GPS for a tenth of a second. Future timer uses the same state.
+          rep(' syncArrivalFollow();scheduleBusEstimates();\n}\n\n// Monitor the selected stop',' tickBusEstimates();syncArrivalFollow();scheduleBusEstimates();\n}\n\n// Monitor the selected stop')
+          # bump web version, if explicitly present
+          p.write_text(s)
+          PYTHON
+          echo 'aW1wb3J0IGFzc2VydCBmcm9tICdub2RlOmFzc2VydC9zdHJpY3QnOwppbXBvcnQgZnMgZnJvbSAnbm9kZTpmcyc7CmltcG9ydCB2bSBmcm9tICdub2RlOnZtJzsKY29uc3QgaHRtbD1mcy5yZWFkRmlsZVN5bmMobmV3IFVSTCgnLi4vaW5kZXguaHRtbCcsaW1wb3J0Lm1ldGEudXJsKSwndXRmOCcpOwpjb25zdCBwYXJ0PShhLGIpPT57Y29uc3QgaT1odG1sLmluZGV4T2YoYSksaj1odG1sLmluZGV4T2YoYixpKTthc3NlcnQoaT49MCYmaj5pKTtyZXR1cm4gaHRtbC5zbGljZShpLGopfTsKY29uc3QgY3R4PXZtLmNyZWF0ZUNvbnRleHQoe30pOwp2bS5ydW5JbkNvbnRleHQocGFydCgnZnVuY3Rpb24gZ3BzRml4RGlzdGFuY2UoJywnZnVuY3Rpb24gcHJlZGljdCgnKStwYXJ0KCdjb25zdCBCVVNfRVNUSU1BVEVfTVM9JywnZnVuY3Rpb24gbGl2ZUJ1c0ljb24oJykrJ1xuZ2xvYmFsVGhpcy5hcGk9e2VzdGltYXRlQnVzVHJhdmVsLGVzdGltYXRlZEJ1c1BvaW50LGJ1c1BhdGgsYnVzUGF0aFBvaW50fTsnLGN0eCk7CmNvbnN0IHtlc3RpbWF0ZUJ1c1RyYXZlbDpwbGFuLGVzdGltYXRlZEJ1c1BvaW50OnBvaW50LGJ1c1BhdGgsYnVzUGF0aFBvaW50fT1jdHguYXBpOwpjb25zdCB0PURhdGUucGFyc2UoJzIwMjYtMTItMzBUMTI6MDA6MDBaJyksc3RhbXA9eD0+bmV3IERhdGUodCt4KS50b0lTT1N0cmluZygpLGE9Wy0yNS40NSwtNDkuMjhdOwpjb25zdCBtPTEvMTEwNTQwLGxvbj0xLygxMTEzMjAqTWF0aC5jb3MoYVswXSpNYXRoLlBJLzE4MCkpOwpjb25zdCB4eT0obixlPTApPT5bYVswXStuKm0sYVsxXStlKmxvbl0sZml4PShuLGUsbXMpPT4oe2xhdDp4eShuLGUpWzBdLGxvbjp4eShuLGUpWzFdLHRpbWVzdGFtcDpzdGFtcChtcyl9KTsKY29uc3Qgc2hhcGU9W3h5KDApLHh5KDMwMCkseHkoMzAwLDEwMDApXTsKY29uc3QgcHJldj1maXgoNDAsMCwtMTIwMDAwKSxjdXJyZW50PWZpeCgyODAsMCwwKTsKY29uc3QgcD1wbGFuKGN1cnJlbnQsW3ByZXYsY3VycmVudF0sW3NoYXBlXSk7YXNzZXJ0KHAmJiFwLnN0YXRpb25hcnkpOwpjb25zdCBhdD1wb2ludChwLHQrNjAwMDApO2Fzc2VydChhdC54eVsxXT5hWzFdKzgwKmxvbik7YXNzZXJ0KE1hdGguYWJzKGF0Lnh5WzBdLXh5KDMwMClbMF0pPC4wMDAwMSwnbXVzdCBmb2xsb3cgdGhlIHR1cm4sIG5vdCBtb3ZlIHRocm91Z2ggYnVpbGRpbmdzJyk7CmFzc2VydC5kZWVwRXF1YWwocG9pbnQocCx0KzE0NTAwMCkueHkscG9pbnQocCx0KzI0MDAwMCkueHksJ2ZyZWV6ZSBhdCBib3VuZGVkIGhvcml6b24nKTsKYXNzZXJ0LmVxdWFsKHBvaW50KHAsdCsyNDAwMDApLnBhdXNlZCx0cnVlKTsKY29uc3QgdHdpY2U9Zml4KDI4MCwwLDEyMDAwMCkscDI9cGxhbih0d2ljZSxbcHJldixjdXJyZW50LHR3aWNlXSxbc2hhcGVdKTthc3NlcnQocDImJiFwMi5zdGF0aW9uYXJ5KTthc3NlcnQocDIuc3BlZWQ8cC5zcGVlZCk7CmNvbnN0IHRocmljZT1maXgoMjgyLDEsMjQwMDAwKSxzdG9wcGVkPXBsYW4odGhyaWNlLFtwcmV2LGN1cnJlbnQsdHdpY2UsdGhyaWNlXSxbc2hhcGVdKTthc3NlcnQuZXF1YWwoc3RvcHBlZC5zdGF0aW9uYXJ5LHRydWUpO2Fzc2VydC5lcXVhbChwb2ludChzdG9wcGVkLHQrMjYwMDAwKSxudWxsKTsKY29uc3QgZGVkdXA9cGxhbih0d2ljZSxbcHJldixjdXJyZW50LHR3aWNlLHR3aWNlLHR3aWNlXSxbc2hhcGVdKTthc3NlcnQoZGVkdXAmJiFkZWR1cC5zdGF0aW9uYXJ5LCdyZXBlYXRlZCBjYWNoZSByZWFkcyBhcmUgbm90IGRpc3RpbmN0IGZpeGVzJyk7CmNvbnN0IG5leHQ9Zml4KDMwMCwxODAsMzYwMDAwKSxyZXN1bWVkPXBsYW4obmV4dCxbcHJldixjdXJyZW50LHR3aWNlLHRocmljZSxuZXh0XSxbc2hhcGVdKTthc3NlcnQocmVzdW1lZCYmIXJlc3VtZWQuc3RhdGlvbmFyeSk7YXNzZXJ0KHBvaW50KHJlc3VtZWQsdCszOTAwMDApLnh5WzFdPm5leHQubG9uKTsKYXNzZXJ0LmVxdWFsKHBsYW4oY3VycmVudCxbXSxbc2hhcGVdKSxudWxsLCdubyBjb25maXJtZWQgbW90aW9uLCBubyBpbnZlbnRpb24nKTsKYXNzZXJ0LmVxdWFsKHBsYW4oY3VycmVudCxbcHJldixjdXJyZW50XSxbW3h5KDAsMjAwKSx4eSg1MDAsMjAwKV1dKSxudWxsLCdvZmYtcm91dGUgZml4ZXMgY2Fubm90IGJlIHByb2plY3RlZCcpOwpjb25zdCBmb3JrPVt4eSgwKSx4eSgzMDApLHh5KDMwMCwtMTAwMCldOwpjb25zdCBsaW1pdGVkPXBsYW4oY3VycmVudCxbcHJldixjdXJyZW50XSxbc2hhcGUsZm9ya10pOwphc3NlcnQoIWxpbWl0ZWR8fGxpbWl0ZWQuY2FwPDgwLCdzdG9wIGJlZm9yZSBndWVzc2luZyBhdCBhIGZvcmsnKTsKY29uc3QgZW5kPXBsYW4oY3VycmVudCxbcHJldixjdXJyZW50XSxbW3h5KDApLHh5KDMwMCldXSk7YXNzZXJ0KGVuZC5jYXA8PTIxLCdubyB3cmFwIG9yIGFzc3VtZWQgcmV2ZXJzYWwnKTsKYXNzZXJ0LmVxdWFsKHBvaW50KGVuZCx0KzEyMDAwMCkucGF1c2VkLHRydWUpOwpjb25zdCBkYXRhPUpTT04ucGFyc2UoaHRtbC5tYXRjaCgvPHNjcmlwdFtePl0qaWQ9ImRhdGEiW14+XSo+KC4qPyk8XC9zY3JpcHQ+L3MpWzFdKTsKY29uc3Qgcm91dGU9T2JqZWN0LnZhbHVlcyhkYXRhWzFdWyc1MDInXSkuc29ydCgoYSxiKT0+Yi5sZW5ndGgtYS5sZW5ndGgpWzBdLHBhdGg9YnVzUGF0aChyb3V0ZSk7CmNvbnN0IG1ha2U9KHBvcyxtcyk9Pntjb25zdCBwPWJ1c1BhdGhQb2ludChwYXRoLHBvcywxKS54eTtyZXR1cm4ge2xhdDpwWzBdLGxvbjpwWzFdLHRpbWVzdGFtcDpzdGFtcChtcyl9fTsKbGV0IHN1Y2Nlc3NmdWw9MDsKZm9yKGxldCBwb3M9NDAwO3BvczwyMjAwO3Bvcys9MzAwKXsKIGNvbnN0IHY9bWFrZShwb3MsMCksb2xkPW1ha2UocG9zLTIyMCwtOTAwMDApLHE9cGxhbih2LFtvbGQsdl0sW3JvdXRlXSk7CiBpZihxJiZwb2ludChxLHQrMzAwMDApKXN1Y2Nlc3NmdWwrKzsKfQphc3NlcnQoc3VjY2Vzc2Z1bD49MywncmVhbCBDaXJjdWxhciBTdWwgZ2VvbWV0cnkgc3VwcG9ydHMgcHJlZGljdGlvbicpOwphc3NlcnQubWF0Y2goaHRtbCwvUG9zacOnw6NvIGVzdGltYWRhIHBlbG8gcGVyY3Vyc28vKTsKYXNzZXJ0Lm1hdGNoKGh0bWwsL3JlY1wubWFya2VyXC5zZXRMYXRMbmdcKGNvb3Jkc1wodlwpXCkvKTsKYXNzZXJ0LmRvZXNOb3RNYXRjaChwYXJ0KCdmdW5jdGlvbiBwcmVkaWN0KCcsJ2xldCBsaXZlVmVoaWNsZUxheWVyPScpLC9lc3RpbWF0ZWRCdXNQb2ludHxlc3RpbWF0ZUJ1c1RyYXZlbC8pOwpjb25zb2xlLmxvZygnR1BTIG1vdGlvbjogYWN0dWFsIHJvdXRlIHR1cm5zLCB0aHJlZSBkaXN0aW5jdCBzdGF0aW9uYXJ5IGZpeGVzLCByZXN1bXB0aW9uLCBhbWJpZ3VvdXMgZm9ya3MsIGJvdW5kZWQgaG9yaXpvbiwgcmVhbCA1MDIgZ2VvbWV0cnk7IG5vIGVzdGltYXRlcyBpbiBFVEEuJyk7Cg==' | base64 -d > tests/gps-estimated-motion.test.mjs
+          echo 'aW1wb3J0IGFzc2VydCBmcm9tICdub2RlOmFzc2VydC9zdHJpY3QnOwppbXBvcnQgdm0gZnJvbSAnbm9kZTp2bSc7CmltcG9ydCBmcyBmcm9tICdub2RlOmZzJzsKY29uc3QgaHRtbD1mcy5yZWFkRmlsZVN5bmMobmV3IFVSTCgnLi4vaW5kZXguaHRtbCcsaW1wb3J0Lm1ldGEudXJsKSwndXRmOCcpOwpjb25zdCBwYXJ0PShhLGIpPT5odG1sLnNsaWNlKGh0bWwuaW5kZXhPZihhKSxodG1sLmluZGV4T2YoYixodG1sLmluZGV4T2YoYSkpKTsKbGV0IG5vdz1EYXRlLnBhcnNlKCcyMDI2LTEyLTMwVDEzOjAwOjAwWicpLHpvb209MTUsdGltZXI9MCxpY29ucz1bXTsKY29uc3QgbWFya2Vycz1uZXcgTWFwKCksbWFya2VyPXt4eTpbLTI1LjQ1LC00OS4yOF0sb3B0aW9uczp7fSxnZXRMYXRMbmcoKXtyZXR1cm4ge2xhdDp0aGlzLnh5WzBdLGxuZzp0aGlzLnh5WzFdfX0sc2V0TGF0TG5nKHgpe3RoaXMueHk9QXJyYXkuZnJvbSh4KX0sc2V0SWNvbih4KXtpY29ucy5wdXNoKHgpfSxzZXRQb3B1cENvbnRlbnQoKXt9LGdldEVsZW1lbnQoKXtyZXR1cm4ge2NsYXNzTGlzdDp7dG9nZ2xlKCl7fX0sc2V0QXR0cmlidXRlKCl7fX19fTsKY29uc3QgY3R4PXZtLmNyZWF0ZUNvbnRleHQoe0RhdGU6Y2xhc3MgZXh0ZW5kcyBEYXRle3N0YXRpYyBub3coKXtyZXR1cm4gbm93fX0sZG9jdW1lbnQ6e2hpZGRlbjpmYWxzZX0sbGl2ZUJ1c01hcmtlcnM6bWFya2VycyxsaXZlTWFwQWN0aXZlOigpPT50cnVlLHZhbGlkRmVlZDooKT0+dHJ1ZSx2YWxpZFZlaGljbGU6KCk9PnRydWUsbWFwOntnZXRab29tOigpPT56b29tfSxjdXI6e2w6e319LGxjOigpPT4gJyMxMjM0NTYnLGZnOigpPT4gJyNmZmYnLGxpdmVCdXNNb2RlbDooKT0+ICdjb21tb24nLGxpdmVCdXNNb2RlbFRpdGxlOigpPT4gJ2J1cycsQlVTX0hFQURJTkdfU1RFUDo1LGxpdmVCdXNJY29uOih2LGMsaSxoZWFkaW5nLHopPT4oe2hlYWRpbmcsen0pLHZlaGljbGVQb3B1cEh0bWw6KCk9PicnLGNvb3Jkczp2PT5bdi5sYXQsdi5sb25dLHNldFRpbWVvdXQ6KCk9PisrdGltZXIsY2xlYXJUaW1lb3V0OigpPT57fSxhcnJpdmFsRm9sbG93Om51bGx9KTsKdm0ucnVuSW5Db250ZXh0KHBhcnQoJ2Z1bmN0aW9uIGdwc0ZpeERpc3RhbmNlKCcsJ2Z1bmN0aW9uIHByZWRpY3QoJykrcGFydCgnY29uc3QgQlVTX0VTVElNQVRFX01TPScsJ2Z1bmN0aW9uIGxpdmVCdXNJY29uKCcpK3BhcnQoJ2Z1bmN0aW9uIHN0b3BCdXNBbmltYXRpb24oJywnZnVuY3Rpb24gY2xlYXJCdXNNYXJrZXJzKCcpKydcbmdsb2JhbFRoaXMuYXBpPXtlc3RpbWF0ZUJ1c1RyYXZlbCx0aWNrQnVzRXN0aW1hdGVzLHJlc2l6ZUxpdmVCdXNJY29ucyxwYWludEJ1c0ljb259OycsY3R4KTsKY29uc3Qge2VzdGltYXRlQnVzVHJhdmVsLHRpY2tCdXNFc3RpbWF0ZXMscmVzaXplTGl2ZUJ1c0ljb25zLHBhaW50QnVzSWNvbn09Y3R4LmFwaTsKY29uc3QgeHk9KG4sZSk9PlstMjUuNDUrbi8xMTA1NDAsLTQ5LjI4K2UvKDExMTMyMCpNYXRoLmNvcygtMjUuNDUqTWF0aC5QSS8xODApKV0sc2hhcGU9W3h5KDAsMCkseHkoMzAwLDApLHh5KDMwMCw5MDApXTsKY29uc3QgZml4PShuLGUsdCk9Pih7aWQ6JzUxNUEnLGxpbmU6JzUxNScsbGF0Onh5KG4sZSlbMF0sbG9uOnh5KG4sZSlbMV0sdGltZXN0YW1wOm5ldyBEYXRlKHQpLnRvSVNPU3RyaW5nKCl9KTsKY29uc3QgbGF0ZXN0PWZpeCgyODAsMCxub3cpLHByZXZpb3VzPWZpeCg0MCwwLG5vdy0xMjAwMDApO2NvbnN0IHBsYW49ZXN0aW1hdGVCdXNUcmF2ZWwobGF0ZXN0LFtwcmV2aW91cyxsYXRlc3RdLFtzaGFwZV0pOwphc3NlcnQocGxhbiYmIXBsYW4uc3RhdGlvbmFyeSk7CmNvbnN0IHJlYz17bWFya2VyLGZpeDpsYXRlc3QsaGVhZGluZzowLHZpc3VhbEhlYWRpbmc6MCxkaXJlY3Rpb246JycsdGl0bGU6JzUxNScsZXN0aW1hdGU6cGxhbixlc3RpbWF0ZVN0YXRlOicnLGFuaW06MH07bWFya2Vycy5zZXQobGF0ZXN0LmlkLHJlYyk7bWFya2VyLnh5PVtsYXRlc3QubGF0LGxhdGVzdC5sb25dOwpjb25zdCBzdGFydD1tYXJrZXIueHkuc2xpY2UoKTt0aWNrQnVzRXN0aW1hdGVzKCk7YXNzZXJ0KHRpbWVyPjAsJ2tlZXAgdGlja2luZyBiZWZvcmUgdGhlIGZpcnN0IHZpc2libGUgbW92ZW1lbnQnKTsKbm93Kz0xMDAwMDt0aWNrQnVzRXN0aW1hdGVzKCk7YXNzZXJ0Lm5vdERlZXBFcXVhbChtYXJrZXIueHksc3RhcnQsJ21vdmVzIGR1cmluZyB0aGUgZ2FwJyk7Cm5vdys9NjAwMDA7dGlja0J1c0VzdGltYXRlcygpO2NvbnN0IG1vdmVkPW1hcmtlci54eS5zbGljZSgpO2Fzc2VydChyZWMudmlzdWFsSGVhZGluZz44MCYmcmVjLnZpc3VhbEhlYWRpbmc8MTAwLCd0dXJucyBhbG9uZyB0aGUgcm9hZCcpOwpjb25zdCBoZWFkaW5nPXJlYy52aXN1YWxIZWFkaW5nO3pvb209MTg7cmVzaXplTGl2ZUJ1c0ljb25zKCk7YXNzZXJ0LmRlZXBFcXVhbChtYXJrZXIueHksbW92ZWQsJ3pvb20gZG9lcyBub3QgcmVzZXQgdGhlIHBvc2l0aW9uJyk7YXNzZXJ0LmVxdWFsKGljb25zLmF0KC0xKS5oZWFkaW5nLGhlYWRpbmcsJ3pvb20gcHJlc2VydmVzIHRoZSBkaXNwbGF5ZWQgZGlyZWN0aW9uJyk7YXNzZXJ0LmVxdWFsKGljb25zLmF0KC0xKS56LDE4KTsKcGFpbnRCdXNJY29uKHJlYyk7YXNzZXJ0LmVxdWFsKGljb25zLmF0KC0xKS5oZWFkaW5nLGhlYWRpbmcsJ3BlcmlvZGljIHJlbmRlciBwcmVzZXJ2ZXMgZGlzcGxheWVkIGhlYWRpbmcnKTsKbm93Kz0xMDAwMDt0aWNrQnVzRXN0aW1hdGVzKCk7YXNzZXJ0KG1hcmtlci54eVsxXT5tb3ZlZFsxXSwnbW92ZW1lbnQgY29udGludWVzIGFmdGVyIHpvb20nKTsKbm93Kz0xMDAwMDA7dGlja0J1c0VzdGltYXRlcygpO2NvbnN0IHBhdXNlZD1tYXJrZXIueHkuc2xpY2UoKTtub3crPTIwMDAwO3RpY2tCdXNFc3RpbWF0ZXMoKTthc3NlcnQuZGVlcEVxdWFsKG1hcmtlci54eSxwYXVzZWQsJ2JvdW5kZWQgYnkgbGFzdCBvZmZpY2lhbCBmaXgnKTsKY29uc3QgZjI9Zml4KDI4MCwwLG5vdy0xMjAwMDApLGYzPWZpeCgyODAsMCxub3cpO3JlYy5maXg9ZjM7cmVjLmVzdGltYXRlPWVzdGltYXRlQnVzVHJhdmVsKGYzLFtsYXRlc3QsZjIsZjNdLFtzaGFwZV0pO3RpY2tCdXNFc3RpbWF0ZXMoKTthc3NlcnQocmVjLmVzdGltYXRlLnN0YXRpb25hcnkpO2Fzc2VydC5tYXRjaChyZWMuZXN0aW1hdGVTdGF0ZSwvMyBwb3Npw6fDtWVzIEdQUy8pOwpjb25zb2xlLmxvZygnVmVoaWNsZSBtYXJrZXIgaW50ZWdyYXRpb246IGZpcnN0IHRpY2ssIGxpdmUgbW92ZW1lbnQsIHJvYWQgdHVybiwgem9vbSBzdGFiaWxpdHksIGNvbnRpbnVpbmcgYW5pbWF0aW9uLCBmcmVlemUsIHRocmVlIEdQUyByZWFkaW5ncy4nKTsK' | base64 -d > tests/gps-marker-zoom.test.mjs
+          test "$(git hash-object index.html)" = c3bdc8280d9f3c46394de27076f2b1c91b9428ed
+          test "$(git hash-object tests/gps-estimated-motion.test.mjs)" = 696009e6793c328d4490ef20a7f720e2cd954b41
+          test "$(git hash-object tests/gps-marker-zoom.test.mjs)" = f3fe8e597262c88cfd858baf0a239bda536ade63
+          node --test tests/*.test.mjs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html tests/gps-estimated-motion.test.mjs tests/gps-marker-zoom.test.mjs
+          git rm .github/workflows/apply-gps-marker-motion.yml
+          git commit -m "Keep GPS bus marker moving along the route through zoom"
+          git push origin HEAD:fix/gps-marker-motion-zoom
