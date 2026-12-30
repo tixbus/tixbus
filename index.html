@@ -1098,7 +1098,55 @@ button.fb-picker-stop{width:100%;display:flex;align-items:center;gap:10px;text-a
 .fb-theme-swatch[data-kind="auto"]{background:linear-gradient(135deg,#f1f5f9 50%,#000 50%)}
 #fbThemeDialog form{padding:0 14px 14px}
 #fbThemeDialog form button{width:100%;min-height:44px;border-radius:12px;background:var(--ac);color:#061f14;border:none;font:700 15px system-ui}
-</style></head><body><div id="app">
+</style><style id="tix-startup-css">
+/* Decorative splash: the existing app initializes underneath it. */
+#tixStartup{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#000;opacity:1;transition:opacity 140ms ease-out;overflow:hidden;touch-action:manipulation}
+#tixStartup[hidden]{display:none}
+#tixStartup.tix-startup-dismiss{opacity:0;pointer-events:none}
+#tixStartupVideo{width:100%;height:100%;object-fit:contain;display:block}
+@media(prefers-reduced-motion:reduce){#tixStartup{display:none!important;transition:none}}
+</style></head><body><div id="tixStartup" hidden aria-hidden="true">
+  <video id="tixStartupVideo" muted playsinline preload="none" disablepictureinpicture disableremoteplayback tabindex="-1"></video>
+</div>
+<script id="tix-startup-script">
+(()=>{
+  const overlay=document.getElementById('tixStartup'),video=document.getElementById('tixStartupVideo');
+  const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+  if(document.hidden||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||
+    connection?.saveData||/^(slow-2g|2g|3g)$/.test(connection?.effectiveType||'')||
+    new URLSearchParams(location.search).has('linha')||typeof video.play!=='function'){
+    overlay.remove();return;
+  }
+  let finished=false,deadline;
+  const dismiss=()=>{
+    if(finished)return;
+    finished=true;clearTimeout(deadline);
+    overlay.style.pointerEvents='none';
+    overlay.classList.add('tix-startup-dismiss');
+    video.removeEventListener('error',dismiss);
+    video.removeEventListener('ended',dismiss);
+    window.removeEventListener('pagehide',dismiss);
+    document.removeEventListener('visibilitychange',visibility);
+    video.pause();video.removeAttribute('src');video.load();
+    setTimeout(()=>overlay.remove(),140);
+    delete window.TixBusStartupReady;
+  };
+  const visibility=()=>{if(document.hidden)dismiss()};
+  // Never gate data loading on the animation or wait for video playback.
+  window.TixBusStartupReady=()=>requestAnimationFrame(()=>requestAnimationFrame(dismiss));
+  deadline=setTimeout(dismiss,3500);
+  video.addEventListener('error',dismiss);
+  video.addEventListener('ended',dismiss);
+  overlay.addEventListener('click',dismiss,{once:true});
+  window.addEventListener('pagehide',dismiss,{once:true});
+  document.addEventListener('visibilitychange',visibility);
+  overlay.hidden=false;
+  video.muted=true;
+  video.src='./tixbus-startup-v1.mp4';
+  try{const playing=video.play();playing?.catch(dismiss)}catch{dismiss()}
+})();
+</script>
+<div id="app">
 <header><h1><button class="home-logo" type="button" data-a="go" data-v="Lines" aria-label="TixBus — voltar à página inicial de linhas" title="Voltar às linhas"><img class="logo logo-light" src="./header-logo-light.png" width="168" height="76" alt="TIXBUS"><span class="logo logo-dark"><img src="./header-logo-dark.png" width="168" height="76" alt="TIXBUS"></span></button></h1><button type="button" class="ib fb-donate-head" data-a="fbDonate" aria-label="Apoiar o TIXBUS" title="Apoiar o TIXBUS">♡</button><button type="button" id="fbAccountButton" data-a="fbAccount" aria-label="Entrar na minha conta">Entrar</button><button class="ib" data-a="theme" id="thb" type="button" aria-haspopup="dialog" aria-label="Aparência">☾</button></header>
 
 
@@ -2532,7 +2580,7 @@ if(themeMedia.addEventListener)themeMedia.addEventListener('change',onSystemThem
 Promise.resolve().then(()=>JSON.parse($('data').textContent)).then(d=>window.FootixDailyBase?.prepare(d,{url:cloudURL,key:cloudKey}).catch(()=>d)||d).then(d=>{[lines,shapes,stops,times]=d;const cln=t=>typeof t==='string'?t.replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/\s{2,}/g,' ').trim():t;lines.forEach(l=>{l.NOME=cln(l.NOME);byCod[l.COD]=l});lines=unifySharedLines(lines);migrateSharedFavorites();for(const v of Object.values(stops))for(const s of v){s[1]=cln(s[1]);s[5]=cln(s[5])}for(const v of Object.values(times))for(const t of v)t[1]=cln(t[1]);
 renderCategories();
 $('chips').onclick=e=>{const b=e.target.closest('[data-c]');if(b)selectCategory(b.dataset.c)};
-buildStops();renderList();TixBusCalendar.load().then(syncServiceCalendar);initMap();setTimeout(()=>window.TixBusPrecomputeDirections?.(),0);const shared=new URLSearchParams(location.search),sc=shared.get('linha'),ss=shared.get('ponto'),sd=shared.get('dia');if(sc&&byCod[sc]){openLine(sc,ss&&(stops[sc]||[]).some(x=>x[0]===ss)?ss:undefined);cur.tab='h';if(['1','2','3'].includes(sd)){cur.day=sd;cur.dayAuto=sd===todayDay(cur.l.COD)}if(cur.l.METRO&&shared.get('amepTrip')&&shared.get('amepStop')){amepSetStop(shared.get('amepTrip'),shared.get('amepStop'));draw(false)}const sdirection=shared.get('sentido');if(sdirection&&(stops[sc]||[]).some(x=>x[0]===cur.stop&&x[5]===sdirection)){cur.dir=sdirection;draw(false)}sheetHead();body()}window.TixBusHomeNearby?.();setInterval(()=>{if(cur&&$('sheet').classList.contains('on')&&cur.tab==='r'){refreshDiagramArrivals();return}if(cur&&!cur.l.METRO&&$('sheet').classList.contains('on')&&cur.tab==='h'&&!document.activeElement?.classList.contains('realTime')){const b=$('sb'),t=b?b.scrollTop:0;body();if($('sb'))$('sb').scrollTop=t}},60000)}).catch(err=>{console.error('TixBus: erro ao carregar dados',err);if(!$('list').querySelector('.card')&&!$('chips').children.length){$('lineCount').textContent='Não foi possível concluir o carregamento';$('list').innerHTML='<button class="act" type="button" data-a="retryHome">Tentar novamente</button>'}toast('Erro ao carregar dados');});
+buildStops();renderList();TixBusCalendar.load().then(syncServiceCalendar);initMap();setTimeout(()=>window.TixBusPrecomputeDirections?.(),0);const shared=new URLSearchParams(location.search),sc=shared.get('linha'),ss=shared.get('ponto'),sd=shared.get('dia');if(sc&&byCod[sc]){openLine(sc,ss&&(stops[sc]||[]).some(x=>x[0]===ss)?ss:undefined);cur.tab='h';if(['1','2','3'].includes(sd)){cur.day=sd;cur.dayAuto=sd===todayDay(cur.l.COD)}if(cur.l.METRO&&shared.get('amepTrip')&&shared.get('amepStop')){amepSetStop(shared.get('amepTrip'),shared.get('amepStop'));draw(false)}const sdirection=shared.get('sentido');if(sdirection&&(stops[sc]||[]).some(x=>x[0]===cur.stop&&x[5]===sdirection)){cur.dir=sdirection;draw(false)}sheetHead();body()}window.TixBusHomeNearby?.();window.TixBusStartupReady?.();setInterval(()=>{if(cur&&$('sheet').classList.contains('on')&&cur.tab==='r'){refreshDiagramArrivals();return}if(cur&&!cur.l.METRO&&$('sheet').classList.contains('on')&&cur.tab==='h'&&!document.activeElement?.classList.contains('realTime')){const b=$('sb'),t=b?b.scrollTop:0;body();if($('sb'))$('sb').scrollTop=t}},60000)}).catch(err=>{window.TixBusStartupReady?.();console.error('TixBus: erro ao carregar dados',err);if(!$('list').querySelector('.card')&&!$('chips').children.length){$('lineCount').textContent='Não foi possível concluir o carregamento';$('list').innerHTML='<button class="act" type="button" data-a="retryHome">Tentar novamente</button>'}toast('Erro ao carregar dados');});
 act.retryHome=()=>location.reload();
 </script>
 <script>
