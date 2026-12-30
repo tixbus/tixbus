@@ -1,0 +1,123 @@
+name: Apply authoritative GPS and served stops
+on:
+  push:
+    branches: ['fix/gps-authoritative-stops']
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply verified GPS correction
+        run: |
+          set -euo pipefail
+          test "$(git hash-object index.html)" = c3bdc8280d9f3c46394de27076f2b1c91b9428ed
+          python - <<'PYTHON'
+          from pathlib import Path
+          p=Path('index.html');s=p.read_text()
+          def rep(a,b):
+           global s
+           assert s.count(a)==1,(a[:100],s.count(a))
+           s=s.replace(a,b,1)
+          rep('function estimateBusTravel(v,fixes,variants,direction=\'\',model=null){', '''// Estimate short boarding dwells only at stops belonging to this actual
+          // line/direction. Geometry, not the color/category of a bus, determines
+          // which stops in the official sequence are served.
+          const busStopHoldCache=new WeakMap();
+          function busScheduledHolds(plan,rows,direction,model){
+           if(!Array.isArray(rows)||!rows.length||!direction)return [];
+           const normalize=x=>String(x||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/^sentido\\s+/i,'').replace(/\\s{2,}/g,' ').trim().toLowerCase();
+           const dir=normalize(direction),circular=!!model?.single&&/horario|circular/.test(normalize(model.single));
+           const path=plan.path;
+           let byRows=busStopHoldCache.get(path);
+           if(!byRows){byRows=new WeakMap();busStopHoldCache.set(path,byRows)}
+           let byDirection=byRows.get(rows);
+           if(!byDirection){byDirection=new Map();byRows.set(rows,byDirection)}
+           const key=dir+'|'+plan.sign+'|'+circular;
+           if(!byDirection.has(key)){
+            const candidates=[];
+            for(const r of rows){
+             if(!Number.isFinite(r[2])||!Number.isFinite(r[3])||(!circular&&normalize(r[5])!==dir))continue;
+             const points=busPathCandidates([r[2],r[3]],path).filter(p=>p.off<=32);
+             if(!points.length)continue;
+             // A terminal may appear at both ends of a loop; avoid ambiguous interior
+             // passages rather than pausing at an unrelated crossing.
+             const point=points[0];
+             if(points.some(p=>p.off<=point.off+8&&Math.abs(p.pos-point.pos)>70))continue;
+             const kind=normalize(r[6]),name=normalize(r[1]);
+             const ms=/^terminal\\b/.test(name)||kind.includes('plataforma')?18000:kind.includes('tubo')||name.includes('estacao tubo')?12000:8000;
+             candidates.push({pos:point.pos,ms});
+            }
+            candidates.sort((a,b)=>a.pos-b.pos);
+            const unique=[];
+            for(const x of candidates){const last=unique.at(-1);if(last&&Math.abs(last.pos-x.pos)<24){last.ms=Math.max(last.ms,x.ms)}else unique.push({...x})}
+            byDirection.set(key,unique);
+           }
+           return byDirection.get(key).map(x=>({distance:(x.pos-plan.pos)*plan.sign,ms:x.ms})).filter(x=>x.distance>=10&&x.distance<=plan.cap).sort((a,b)=>a.distance-b.distance);
+          }
+          function busProjectedDistance(plan,elapsed){
+           // The previous official displacement already includes traffic delays.
+           // Modest stop dwell allowances avoid pretending an uninterrupted cruise.
+           let remaining=Math.max(0,elapsed-(plan.initialHold||0)),distance=0;
+           const metersPerMs=plan.speed/3600;
+           if(!Number.isFinite(metersPerMs)||metersPerMs<=0)return {distance:0,dwelling:false};
+           for(const h of plan.holds||[]){
+            const travel=(h.distance-distance)/metersPerMs;
+            if(remaining<travel)return {distance:Math.min(plan.cap,distance+remaining*metersPerMs),dwelling:false};
+            distance=h.distance;remaining-=travel;
+            if(remaining<h.ms)return {distance,dwelling:true};
+            remaining-=h.ms;
+           }
+           return {distance:Math.min(plan.cap,distance+remaining*metersPerMs),dwelling:false};
+          }
+          function estimateBusTravel(v,fixes,variants,direction='',model=null,stopRows=[]){''')
+          rep('return {...best,cap,t,stationary:false};', '''const plan={...best,cap,t,stationary:false,initialHold:repeated?15000:0};
+           plan.holds=busScheduledHolds(plan,stopRows,direction,model);
+           return plan;''')
+          rep(' const elapsed=Math.min(BUS_ESTIMATE_MS,Math.max(0,now-plan.t)),distance=Math.min(plan.cap,plan.speed*elapsed/3600);\n if(distance<.15)return null;\n return {...busPathPoint(plan.path,plan.pos+plan.sign*distance,plan.sign),paused:elapsed>=BUS_ESTIMATE_MS||distance>=plan.cap};',''' const age=Math.max(0,now-plan.t),start=Math.max(plan.t,plan.visualStart||plan.t);
+           const elapsed=Math.min(Math.max(0,plan.t+BUS_ESTIMATE_MS-start),Math.max(0,now-start));
+           const {distance,dwelling}=busProjectedDistance(plan,elapsed);
+           if(distance<.15)return null;
+           return {...busPathPoint(plan.path,plan.pos+plan.sign*distance,plan.sign),distance,dwelling,paused:age>=BUS_ESTIMATE_MS||distance>=plan.cap};''')
+          rep("const state=q.paused?'Posição estimada · aguardando GPS':'Posição estimada pelo percurso';","const state=q.paused?'Posição estimada · aguardando GPS':'Posição estimada pelo percurso';")
+          a=s.index('function moveBusMarker(rec,v,plan){')
+          b=s.index('function renderVehicles(){',a)
+          s=s[:a]+'''// Any newly received official fix outranks the visual estimate. In
+          // particular, never animate from an extrapolated point back toward a guess
+          // ahead of the actual bus. Show the URBS coordinate immediately, then restart
+          // the bounded estimate there after a short visible pause.
+          function moveBusMarker(rec,v,plan){
+           stopBusAnimation(rec);
+           const now=Date.now();
+           rec.officialVisualStart=now+1500;
+           if(plan&&!plan.stationary)plan.visualStart=rec.officialVisualStart;
+           rec.marker.setLatLng(coords(v));paintBusIcon(rec,rec.heading);
+           setBusEstimateState(rec,plan?.stationary?'Parado · 3 posições GPS no mesmo local':'');
+           followArrivalVehicleFrame(v,rec,true);
+           scheduleBusEstimates();
+          }
+          '''+s[b:]
+          rep('const estimateKey=[v.timestamp,v.lat,v.lon,direction,','const estimateKey=[v.timestamp,v.lat,v.lon,direction,')
+          rep('Object.values(routeSet||{}),direction,directionModel(line,cur.l));','Object.values(routeSet||{}),direction,directionModel(line,cur.l),stops?.[line]);')
+          rep('rec.fix=v;rec.heading=heading;rec.direction=direction;rec.title=title;rec.estimate=estimate;rec.estimateKey=estimateKey;rec.estimateShapes=routeSet;','''rec.fix=v;rec.heading=heading;rec.direction=direction;rec.title=title;rec.estimate=estimate;rec.estimateKey=estimateKey;rec.estimateShapes=routeSet;
+             // A redraw or late-arriving history for the same fix must not undo the
+             // real-coordinate correction or restart its countdown.
+             if(!changed&&estimate&&!estimate.stationary&&rec.officialVisualStart)estimate.visualStart=rec.officialVisualStart;''')
+          # Prevent a cached older official timestamp from rewinding a live marker.
+          rep('  const newer=rec&&Date.parse(v.timestamp)>Date.parse(rec.fix.timestamp);','''  if(rec&&Date.parse(v.timestamp)<Date.parse(rec.fix.timestamp))continue;
+            const newer=rec&&Date.parse(v.timestamp)>Date.parse(rec.fix.timestamp);''')
+          p.write_text(s)
+          PYTHON
+          echo 'aW1wb3J0IGFzc2VydCBmcm9tICdub2RlOmFzc2VydC9zdHJpY3QnOwppbXBvcnQgdm0gZnJvbSAnbm9kZTp2bSc7CmltcG9ydCBmcyBmcm9tICdub2RlOmZzJzsKY29uc3QgaHRtbD1mcy5yZWFkRmlsZVN5bmMobmV3IFVSTCgnLi4vaW5kZXguaHRtbCcsaW1wb3J0Lm1ldGEudXJsKSwndXRmOCcpOwpjb25zdCBwYXJ0PShhLGIpPT5odG1sLnNsaWNlKGh0bWwuaW5kZXhPZihhKSxodG1sLmluZGV4T2YoYixodG1sLmluZGV4T2YoYSkpKTsKY29uc3QgdD1EYXRlLnBhcnNlKCcyMDI2LTEyLTMwVDE0OjAwOjAwWicpLHh5PW49PlstMjUuNDUrbi8xMTA1NDAsLTQ5LjI4XTsKY29uc3Qgc2hhcGU9W3h5KDApLHh5KDE1MDApXSxmaXg9KG4sYXQpPT4oe2xhdDp4eShuKVswXSxsb246eHkobilbMV0sdGltZXN0YW1wOm5ldyBEYXRlKGF0KS50b0lTT1N0cmluZygpfSk7CmxldCBub3c9dCxwYWludGVkLHNob3duLGFmdGVyOwpjb25zdCByZWM9e2hlYWRpbmc6MCxtYXJrZXI6e3NldExhdExuZyhwKXtzaG93bj1BcnJheS5mcm9tKHApfX0sYW5pbTowfTsKY29uc3QgY3R4PXZtLmNyZWF0ZUNvbnRleHQoe0RhdGU6Y2xhc3MgZXh0ZW5kcyBEYXRle3N0YXRpYyBub3coKXtyZXR1cm4gbm93fX0sc3RvcEJ1c0FuaW1hdGlvbigpe30scGFpbnRCdXNJY29uKHIsaCl7cGFpbnRlZD1ofSxzZXRCdXNFc3RpbWF0ZVN0YXRlKHIscyl7ci5lc3RpbWF0ZVN0YXRlPXN9LGNvb3Jkczp2PT5bdi5sYXQsdi5sb25dLHNjaGVkdWxlQnVzRXN0aW1hdGVzKCl7fSxmb2xsb3dBcnJpdmFsVmVoaWNsZUZyYW1lKCl7fX0pOwp2bS5ydW5JbkNvbnRleHQocGFydCgnZnVuY3Rpb24gZ3BzRml4RGlzdGFuY2UoJywnZnVuY3Rpb24gcHJlZGljdCgnKStwYXJ0KCdjb25zdCBCVVNfRVNUSU1BVEVfTVM9JywnZnVuY3Rpb24gbGl2ZUJ1c0ljb24oJykrcGFydCgnZnVuY3Rpb24gbW92ZUJ1c01hcmtlcignLCdmdW5jdGlvbiByZW5kZXJWZWhpY2xlcygnKSsnXG5nbG9iYWxUaGlzLmFwaT17ZXN0aW1hdGVCdXNUcmF2ZWwsZXN0aW1hdGVkQnVzUG9pbnQsYnVzUHJvamVjdGVkRGlzdGFuY2UsbW92ZUJ1c01hcmtlcn07JyxjdHgpOwpjb25zdCB7ZXN0aW1hdGVCdXNUcmF2ZWwsZXN0aW1hdGVkQnVzUG9pbnQsYnVzUHJvamVjdGVkRGlzdGFuY2UsbW92ZUJ1c01hcmtlcn09Y3R4LmFwaTsKY29uc3Qgc3RvcD0obixkaXIsa2luZCxuYW1lKT0+WydzJytuLG5hbWUsLi4ueHkobiksJzEnLGRpcixraW5kLCdwJ107CmNvbnN0IHJvd3M9W3N0b3AoMjIwLCdIYXVlcicsJ05vdm8gbW9iaWxpw6FyaW8nLCdSdWEgQScpLHN0b3AoMzAwLCdCb3F1ZWlyw6NvJywnRXN0YcOnw6NvIHR1Ym8nLCdFc3Rhw6fDo28gVHVibyBPdXRyYSBkaXJlw6fDo28nKSxzdG9wKDQwMCwnSGF1ZXInLCdFc3Rhw6fDo28gdHVibycsJ0VzdGHDp8OjbyBUdWJvIEInKSxzdG9wKDYwMCwnSGF1ZXInLCdQbGF0YWZvcm1hJywnVGVybWluYWwgSGF1ZXInKV07CmNvbnN0IHY9Zml4KDEwMCx0KSxwcmlvcj1maXgoMCx0LTIwMDAwKTsKY29uc3QgcGxhbj1lc3RpbWF0ZUJ1c1RyYXZlbCh2LFtwcmlvcix2XSxbc2hhcGVdLCdIYXVlcicsbnVsbCxyb3dzKTsKYXNzZXJ0KHBsYW4pO2Fzc2VydC5lcXVhbChwbGFuLmhvbGRzLmxlbmd0aCwzLCdvbmx5IGFjdHVhbCBzdG9wcyBpbiB0aGUgc2VsZWN0ZWQgYnVzIGRpcmVjdGlvbicpOwphc3NlcnQuZGVlcEVxdWFsKEFycmF5LmZyb20ocGxhbi5ob2xkcyxoPT5oLm1zKSxbODAwMCwxMjAwMCwxODAwMF0pOwphc3NlcnQoIXBsYW4uaG9sZHMuc29tZShoPT5NYXRoLmFicyhoLmRpc3RhbmNlLTIwMCk8MiksJ3dyb25nLWRpcmVjdGlvbiB0dWJlIG11c3Qgbm90IGNhdXNlIGFuIGVzdGltYXRlZCBzdG9wJyk7CmNvbnN0IGQ9cGxhbi5ob2xkc1swXS5kaXN0YW5jZSx0aW1lPWQvKHBsYW4uc3BlZWQvMzYwMCk7CmFzc2VydChNYXRoLmFicyhidXNQcm9qZWN0ZWREaXN0YW5jZShwbGFuLHRpbWUrMTAwMCkuZGlzdGFuY2UtZCk8LjAxKTsKYXNzZXJ0LmVxdWFsKGJ1c1Byb2plY3RlZERpc3RhbmNlKHBsYW4sdGltZSsxMDAwKS5kd2VsbGluZyx0cnVlKTsKYXNzZXJ0KGJ1c1Byb2plY3RlZERpc3RhbmNlKHBsYW4sdGltZSsxMDAwMCkuZGlzdGFuY2U+ZCk7CmNvbnN0IHR3bz1maXgoMTAwLHQrNjAwMDApLHAyPWVzdGltYXRlQnVzVHJhdmVsKHR3byxbcHJpb3Isdix0d29dLFtzaGFwZV0sJ0hhdWVyJyxudWxsLHJvd3MpOwphc3NlcnQocDImJnAyLmluaXRpYWxIb2xkPT09MTUwMDApO2Fzc2VydC5lcXVhbChlc3RpbWF0ZWRCdXNQb2ludChwMix0KzY1MDAwKSxudWxsLCdob2xkIGZvciBhIHBvc3NpYmxlIHNpZ25hbCcpOwpjb25zdCB0aHJlZT1maXgoMTAwLHQrMTIwMDAwKTsKYXNzZXJ0KGVzdGltYXRlQnVzVHJhdmVsKHRocmVlLFtwcmlvcix2LHR3byx0aHJlZV0sW3NoYXBlXSwnSGF1ZXInLG51bGwscm93cykuc3RhdGlvbmFyeSk7CmNvbnN0IHByb2plY3RlZD1lc3RpbWF0ZWRCdXNQb2ludChwbGFuLHQrNDAwMDApO2Fzc2VydChwcm9qZWN0ZWQuZGlzdGFuY2U+MTAwKTtzaG93bj1BcnJheS5mcm9tKHByb2plY3RlZC54eSk7CmNvbnN0IGNvcnJlY3RlZD1maXgoMTYwLHQrMjAwMDApLGNvcnJlY3RlZFBsYW49ZXN0aW1hdGVCdXNUcmF2ZWwoY29ycmVjdGVkLFt2LGNvcnJlY3RlZF0sW3NoYXBlXSwnSGF1ZXInLG51bGwscm93cyk7Cm5vdz10KzQwMDAwO21vdmVCdXNNYXJrZXIocmVjLGNvcnJlY3RlZCxjb3JyZWN0ZWRQbGFuKTsKYXNzZXJ0LmRlZXBFcXVhbChzaG93bixbY29ycmVjdGVkLmxhdCxjb3JyZWN0ZWQubG9uXSwnbmV3IFVSQlMgY29vcmRpbmF0ZSBvdmVycmlkZXMgYW4gYWhlYWQgcHJlZGljdGlvbiBpbW1lZGlhdGVseScpOwphc3NlcnQuZXF1YWwocmVjLmVzdGltYXRlU3RhdGUsJycpO2Fzc2VydC5lcXVhbChwYWludGVkLDApOwphc3NlcnQuZXF1YWwoZXN0aW1hdGVkQnVzUG9pbnQoY29ycmVjdGVkUGxhbixub3crNTAwKSxudWxsLCdvZmZpY2lhbCBjb29yZGluYXRlIHJlbWFpbnMgdmlzaWJsZSBpbW1lZGlhdGVseSBhZnRlciByZWNlaXB0Jyk7CmFmdGVyPWVzdGltYXRlZEJ1c1BvaW50KGNvcnJlY3RlZFBsYW4sbm93KzEwMDAwKTthc3NlcnQoYWZ0ZXImJmFmdGVyLmRpc3RhbmNlPDMwLCdyZXN1bWUgZnJvbSB0aGUgbmV3IGF1dGhvcml0YXRpdmUgZml4IGluc3RlYWQgb2YganVtcGluZyBhaGVhZCcpOwphc3NlcnQubWF0Y2goaHRtbCwvRGF0ZVwucGFyc2VcKHZcLnRpbWVzdGFtcFwpPERhdGVcLnBhcnNlXChyZWNcLmZpeFwudGltZXN0YW1wXCkvKTsKY29uc29sZS5sb2coJ09mZmljaWFsIEdQUyBjb3JyZWN0aW9uLCBhY3R1YWwgbGluZS9kaXJlY3Rpb24gc3RvcHMsIGR3ZWxsLCByZXBlYXRlZC1maXggc2lnbmFsIGRlbGF5IGFuZCBzdGF0aW9uYXJ5IGNvbmZpcm1hdGlvbiBwYXNzZWQuJyk7Cg==' | base64 -d > tests/gps-authoritative-stops.test.mjs
+          test "$(git hash-object index.html)" = ec19f52b8f3682aa2270b9bd469a139b0e0b5362
+          test "$(git hash-object tests/gps-authoritative-stops.test.mjs)" = 1b7424a62b4b0c5ba16ddc8f8de22db0b45b8f20
+          node --test tests/*.test.mjs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html tests/gps-authoritative-stops.test.mjs
+          git rm .github/workflows/apply-gps-authoritative-stops.yml
+          git commit -m "Prioritize real GPS corrections and account for served stop dwell"
+          git push origin HEAD:fix/gps-authoritative-stops
