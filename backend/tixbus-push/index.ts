@@ -1,5 +1,5 @@
 import webpush from 'npm:web-push@3.6.7';
-import {arrival,normalizeRoutes,allowedEndpoint} from './eta.mjs';
+import {watchDecision,normalizeRoutes,allowedEndpoint} from './eta.mjs';
 const base=Deno.env.get('SUPABASE_URL')||'';
 function keys(name:string){try{return Object.values(JSON.parse(Deno.env.get(name)||'{}')).filter(x=>typeof x==='string') as string[]}catch{return []}}
 const admin=keys('SUPABASE_SECRET_KEYS')[0]||Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
@@ -41,14 +41,11 @@ async function monitor(c:any){
   const where=table+'?id=eq.'+w.id+'&watch_key=eq.'+w.watch_key;
   try{
    await db(where,'PATCH',{checked_at:stamp},'return=minimal');
-   const a=arrival(w,feed.vehicles,Date.now());if(!a)return;
-   const n=Date.now(),remaining=a.eta-n,minutes=Math.ceil(remaining/60000);if(minutes<2||minutes>5)return;
-   const previous=w.last_notice||{};
-   if(previous.id===a.id&&(previous.minutes<=minutes||previous.eta<n&&a.ts<=previous.ts))return;
-   // Claim before sending to prevent two cron executions duplicating a milestone.
-   const marker={id:a.id,minutes,eta:a.eta,ts:a.ts};
-   const update=await db(where+'&checked_at=eq.'+encodeURIComponent(stamp),'PATCH',{last_notice:marker},'return=representation');
-   if(!update?.length)return;
+   const decision=watchDecision(w,feed.vehicles,Date.now());
+   if(decision.action==='wait')return;
+   const update=await db(where+'&checked_at=eq.'+encodeURIComponent(stamp),'PATCH',{last_notice:decision.marker},'return=representation');
+   if(!update?.length||decision.action!=='send')return;
+   const {a,minutes}=decision;
    const finalNow=Date.now();if(a.eta-finalNow<=45000)return;
    const payload={title:'Seu ônibus está próximo!',body:'('+w.code+') '+w.line_name+' está a '+minutes+' min do ponto',code:w.code,stopId:w.stop_id,dir:w.direction,eta:a.eta,expires:Math.min(a.eta-30000,finalNow+30000),minutes};
    try{await webpush.sendNotification(w.subscription,JSON.stringify(payload),{TTL:Math.max(0,Math.floor((payload.expires-finalNow)/1000)),urgency:'high',topic:'tixbus-arrival',vapidDetails:{subject:'https://tixbus.github.io/tixbus/',publicKey:c.public_key,privateKey:c.private_key},timeout:8000});sent++}
@@ -77,11 +74,17 @@ Deno.serve(async req=>{
   const id=await hash(x.token),where=table+'?id=eq.'+id;
   if(x.action==='cancel'){await db(where,'DELETE',undefined,'return=minimal');return json({ok:true})}
   if(x.action!=='watch'||!safe(x.code,3)||!(/^[A-Z0-9]{3}$/).test(x.code)||!safe(x.stopId,12)||!(/^\d{1,12}$/).test(x.stopId)||!safe(x.direction,150)||!safe(x.lineName,160)||!allowedEndpoint(x.subscription?.endpoint)||!(/^[A-Za-z0-9_-]{87}$/).test(x.subscription?.keys?.p256dh||'')||!(/^[A-Za-z0-9_-]{22}$/).test(x.subscription?.keys?.auth||''))return json({error:'invalid'},400);
-  const routes=normalizeRoutes(x.routes),watch_key=await hash([x.code,x.stopId,x.direction].join('|'));
+  if(x.session!==undefined&&(typeof x.session!=='string'||!/^[a-f0-9]{32}$/.test(x.session)))return json({error:'session'},400);
+  const routes=normalizeRoutes(x.routes),watch_key=await hash([x.code,x.stopId,x.direction,...(x.session?[x.session]:[])].join('|'));
   const old=(await db(where+'&select=watch_key,last_notice,subscription'))[0];
   if(!old){
    const active=await db(table+'?select=id&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&limit=500');
    if(active.length>=500)return json({error:'capacity'},429);
+  }
+  if(old?.watch_key===watch_key){
+   const expires=new Date(Date.now()+30*60000).toISOString();
+   await db(where+'&watch_key=eq.'+watch_key,'PATCH',{expires_at:expires,subscription:x.subscription},'return=minimal');
+   return json({ok:true,expires});
   }
   const body={id,watch_key,code:x.code,line_name:x.lineName,stop_id:x.stopId,direction:x.direction,subscription:x.subscription,routes,expires_at:new Date(Date.now()+30*60000).toISOString(),last_notice:old?.watch_key===watch_key?old.last_notice:{},checked_at:null};
   await db(table+'?on_conflict=id','POST',body,'resolution=merge-duplicates,return=minimal');
