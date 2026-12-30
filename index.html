@@ -3013,6 +3013,34 @@ function predict(code,stop,dir,rows,now=Date.now(),groupKey='',mapOnly=false){
  }
  return out.sort((a,b)=>a.eta-b.eta).slice(0,3);
 }
+// Reject out-of-itinerary GPS observations for map display and tracking.
+ // A bus can still carry a line code in the feed while deadheading or in a
+ // depot. Compare the real fix with ALL official variants, not the chosen
+ // passenger direction or the marker's estimated position.
+const GPS_ROUTE_HIDE_M=500,GPS_ROUTE_RETURN_M=400;
+const gpsServiceVisibility=new Map();
+function gpsVehicleOnRoute(v,routeSet){
+ if(!v||!Number.isFinite(v.lat)||!Number.isFinite(v.lon))return false;
+ const key=v.line+'|'+v.id,t=Date.parse(v.timestamp),previous=gpsServiceVisibility.get(key);
+ const sameRoute=previous?.routeSet===routeSet;
+ if(sameRoute&&previous&&t<previous.t)return previous.visible;
+ if(sameRoute&&previous&&t===previous.t&&v.lat===previous.lat&&v.lon===previous.lon)return previous.visible;
+ let nearest=Infinity,known=false;
+ for(const shape of Object.values(routeSet||{})){
+  if(!Array.isArray(shape)||shape.length<2)continue;
+  const match=project([v.lat,v.lon],shape);
+  if(!match||!Number.isFinite(match.off))continue;
+  known=true;nearest=Math.min(nearest,match.off);
+  if(nearest<=GPS_ROUTE_RETURN_M)break;
+ }
+ // If a line has no usable official geometry, do not claim an off-route
+ // position. Existing ETA logic still requires valid route projections.
+ const limit=sameRoute&&previous&&!previous.visible?GPS_ROUTE_RETURN_M:GPS_ROUTE_HIDE_M;
+ const visible=!known||nearest<=limit;
+ if(gpsServiceVisibility.size>=2500&&!gpsServiceVisibility.has(key))gpsServiceVisibility.delete(gpsServiceVisibility.keys().next().value);
+ gpsServiceVisibility.set(key,{routeSet,t,lat:v.lat,lon:v.lon,visible});
+ return visible;
+}
 let liveVehicleLayer=null, liveVehicleSignature=null;
 function validVehicle(v,now){const t=Date.parse(v?.timestamp);return v&&typeof v.id==='string'&&v.id.length<=40&&typeof v.line==='string'&&Number.isFinite(v.lat)&&Number.isFinite(v.lon)&&v.lat>=-25.95&&v.lat<=-25.05&&v.lon>=-49.85&&v.lon<=-48.85&&Number.isFinite(t)&&t<=now+10000&&now-t<=MAX_AGE;}
 // The provider can return only the latest fix. Retain a real earlier
@@ -3789,6 +3817,9 @@ function renderVehicles(){
  if(liveBusLine!==line){clearBusMarkers();liveBusLine=line}
  for(const v of feed.vehicles){
   if(!validVehicle(v,now)||v.line!==line||used.has(v.id))continue;
+  // Keep receiving and remembering official GPS fixes, but only draw buses
+  // whose real position is sufficiently close to an official itinerary.
+  if(!gpsVehicleOnRoute(v,shapes?.[line]))continue;
   used.add(v.id);rows.push(v);
  }
  const directions=new Map(rows.map(v=>[v.id,vehicleTravelDirection(v,cur.l,liveBusMarkers.get(v.id)?.fix)]));
@@ -4167,7 +4198,7 @@ function followArrivalVehicleFrame(v,rec,force=false){
 function syncArrivalFollow(){
  const f=arrivalFollow;if(!f||f.context!==cur||!liveMapActive()||arrivalFocusPanelBusy||$('sheet').classList.contains('big'))return;
  const now=Date.now(),target=arrivalFocusSelection();
- const fleet=validFeed(now)?feed.vehicles.filter(v=>v.line===f.line&&validVehicle(v,now)):[];
+ const fleet=validFeed(now)?feed.vehicles.filter(v=>v.line===f.line&&validVehicle(v,now)&&gpsVehicleOnRoute(v,shapes?.[f.line])):[];
  const v=selectApproachingVehicle(target,fleet,now);
  if(!v||v.id!==f.id||arrivalTargetKey(target)!==f.targetKey){armArrivalMapFocus();return}
  const rec=liveBusMarkers.get(f.id);
@@ -4228,10 +4259,10 @@ function arrivalFocusSelection(){
 }
 function mapApproachingRows(target,now){
  if(!validFeed(now))return [];
- if(arrivalMapApproachCache.feed!==feed)arrivalMapApproachCache={feed,rows:new Map()};
+ if(arrivalMapApproachCache.feed!==feed||arrivalMapApproachCache.shapes!==shapes)arrivalMapApproachCache={feed,shapes,rows:new Map()};
  const key=[target.code,target.stop,target.dir,target.groupKey].join('|');
  if(!arrivalMapApproachCache.rows.has(key)){
-  const v=feed.vehicles.filter(v=>v.line===target.code&&validVehicle(v,now));
+  const v=feed.vehicles.filter(v=>v.line===target.code&&validVehicle(v,now)&&gpsVehicleOnRoute(v,shapes?.[target.code]));
   arrivalMapApproachCache.rows.set(key,predict(target.code,target.stop,target.dir,v,now,target.groupKey,true));
  }
  return arrivalMapApproachCache.rows.get(key).filter(r=>r.dir===target.dir&&Number.isFinite(r.eta)&&r.eta>now+5000&&Number.isFinite(r.ts)&&now-r.ts<=MAX_AGE&&r.ts<=now+10000);
@@ -4256,7 +4287,7 @@ function attemptArrivalMapFocus(){
  const key=[cur.l.COD,cur.l.METRO?cur.amepTrip:cur.dir,cur.l.METRO?cur.amepStop:cur.stop,cur.scheduleChoice||'',cur.day].join('|');
  if(key!==request.key){request.key=key;request.preview='';request.mode='';arrivalFollow=null}
  const target=arrivalFocusSelection();
- const fleet=cur.l.METRO||!validFeed(now)?[]:feed.vehicles.filter(v=>v.line===cur.l.COD&&validVehicle(v,now));
+ const fleet=cur.l.METRO||!validFeed(now)?[]:feed.vehicles.filter(v=>v.line===cur.l.COD&&validVehicle(v,now)&&gpsVehicleOnRoute(v,shapes?.[cur.l.COD]));
  const bus=selectApproachingVehicle(target,fleet,now);
  if(bus){
   // This is the next approaching bus in the chosen direction.

@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const part=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert(i>=0&&j>i);return html.slice(i,j)};
+const start=Date.parse('2026-12-30T15:00:00Z'),xy=(n,e=0)=>[-25.45+n/110540,-49.28+e/(111320*Math.cos(-25.45*Math.PI/180))];
+const route={a:[xy(0),xy(1000)],b:[xy(0,1500),xy(1000,1500)]};
+const fix=(n,e,t,code='503',id='KE708')=>({id,line:code,lat:xy(n,e)[0],lon:xy(n,e)[1],timestamp:new Date(start+t*1000).toISOString()});
+const ctx=vm.createContext({});
+vm.runInContext(part('function project(','// A circular route can')+part('const GPS_ROUTE_HIDE_M=','let liveVehicleLayer=')+'\nglobalThis.onRoute=gpsVehicleOnRoute;',ctx);
+const on=ctx.onRoute;
+assert.equal(on(fix(300,0,0),route),true);
+assert.equal(on(fix(300,750,120),route),false,'depot between two itineraries must be hidden');
+assert.equal(on(fix(300,0,0),route),false,'an old cached fix cannot undo a newer exclusion');
+assert.equal(on(fix(300,450,240),route),false,'hysteresis keeps bus hidden just outside return radius');
+assert.equal(on(fix(300,350,360),route),true,'actual return restores the bus without refreshing the page');
+assert.equal(on(fix(300,450,480),route),true,'GPS fluctuation does not flicker');
+assert.equal(on(fix(300,1500,600),route),true,'another valid itinerary variant is also eligible');
+assert.equal(on(fix(300,2150,720),route),false);
+assert.equal(on(fix(300,2150,720,'other'),{a:[xy(0,2150),xy(1000,2150)]}),true,'line change has independent geometry');
+assert.equal(on(fix(300,2150,720,'missing'),null),true,'no ungrounded exclusion without a route');
+const data=JSON.parse(html.match(/<script[^>]*id="data"[^>]*>(.*?)<\/script>/s)[1]);
+const variants=data[1]['503'];const points=Object.values(variants)[0],p=points[Math.floor(points.length/2)];
+const real={id:'real-line-test',line:'503',lat:p[0],lon:p[1],timestamp:new Date(start).toISOString()};
+assert(on(real,variants),'real 503 route is not rejected');
+assert.equal(on({...real,lon:real.lon+.065,timestamp:new Date(start+120000).toISOString()},variants),false,'real 503 geometry rejects a distant fix');
+assert(on({...real,timestamp:new Date(start+240000).toISOString()},variants),'real 503 geometry allows re-entry');
+// Wire-level checks: filter before adding to used set, removed markers are
+// torn down, and both acquisition and following use the same predicate.
+const render=part('function renderVehicles(','// Monitor the selected stop');
+assert.match(render,/if\(!gpsVehicleOnRoute\(v,shapes\?\.\[line\]\)\)continue;\s*used\.add\(v\.id\)/);
+assert.match(render,/if\(!used\.has\(id\)\)\{stopBusAnimation\(rec\);liveVehicleLayer\.removeLayer\(rec\.marker\);liveBusMarkers\.delete\(id\)/);
+assert.match(part('function syncArrivalFollow(','function armArrivalMapFocus('),/gpsVehicleOnRoute/);
+assert.match(part('function attemptArrivalMapFocus(','function queueArrivalMapFocus('),/gpsVehicleOnRoute/);
+assert.match(part('function mapApproachingRows(','function focusArrivalCamera('),/gpsVehicleOnRoute/);
+console.log('Off-route GPS excluded; route variants, older fixes, hysteresis, returning automatically, real 503 geometry and camera filters validated.');
