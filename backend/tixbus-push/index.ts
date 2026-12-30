@@ -31,8 +31,10 @@ async function monitor(c:any){
  const now=Date.now(),stamp=new Date(now).toISOString();
  await db(table+'?expires_at=lt.'+encodeURIComponent(stamp),'DELETE',undefined,'return=minimal');
  const watches=await db(table+'?expires_at=gt.'+encodeURIComponent(stamp)+'&limit=100&order=checked_at.asc.nullsfirst');
- if(!watches.length)return {active:0,sent:0};
+ // Keep the shared fleet warm even without an active notification watch.
+ // urbs-gps enforces the existing global 130-second upstream lease.
  const res=await fetch(base+'/functions/v1/urbs-gps',{headers:{apikey:pub},signal:AbortSignal.timeout(16000)});
+ if(!watches.length){await res.body?.cancel();return {active:0,sent:0}}
  if(!res.ok)return {active:watches.length,sent:0};
  const feed=await res.json(),generated=Date.parse(feed.generated_at);
  if(!['ok','cached','updating'].includes(feed.status)||!Array.isArray(feed.vehicles)||!Number.isFinite(generated)||generated>now+10000||now-generated>180000)return {active:watches.length,sent:0};

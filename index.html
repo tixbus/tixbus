@@ -2150,19 +2150,38 @@ function mergePassengerArrivals(scheduled,gps,n,departure=false){
  }
  return [...byMinute.values()].sort((a,b)=>a.m-b.m).slice(0,3);
 }
-function diagramArrivalHtml(code,id,dir){
- const gps=window.TixBusArrivalRows?.(code,id,dir)||[],n=nowMin();
- const a=mergePassengerArrivals(diagramArrivalRows(code,id,dir,n),gps,n,terminalScheduledDeparture(code,id));
+function journeyDiagramRows(scheduled,gps,n,departure=false){
+ const live=gps.map(r=>{let m=toMin(r.time);if(m<n)m+=1440;return {...r,m}}).filter(r=>Number.isFinite(r.m)&&r.m>=n&&r.m-n<=60).sort((a,b)=>a.m-b.m);
+ if(!live.length)return scheduled.slice(0,3);
+ const rows=scheduled.map(r=>({...r}));for(const r of live){
+  const same=rows.findIndex(t=>t.m===r.m&&!t.time);
+  if(same>=0&&!departure)rows[same]=r;else if(!rows.some(t=>t.time&&t.m===r.m))rows.push(r);
+ }
+ rows.sort((a,b)=>a.m-b.m);
+ let result=rows.slice(0,3);
+ // Reserve a slot for the actual forecast even when three earlier times
+ // are in the table; keep at least one published time if there is one.
+ if(!result.some(r=>r.time))result=[...result.slice(0,2),live[0]];
+ if(scheduled.length&&!result.some(r=>!r.time)){
+  const official=rows.find(r=>!r.time);if(official)result=[...result.slice(0,2),official];
+ }
+ return result.sort((a,b)=>a.m-b.m);
+}
+function diagramArrivalHtml(code,id,dir,groupKey=''){
+ const n=nowMin(),departure=terminalScheduledDeparture(code,id);
+ const gps=window.TixBusArrivalRows?.(code,id,dir,groupKey,departure)||[];
+ const a=journeyDiagramRows(diagramArrivalRows(code,id,dir,n),gps,n,departure);
  return Array.from({length:3},(_,i)=>{
   const r=a[i];if(!r)return '<span class="fb-diagram-time empty" aria-label="Sem próximo horário disponível">—</span>';
-  const nextDay=r.m>=1440,txt=r.time||fmt(r.m),label=r.time?'Previsão GPS URBS':r.estimated?'Previsão estimada':'Horário da tabela';
-  return `<span class="fb-diagram-time ${r.estimated?'estimated':''} ${i===0?'next':''}" title="${esc(label)}${nextDay?' · amanhã':''}" aria-label="${esc(txt+' · '+label+(nextDay?' · amanhã':''))}">${esc(txt)}${nextDay?'<small> amanhã</small>':''}</span>`;
+  const nextDay=r.m>=1440,txt=r.time||fmt(r.m),label=r.time?(departure?'Chegada GPS URBS':'Previsão GPS URBS'):r.estimated?'Previsão estimada':departure?'Saída da tabela':'Horário da tabela';
+  const short=r.time?(departure?'Chegada GPS':'GPS'):r.estimated?'Estim.':departure?'Saída':'Tabela';
+  return `<span class="fb-diagram-time ${r.estimated?'estimated':''} ${i===0?'next':''}" title="${esc(label)}${nextDay?' · amanhã':''}" aria-label="${esc(txt+' · '+label+(nextDay?' · amanhã':''))}">${esc(txt)}<small> ${esc(short)}${nextDay?' · amanhã':''}</small></span>`;
  }).join('');
 }
 function refreshDiagramArrivals(){
  if(!cur||cur.tab!=='r')return;
  if(cur.l.METRO){const r=amepRecord(cur.l),p=amepSelectTrip(r)||amepFallback(r,cur.day),clock=amepClock();if(p)document.querySelectorAll('#sb .fb-diagram-arrivals').forEach((box,i)=>{if(p.t[i])box.innerHTML=i===p.t.length-1?'<span>Fim</span>':amepDiagramTimes(r,p,p.t[i],clock)});return}
- for(const box of document.querySelectorAll('#sb .fb-diagram-arrivals'))box.innerHTML=diagramArrivalHtml(cur.l.COD,box.dataset.stop,box.dataset.dir);
+ for(const box of document.querySelectorAll('#sb .fb-diagram-arrivals'))box.innerHTML=diagramArrivalHtml(cur.l.COD,box.dataset.stop,box.dataset.dir,box.dataset.group);
 }
 
 function lineDiagramTab(all,groups,col,c){
@@ -2178,7 +2197,7 @@ function lineDiagramTab(all,groups,col,c){
   const direction=/anti\s*-?\s*hor[áa]rio/i.test(cur.l.NOME)?'Anti-horário':/\bhor[áa]rio\b/i.test(cur.l.NOME)?'Horário':p.d;
   const nextText=ni>=0?(next?(here?'Próxima parada':'Após a parada mais próxima')+': '+diagramStopName(next):'Fim deste percurso na parada mais próxima.'):'Ative a localização para destacar a parada mais próxima.';
   const data=v.map((s,i)=>{const t=diagramIsTerminal(s),{n,pay}=isSt(s[6])||t?connectionCounts(s[0],c):{n:0,pay:0};return {s,i,t,n,pay,near:i===ni}});
-  const cells=data.map(({s,i,t,n,pay,near})=>`<li class="${t?'fb-diagram-terminal':''} ${near?'fb-diagram-near':''} ${near&&here?'fb-diagram-here':''} ${near&&next?'fb-diagram-forward':''}"><button type="button" class="fb-diagram-station" data-a="goStop" data-v="${esc(s[0])}" aria-describedby="fb-arrivals-${i}" aria-label="${esc(displayStopName(s[1]))}${near?(here?', você está aqui':', parada mais próxima neste percurso, '+esc(fD(nd))):''}. Ver no mapa e conexões."><span class="fb-diagram-name" title="${esc(displayStopName(s[1]))}"><span>${esc(diagramStopName(s))}</span></span><span class="fb-diagram-node"><span class="fb-diagram-dot"></span></span><span class="fb-diagram-arrivals" id="fb-arrivals-${i}" data-stop="${esc(s[0])}" data-dir="${esc(p.d)}">${diagramArrivalHtml(c,s[0],p.d)}</span></button></li>`).join('');
+  const cells=data.map(({s,i,t,n,pay,near})=>`<li class="${t?'fb-diagram-terminal':''} ${near?'fb-diagram-near':''} ${near&&here?'fb-diagram-here':''} ${near&&next?'fb-diagram-forward':''}"><button type="button" class="fb-diagram-station" data-a="goStop" data-v="${esc(s[0])}" aria-describedby="fb-arrivals-${i}" aria-label="${esc(displayStopName(s[1]))}${near?(here?', você está aqui':', parada mais próxima neste percurso, '+esc(fD(nd))):''}. Ver no mapa e conexões."><span class="fb-diagram-name" title="${esc(displayStopName(s[1]))}"><span>${esc(diagramStopName(s))}</span></span><span class="fb-diagram-node"><span class="fb-diagram-dot"></span></span><span class="fb-diagram-arrivals" id="fb-arrivals-${i}" data-stop="${esc(s[0])}" data-dir="${esc(p.d)}" data-group="${esc(p.key)}">${diagramArrivalHtml(c,s[0],p.d,p.key)}</span></button></li>`).join('');
   const term=new Map();for(const s of v){if(diagramIsTerminal(s))term.set(displayStopName(s[1]),s[0])}
   const rows=data.map(({s,t,n,pay,near})=>`<div class="rs ${t?'t':n>=5?'e':''}" data-a="goStop" data-v="${esc(s[0])}"><div style="display:flex;align-items:center;gap:9px"><img src="${STOP_ICON_ASSETS[stopKind(s)]||STOP_ICON_ASSETS.chap}" alt="" loading="lazy" style="width:32px;height:32px;object-fit:contain;flex:none"><div style="min-width:0">${esc(displayStopName(s[1]))}<small>${near?'<b style="color:var(--ac)">📍 '+(here?'Você está aqui':'Mais próxima')+' · '+esc(fD(nd))+'</b> · ':''}nº ${esc(s[4])}</small></div></div>${transferBadges(n,pay)}${photoButton(s[0])}<span class="bd">📍</span></div>`).join('');
   return `<section class="fb-diagram" style="--rc:${col}" aria-label="Diagrama das paradas">
@@ -3013,6 +3032,131 @@ function predict(code,stop,dir,rows,now=Date.now(),groupKey='',mapOnly=false){
  }
  return out.sort((a,b)=>a.eta-b.eta).slice(0,3);
 }
+// A GPS forecast is a single timeline per vehicle/itinerary, anchored to
+// consecutive REAL URBS fixes. It never advances from the animated marker or
+// writes to the published timetable. Distances follow the served stop order.
+const journeyGeometryCache=new Map(),JOURNEY_HORIZON=60*60000;
+function journeyStopPaths(code){
+ const routeSet=shapes[code],stopSet=stops[code],old=journeyGeometryCache.get(code);
+ if(old&&old.routeSet===routeSet&&old.stopSet===stopSet)return old.paths;
+ const groups=new Map();
+ for(const s of stopSet||[]){const key=s[5]+'|'+s[7];if(!groups.has(key))groups.set(key,[]);groups.get(key).push(s)}
+ const paths=[];
+ for(const shape of Object.values(routeSet||{})){
+  if(shape.length<2)continue;
+  const cache=new Map();
+  for(const [key,unsorted] of groups){
+   // Empty/deadhead itineraries are not passenger trips.
+   if(/\bvazio\b|\bgaragem\b/i.test(key))continue;
+   const v=[...unsorted].sort((a,b)=>+a[4]-+b[4]);if(v.length<2)continue;
+   const candidates=v.map(s=>{const k=s[0]+'|'+s[2]+'|'+s[3];if(!cache.has(k))cache.set(k,gpsRouteProjections([s[2],s[3]],shape,100));return cache.get(k)});
+   for(const sign of [1,-1]){
+    // Bounded dynamic alignment of the stop sequence, not an independent
+    // nearest projection for each stop (parallel roads and loops can overlap).
+    let states=[{nodes:[],last:null,score:0,miss:0}];
+    for(let i=0;i<v.length;i++){
+     const s=v[i],next=[];
+     for(const q of states){
+      if(q.miss<Math.ceil(v.length*.15))next.push({...q,miss:q.miss+1,score:q.score+150});
+      for(const p of candidates[i]){
+       const pos=p.pos*sign,prev=q.last;
+       let penalty=0;
+       if(prev){
+        const delta=pos-prev.pos,gap=gpsFixDistance([s[2],s[3]],[prev.s[2],prev.s[3]]);
+        if(delta< -5||delta>Math.max(350,gap*3+180))continue;
+        penalty=Math.abs(delta-gap)*.04;
+       }
+       const node={s,pos,off:p.off};next.push({nodes:[...q.nodes,node],last:node,score:q.score+p.off+penalty,miss:q.miss});
+      }
+     }
+     next.sort((a,b)=>a.score-b.score);
+     // Preserve distinct alignments when a road occurs more than once.
+     states=[];for(const q of next){if(!states.some(z=>z.miss===q.miss&&z.last?.s===q.last?.s&&Math.abs((z.last?.pos||0)-(q.last?.pos||0))<20))states.push(q);if(states.length>=12)break}
+     if(!states.length)break;
+    }
+    for(const q of states.slice(0,2)){
+     if(q.nodes.length<Math.max(2,Math.ceil(v.length*.85)))continue;
+     if(q.nodes[0].s!==v[0]||q.nodes.at(-1).s!==v.at(-1))continue;
+     if(q.nodes.at(-1).pos-q.nodes[0].pos<30)continue;
+     paths.push({key,dir:v[0][5],shape,sign,nodes:q.nodes,quality:q.score/v.length,loop:gpsFixDistance(shape[0],shape.at(-1))<100});
+    }
+   }
+  }
+ }
+ // Ignore poor matches whenever a full, geographically better route exists.
+ const best=new Map();for(const p of paths)best.set(p.key,Math.min(best.get(p.key)??Infinity,p.quality));
+ const usable=paths.filter(p=>p.quality<=best.get(p.key)+25);
+ if(journeyGeometryCache.size>=12&&!journeyGeometryCache.has(code))journeyGeometryCache.delete(journeyGeometryCache.keys().next().value);
+ journeyGeometryCache.set(code,{routeSet,stopSet,paths:usable});return usable;
+}
+function journeyTimelines(code,rows,now){
+ const paths=journeyStopPaths(code),out=new Map();
+ for(const v of rows){
+  if(v.line!==code||!v.previous||![v.lat,v.lon,v.previous.lat,v.previous.lon].every(Number.isFinite))continue;
+  const ts=Date.parse(v.timestamp),pt=Date.parse(v.previous.timestamp),dt=ts-pt,age=now-ts;
+  if(!Number.isFinite(age)||age< -10000||age>MAX_AGE||dt<30000||dt>300000)continue;
+  const fix=coords(v),prior=coords(v.previous),directTravel=gpsFixDistance(fix,prior);
+  if(directTravel<25)continue;
+  const projectionCache=new Map(),byGroup=new Map(),historical=window.FootixHistoricalSpeed?.(code,todayDay(code),dayHour(ts));
+  for(const path of paths){
+   let pairs=projectionCache.get(path.shape);
+   if(!pairs){pairs=[gpsRouteProjections(prior,path.shape,70),gpsRouteProjections(fix,path.shape,70)];projectionCache.set(path.shape,pairs)}
+   for(const a of pairs[0])for(const b of pairs[1]){
+    const pos=b.pos*path.sign,movement=(b.pos-a.pos)*path.sign,speed=kmh(movement,dt);
+    if(movement<45||movement>directTravel*3+130||speed<4||speed>75||pos<path.nodes[0].pos-120||pos>path.nodes.at(-1).pos+35)continue;
+    const effective=Math.min(40,Number.isFinite(historical)&&historical>0 ? .7*speed+.3*historical : speed);
+    const score=a.off+b.off+path.quality*.5+Math.abs(movement-directTravel)*.05;
+    const candidate={path,pos,speed:effective,score};
+    if(!byGroup.has(path.key))byGroup.set(path.key,[]);byGroup.get(path.key).push(candidate);
+   }
+  }
+  const all=[...byGroup.values()].flat().sort((a,b)=>a.score-b.score);
+  if(!all.length)continue;
+  // All arrivals on one candidate share the fix timestamp and speed.
+  // Don't claim a branch or direction that is contradicted by the best match.
+  for(const [key,choices] of byGroup){
+   choices.sort((a,b)=>a.score-b.score);
+   const best=choices[0];if(best.score>all[0].score+30)continue;
+   const plausible=choices.filter(c=>c.score<=best.score+30);
+   function at(c,id){
+    const node=c.path.nodes.find(n=>n.s[0]===id&&n.pos-c.pos>=35);
+    if(!node)return null;
+    const remaining=node.pos-c.pos,direct=gpsFixDistance(fix,[node.s[2],node.s[3]]);
+    if(direct<1000&&remaining>Math.max(1800,direct*3.5+150))return null;
+    return {eta:ts+remaining/c.speed*3600,remaining};
+   }
+   for(const node of best.path.nodes){
+    const id=node.s[0],r=at(best,id);
+    if(!r||r.eta<now+15000||r.eta>now+JOURNEY_HORIZON)continue;
+    // Refuse ambiguous paths through complex junctions or repeated roads.
+    if(plausible.some(c=>{const other=at(c,id);return !other||Math.abs(other.eta-r.eta)>120000}))continue;
+    // At a fork, a bus still on the common road may serve either branch.
+    // Require the other credible non-circular route to reach this platform.
+    // Rotated versions of a closed circuit may end at different terminals.
+    if(all.some(c=>c.path.key!==key&&c.score<=all[0].score+20&&(()=>{
+     const other=at(c,id);
+     return other?Math.abs(other.eta-r.eta)>120000:!(best.path.loop&&c.path.loop);
+    })()))continue;
+    const k=JSON.stringify([key,id]),list=out.get(k)||[];
+    if(!list.some(x=>x.id===v.id))list.push({...r,dir:best.path.dir,id:v.id,ts,score:best.score});
+    out.set(k,list);
+   }
+  }
+ }
+ return out;
+}
+function journeyRowsFor(timeline,code,stop,dir,groupKey=''){
+ const keys=new Set((stops[code]||[]).filter(s=>s[0]===stop&&s[5]===dir&&(!groupKey||s[5]+'|'+s[7]===groupKey)).map(s=>s[5]+'|'+s[7]));
+ const byBus=new Map();
+ for(const key of keys)for(const row of timeline.get(JSON.stringify([key,stop]))||[]){
+  const old=byBus.get(row.id);
+  if(old?.ambiguous)continue;
+  if(old&&Math.abs(old.eta-row.eta)>120000){byBus.set(row.id,{ambiguous:true});continue}
+  if(!old||!old.ambiguous&&row.score<old.score)byBus.set(row.id,row);
+ }
+ return [...byBus.values()].filter(r=>!r.ambiguous).sort((a,b)=>a.eta-b.eta);
+}
+
 // Reject out-of-itinerary GPS observations for map display and tracking.
  // A bus can still carry a line code in the feed while deadheading or in a
  // depot. Compare the real fix with ALL official variants, not the chosen
@@ -4053,9 +4197,11 @@ function active(){return alertTargetActive()&&cur.tab==='h';}
   const selected=selectedAlertStop(cur.l.COD),dir=cur.dir||selected?.dir||'';
   const n=nowMin(),gps=passengerStopGpsRows(cur.l.COD,cur.stop,dir,now,groupKey);
   const first=mergePassengerArrivals(diagramArrivalRows(cur.l.COD,cur.stop,dir,n),gps,n,terminalScheduledDeparture(cur.l.COD,cur.stop))[0];
-  return first?.time?gps.filter(r=>r.eta===first.eta):[];
+  // A table entry may represent another bus. Never silently replace it
+  // with a later GPS prediction whose scheduled trip is not identified.
+  return gps.length?[{...gps[0],earlierTable:first&&!first.time&&(first.m-n)*60000<gps[0].eta-now?first:null}]:[];
  }
- let arrivalStopCache={feed:null,rows:new Map()};
+ let arrivalStopCache={feed:null,lines:new Map()};
  function passengerStopGpsRows(code,stop,dir,now,groupKey=''){
   if(terminalScheduledDeparture(code,stop))return [];
   const direction=passengerGpsDirection(code,stop,dir,groupKey);
@@ -4063,13 +4209,14 @@ function active(){return alertTargetActive()&&cur.tab==='h';}
  }
  function cachedStopArrivals(code,stop,dir,now,groupKey=''){
   if(!validFeed(now))return [];
-  if(arrivalStopCache.feed!==feed)arrivalStopCache={feed,rows:new Map()};
-  const key=[code,stop,dir,groupKey].join('|');
-  if(!arrivalStopCache.rows.has(key)){
-   const rows=predict(code,stop,dir,feed.vehicles.filter(v=>v.line===code&&validVehicle(v,now)),now,groupKey,false);
-   arrivalStopCache.rows.set(key,rows);
+  if(arrivalStopCache.feed!==feed)arrivalStopCache={feed,lines:new Map()};
+  if(!arrivalStopCache.lines.has(code)){
+   const rows=journeyTimelines(code,feed.vehicles.filter(v=>v.line===code&&validVehicle(v,now)),now);
+   arrivalStopCache.lines.set(code,rows);
   }
-  return arrivalStopCache.rows.get(key).filter(r=>Number.isFinite(r.eta)&&r.eta>now+5000&&Number.isFinite(r.ts)&&r.ts<=now+10000&&now-r.ts<=MAX_AGE).map(r=>({...r,time:timeFmt(r.eta),minutes:Math.max(1,Math.ceil((r.eta-now)/60000))})).sort((a,b)=>a.eta-b.eta);
+  return journeyRowsFor(arrivalStopCache.lines.get(code),code,stop,dir,groupKey)
+   .filter(r=>Number.isFinite(r.eta)&&r.eta>now+5000&&Number.isFinite(r.ts)&&r.ts<=now+10000&&now-r.ts<=MAX_AGE)
+   .map(r=>({...r,time:timeFmt(r.eta),minutes:Math.max(1,Math.ceil((r.eta-now)/60000))})).sort((a,b)=>a.eta-b.eta).slice(0,3);
  }
  // Vehicle position availability is distinct from a confirmed arrival.
  function gpsArrivalStatus(code,now=Date.now()){
@@ -4079,9 +4226,13 @@ function active(){return alertTargetActive()&&cur.tab==='h';}
   return vehicles.some(v=>v.previous&&Number.isFinite(v.previous.lat)&&Number.isFinite(v.previous.lon))?'active':'waiting';
  }
  window.TixBusGpsArrivalStatus=(code,now=Date.now())=>cur?.l?.COD===code&&cur.stop&&terminalScheduledDeparture(code,cur.stop)?'departure':gpsArrivalStatus(code,now);
- window.TixBusArrivalRows=(code,stop,dir='')=>{
+ window.TixBusArrivalRows=(code,stop,dir='',groupKey='',includeTerminalArrival=false)=>{
   if(typeof cur==='undefined'||!cur?.l||code!==cur.l.COD)return [];
-  return passengerStopGpsRows(code,stop,dir,Date.now());
+  if(includeTerminalArrival){
+   const direction=passengerGpsDirection(code,stop,dir,groupKey);
+   return direction===null?[]:cachedStopArrivals(code,stop,direction,Date.now(),groupKey);
+  }
+  return passengerStopGpsRows(code,stop,dir,Date.now(),groupKey);
  };
 
  function render(){
@@ -4099,7 +4250,7 @@ function active(){return alertTargetActive()&&cur.tab==='h';}
   if(r){
    const minutes=Math.max(1,Math.ceil((r.eta-now)/60000));
    const l=cur.l,vehicle=feed.vehicles.find(v=>v.id===r.id&&v.line===l.COD),direction=visibleBusDirection(vehicle,l,r.dir),sp=(stops[l.COD]||[]).find(x=>x[0]===cur.stop&&(!r.dir||x[5]===r.dir))||(stops[l.COD]||[]).find(x=>x[0]===cur.stop);
-   const html=`<div class="ah"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(l.COD)}</span><div class="i"><div class="n">${esc(l.NOME)}</div><div class="m">${sp?esc(displayStopName(sp[1])):'Parada selecionada'}</div></div></div><hr><div class="m up">PRÓXIMO ÔNIBUS · GPS URBS</div><strong>${timeFmt(r.eta)}</strong><div><b>Em cerca de ${minutes} min</b></div><div class="m">Parada: <b>${sp?esc(displayStopName(sp[1])):'selecionada'}</b></div><div class="m">Ônibus ${esc(r.id)} · ${direction?'→ '+esc(direction)+' · ':''}GPS ${timeFmt(r.ts)}</div>`;
+   const html=`<div class="ah"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(l.COD)}</span><div class="i"><div class="n">${esc(l.NOME)}</div><div class="m">${sp?esc(displayStopName(sp[1])):'Parada selecionada'}</div></div></div><hr><div class="m up">${r.earlierTable?'PRÓXIMO ÔNIBUS COM GPS · URBS':'PRÓXIMO ÔNIBUS · GPS URBS'}</div><strong>${timeFmt(r.eta)}</strong><div><b>Em cerca de ${minutes} min</b></div>${r.earlierTable?`<div class="m">${r.earlierTable.estimated?'Estimativa pela tabela':'Horário da tabela'}: <b>${fmt(r.earlierTable.m)}</b></div>`:''}<div class="m">Parada: <b>${sp?esc(displayStopName(sp[1])):'selecionada'}</b></div><div class="m">Ônibus ${esc(r.id)} · ${direction?'→ '+esc(direction)+' · ':''}GPS ${timeFmt(r.ts)}</div>`;
    if(el.dataset.rendered!==html){el.innerHTML=html;el.dataset.rendered=html}
   }else if(el.dataset.rendered){el.innerHTML='';delete el.dataset.rendered}
   const status=gpsArrivalStatus(cur.l.COD,now);

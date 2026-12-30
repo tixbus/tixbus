@@ -74,5 +74,5 @@ assert.equal(q.mergeGpsSnapshots({vehicles:[first]},{vehicles:[{...second,timest
 assert.equal(q.mergeGpsSnapshots(merged,{vehicles:[second]}).vehicles[0].previous.timestamp,first.timestamp);
 assert.equal(q.mergeGpsSnapshots({vehicles:[{...first,timestamp:t(now-400000)}]},{vehicles:[second]}).vehicles[0].previous,undefined);
 assert.equal(q.gpsArrivalStatus('502',now),'no-vehicle');context.feed.vehicles=[{...v,previous:null}];assert.equal(q.gpsArrivalStatus('502',now),'waiting');context.feed.vehicles=[v];assert.equal(q.gpsArrivalStatus('502',now),'active');
-assert.match(html,/predict\(code,stop,dir,feed\.vehicles\.filter\(v=>v\.line===code&&validVehicle\(v,now\)\),now,groupKey,false\)/);
+assert.match(html,/journeyTimelines\(code,feed\.vehicles\.filter\(v=>v\.line===code&&validVehicle\(v,now\)\),now\)/);
 console.log('AMEP fares: standard, exceptions, free lines, unknown fares; GPS: active vs ETA, extended display, strict alerts and direction rejection.');
