@@ -455,3 +455,18 @@
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
+
+
+/* Monochrome payment marks in dark and full-black themes. */
+(() => {
+  if (typeof document === "undefined" || document.getElementById("tix-dark-payment-logos")) return;
+  const style = document.createElement("style");
+  style.id = "tix-dark-payment-logos";
+  style.textContent = `
+    html[data-theme="dark"] .fare-brands img,
+    html[data-theme="dark"] img.fare-metrocard {
+      filter: brightness(0) invert(1);
+    }
+  `;
+  document.head.appendChild(style);
+})();
