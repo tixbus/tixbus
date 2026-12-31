@@ -468,5 +468,5 @@
       filter: brightness(0) invert(1);
     }
   `;
-  document.head.appendChild(style);
+  document.head?.appendChild?.(style);
 })();
