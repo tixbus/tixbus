@@ -1571,7 +1571,7 @@ function amepFareHtml(l,detail=false){
  if(f.every(x=>x===0))return '<div class="fare-mini"><div class="fare-row"><span>Tarifa</span><b>Gratuita</b></div></div>';
  return `<div class="fare-mini amep-fare"><div class="fare-row"><span>Tarifa (dinheiro):</span><span>${amepFareMoney(f[0])}</span>${fareCashIcon('Dinheiro aceito')}</div><div class="fare-row"><span>Cartões de Crédito/Débito:</span><span>${amepFareMoney(f[2])}</span>${fareBrands()}</div><div class="fare-row">${metrocardBrand()}<span>${amepFareMoney(f[1])}</span></div></div>`;
 }
-function fareMini(l,cash,detail=false){if(l&&l.METRO)return amepFareHtml(l,detail);if(l&&noPay(l))return '<div class="fare-mini"><div class="fare-row"><span>Tarifa</span><span>R$ 6,00 <small>seg–sáb</small> · R$ 3,00 <small>dom/fer.</small></span></div><div class="fare-row"><span>Pagamento no terminal/tubo</span></div></div>';return `<div class="fare-mini"><div class="fare-row"><span>${cash?'Dinheiro ou cartão-transporte:':'Tarifa'}</span><span>R$ 6,00 <small>seg–sáb</small> · R$ 3,00 <small>dom/fer.</small></span>${!l&&cash?fareCashIcon('Dinheiro nos terminais e estações-tubo'):''}</div><div class="fare-row"><span>Cartões de Crédito/Débito:</span><span>R$ 6,13 <small>seg–sáb</small> · R$ 3,07 <small>dom/fer.</small></span>${fareBrands()}</div></div>`}
+function fareMini(l,cash,detail=false){if(l&&l.METRO)return amepFareHtml(l,detail);if(l&&noPay(l))return '<div class="fare-mini"><div class="fare-row"><span>Tarifa</span><span>R$ 5,90 <small>seg–sáb</small> · R$ 2,95 <small>dom/fer.</small></span></div><div class="fare-row"><span>Pagamento no terminal/tubo</span></div></div>';return `<div class="fare-mini"><div class="fare-row"><span>${cash?'Dinheiro ou cartão-transporte:':'Tarifa'}</span><span>R$ 5,90 <small>seg–sáb</small> · R$ 2,95 <small>dom/fer.</small></span>${!l&&cash?fareCashIcon('Dinheiro nos terminais e estações-tubo'):''}</div><div class="fare-row"><span>Cartões de Crédito/Débito:</span><span>R$ 6,03 <small>seg–sáb</small> · R$ 3,02 <small>dom/fer.</small></span>${fareBrands()}</div></div>`}
 // Confirmed shared services only. Do not merge a matching numeric code alone.
 // Official URBS and AMEP both identify 206 as Barreirinha / São José.
 const SHARED_LINE_ALIASES=Object.freeze({'AMEP-206':'206'});
@@ -2588,7 +2588,7 @@ act.retryHome=()=>location.reload();
 const RT={from:{me:1},to:null,edit:null,res:[],opts:[],layer:null};
 let CL=null;
 const nz=x=>String(x).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
-const fare=()=>{const d=serviceDay();return d.regular==='3'||d.holiday?3:6},money=v=>'R$ '+v.toFixed(2).replace('.',',');
+const fare=()=>{const d=serviceDay();return d.regular==='3'||d.holiday?2.95:5.90},money=v=>'R$ '+v.toFixed(2).replace('.',',');
 const WK=1.3/80,wmin=m=>Math.max(1,Math.ceil(m*WK)),pt=x=>x.me?me:[x.lat,x.lng];
 // Rank door-to-door arrival first. Prefer rapid transit only in the same
 // displayed minute; fare and number of transfers are secondary criteria.
@@ -2742,7 +2742,7 @@ function routeFareQuote(legs){
   for(let i=0;i<legs.length;i++){const g=legs[i],l=byCod[g.p.c];let value,kind='paid';
    if(i&&g.free){value=0;kind='physical'}
    else if(i&&method==='transit'&&!used&&lastPaidMetro&&lastPaid!==null&&routeTemporal(legs[i-1],g,lastPaid)){value=0;kind='temporal';used=true}
-   else {if(g.p.metro)value=amepFareData(l)?.[index]??null;else {const d=serviceDay('',Math.floor(g.depart/1440)),discount=d.regular==='3'||d.holiday;value=method==='bank'?(discount?307:613):(discount?300:600);if(method==='cash'&&l?.SOMENTE_CARTAO==='S'&&!paysAtStop(g.board[0]))value=null}
+   else {if(g.p.metro)value=amepFareData(l)?.[index]??null;else {const d=serviceDay('',Math.floor(g.depart/1440)),discount=d.regular==='3'||d.holiday;value=method==='bank'?(discount?302:603):(discount?295:590);if(method==='cash'&&l?.SOMENTE_CARTAO==='S'&&!paysAtStop(g.board[0]))value=null}
     if(value===0)kind='gratuitous';else{paid++;lastPaid=g.depart;lastPaidMetro=g.p.metro===true&&value!==null;used=false}
    }
    if(value===null)known=false;else cents+=value;charges.push({value,kind});
@@ -4606,5 +4606,5 @@ setInterval(()=>{render();renderVehicles();if(cur?.tab==='r')refreshDiagramArriv
  act.fbDonate=()=>donateDialog.showModal();act.fbDonateClose=()=>donateDialog.close();
 })();
 </script>
-<script src="./home-nearby.js?v=1"></script>
+<script src="./home-nearby.js?v=2"></script>
 </body></html>
