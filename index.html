@@ -1098,6 +1098,19 @@ button.fb-picker-stop{width:100%;display:flex;align-items:center;gap:10px;text-a
 .fb-theme-swatch[data-kind="auto"]{background:linear-gradient(135deg,#f1f5f9 50%,#000 50%)}
 #fbThemeDialog form{padding:0 14px 14px}
 #fbThemeDialog form button{width:100%;min-height:44px;border-radius:12px;background:var(--ac);color:#061f14;border:none;font:700 15px system-ui}
+
+.fb-road-plane{position:absolute;inset:0;pointer-events:none}
+.fb-road-plane>.leaflet-map-pane{pointer-events:auto}
+.fb-street-stop{background:none;border:0;pointer-events:none!important}
+.fb-chasing .fb-road-plane{will-change:transform}
+.fb-chasing .fb-chase-bus{z-index:10000!important}
+.fb-chase-body{position:absolute;inset:0;transform:rotate(var(--bearing,0deg)) scale(var(--bus-scale,1))}
+.fb-chase-body .fb-bus3d-badge{transform:translateX(-50%) scale(.52,.78);transform-origin:bottom}
+.fb-chasing .fb-live-bus:not(.fb-chase-bus) .fb-bus3d-badge{transform:translateX(-50%) rotate(var(--bearing,0deg)) scale(.58,.84)}
+.fb-chasing:after{content:"";position:absolute;inset:0 0 auto;height:9%;background:linear-gradient(#cfe4f5 8%,#d6e9f9ab 43%,transparent);pointer-events:none;z-index:410}
+@media(prefers-reduced-motion:no-preference){
+.fb-chasing .fb-road-plane,.fb-chasing .fb-chase-body{transition:transform .24s ease-out}
+}
 </style><style id="tix-startup-css">
 /* Decorative splash: the existing app initializes underneath it. */
 #tixStartup{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#000;opacity:1;transition:opacity 140ms ease-out;overflow:hidden;touch-action:manipulation}
@@ -2126,7 +2139,7 @@ function stopKind(stop){
  if(PRISMA_STOP_IDS.has(id))return 'prisma';
  if(/^Terminal\b/i.test(name))return 'terminal';
  if(type==='estação tubo'||/^Esta[çc][ãa]o\b/i.test(name))return 'tubo';
- // Todos os pontos convencionais usam o ícone Chapéu Chinês.
+ // Conventional stops use row[6] for their street furniture on the line map.
  return 'chap';
 }
 function stopIcon(kind,size=36){
@@ -2282,7 +2295,7 @@ function lineStopSize(kind,z){
  return Math.max(16,Math.round(base*scale));
 }
 // Only the miniature is moved; the marker's coordinates remain the official stop coordinates.
-const lineStationSprites=new Map();
+
 function lineStationGeometry(row,traces){
  const lat=row[2],lon=row[3],ls=110540,os=111320*Math.cos(lat*Math.PI/180);
  let nearest=null;
@@ -2312,79 +2325,107 @@ function lineStationOffset(geo,lat,size,zoom,kind){
  const shift=Math.max(0,gap-Math.max(0,sign*raw));
  return {x:geo.nx*sign*shift,y:geo.ny*sign*shift};
 }
-function lineStationSprite(kind,size,heading){
- // Axial model: the longitudinal axis is parallel to the route; both ends are symmetric.
- const axis=((Math.round(heading/5)*5)%180+180)%180;
- const key=kind+'|'+size+'|'+axis;
- if(lineStationSprites.has(key))return lineStationSprites.get(key);
- const dim=Math.ceil(size*1.25),c=document.createElement('canvas');
- c.width=c.height=dim*2;
- const g=c.getContext('2d');if(!g)return null;
- g.scale(2,2);
- const a=axis*Math.PI/180,si=Math.sin(a),co=Math.cos(a),k=size/39;
- const anchorX=dim/2,anchorY=dim/2+size*.12;
- const pt=(x,y,z)=>[anchorX+(x*si+y*co)*k,anchorY+(-x*co+y*si-z*.85)*k];
- const ground=(p)=>-p[0]*co+p[1]*si;
- const faces=[];
- const poly=(pts,fill,stroke='#16383c',width=.55)=>faces.push({pts,fill,stroke,width,depth:pts.reduce((a,p)=>a+ground(p)+p[2]*.18,0)/pts.length});
- const draw=(pts,fill,stroke,width=.55)=>{
-  g.beginPath();pts.forEach((p,i)=>{const q=pt(...p);i?g.lineTo(...q):g.moveTo(...q)});g.closePath();
-  if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.lineWidth=width;g.strokeStyle=stroke;g.stroke()}
- };
- // Concrete platform and yellow safety marking.
- const x0=-16,x1=16,y0=-5.8,y1=5.8;
- const corners=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
- g.save();g.shadowColor='#142b2b66';g.shadowBlur=2;g.shadowOffsetY=1.4;
- draw(corners.map(p=>[...p,0]),'#776f63',null);g.restore();
- for(let i=0;i<4;i++){const p=corners[i],q=corners[(i+1)%4];draw([[...p,0],[...q,0],[...q,.8],[...p,.8]],'#88877d','#5f625b',.35)}
- draw(corners.map(p=>[...p,.8]),'#b4b2a2','#7b7b70',.45);
- for(const y of [-5.05,5.05])draw([[x0+.8,y-.22,.82],[x1-.8,y-.22,.82],[x1-.8,y+.22,.82],[x0+.8,y+.22,.82]],'#e7b64e',null);
- // Glass tunnel with dark steel rings, or the angular roof of the two prisma stations.
- const arch=kind==='prisma'?[[-4.3,1],[-4.3,5.9],[0,9.2],[4.3,5.9],[4.3,1]]:[[-4.25,1],[-4.35,4.2],[-3.75,6.7],[-2.14,8.4],[0,9],[2.14,8.4],[3.75,6.7],[4.35,4.2],[4.25,1]];
- const xStart=-13.1,xEnd=13.1,n=5,step=(xEnd-xStart)/n;
- const tint=i=>{const p=arch[i],q=arch[i+1],z=(p[1]+q[1])/2;return z>7.5?(i<arch.length/2?'#a2bcc0':'#7ba7ac'):(i<arch.length/2?'#587d81':'#37646c')};
- const endColor='#476b72';
- for(const x of [xStart,xEnd]){
-  poly(arch.map(p=>[x,...p]),endColor,'#1b393e',.8);
-  // Dark doorway and reflective glazed end.
-  poly([[x,-2,1.1],[x,2,1.1],[x,2,5.9],[x,-2,5.9]],'#294c53','#173536',.55);
-  poly([[x,-1.48,2.2],[x,1.48,2.2],[x,1.48,5.3],[x,-1.48,5.3]],'#80a6a8','#203e41',.38);
- }
- for(let j=0;j<n;j++){
-  const x=xStart+j*step,next=x+step;
-  for(let i=0;i<arch.length-1;i++){
-   const p=arch[i],q=arch[i+1],fill=tint(i);
-   poly([[x,...p],[next,...p],[next,...q],[x,...q]],fill,'#27494d',.45);
-   // Fine steel mullions on each side of the tube and subdued glass highlights.
-   const end=x+.45;
-   poly([[x,...p],[end,...p],[end,...q],[x,...q]],'#213b42','#183236',.35);
-   if(i===1||i===arch.length-3){
-    const u=x+.85,v=next-.35,py=p[0]*.67+q[0]*.33,pz=p[1]*.67+q[1]*.33,qy=p[0]*.4+q[0]*.6,qz=p[1]*.4+q[1]*.6;
-    poly([[u,py,pz],[v,py,pz],[v,qy,qz],[u,qy,qz]],'#91aeb0',null,.25);
+// Local geometry only. Keep stop coordinates and fares independent of the artwork.
+let streetBearing=null;
+const streetArt=new Map();
+function streetStopIcon(kind,size,geo,row,zoom){
+ const type=kind==='chap'?String(row[6]||''):kind;
+ const tube=type==='tubo'||type==='prisma',pole=/^Placa em/.test(type);
+ const shelter=['Chapéu chinês','Novo mobiliário','Domus','Concreto','Plataforma'].includes(type);
+ const side=geo.signed<-.75?-1:1;
+ const view=streetBearing??0;
+ const angle=Math.round((geo.heading-view+(side<0?180:0))/10)*10;
+ const key=type+'|'+angle;
+ const dim=size*(tube?1.65:1.22),mid=dim/2;
+ const off=lineStationOffset(geo,row[2],size,zoom,kind);
+ let url=streetArt.get(key);
+ if(!url){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=192;
+  const g=canvas.getContext('2d');if(!g)return stopIcon(kind,size);
+  g.scale(3,3);g.lineJoin='round';g.lineCap='round';
+  const a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  const point=([x,y,z])=>[32+x*s+y*c,32+(-x*c+y*s)*.88-z*1.16];
+  const path=(points,fill,edge='#223038',width=.55)=>{
+   g.beginPath();for(const p of points)g.lineTo(...point(p));
+   if(fill){g.closePath();g.fillStyle=fill;g.fill()}
+   if(edge){g.strokeStyle=edge;g.lineWidth=width;g.stroke()}
+  };
+  const rect=(l,r,b,t,z,color,edge)=>path([[l,b,z],[r,b,z],[r,t,z],[l,t,z]],color,edge);
+  const bar=(x,y,h,w=1.35,col='#27343c')=>path([[x,y,0],[x,y,h]],null,col,w);
+  if(tube){
+   // Raised deck, steps, handrails and steel hoops around the glass shell.
+   rect(-26,26,-6,7,0,'#12212e47',null);
+   for(const x of [-15,0,15])bar(x,0,3,5);
+   rect(-21,21,-5.9,5.9,3,'#959c9c');
+   rect(-21,21,-5.6,-5,3.1,'#fbd05d',null);
+   for(const d of [-1,1]){
+    for(let j=0;j<5;j++)rect(d*(21+j),d*(22+j),-3,3,3-j*.6,'#ced4d4','#5b6064');
+    for(const y of [-3,3])path([[26*d,y,0],[26*d,y,3],[21*d,y,6],[21*d,y,3]],null,'#34434a',.85);
    }
+   const arch=x=>type==='prisma'?[[x,-5,3],[x,-5,10],[x,0,14],[x,5,10],[x,5,3]]:
+    Array.from({length:19},(_,i)=>{const t=(i/18*4.68)-2.34;return [x,6.1*Math.sin(t),7.3+6.1*Math.cos(t)]});
+   const near=c>=0?-1:1,back=arch(-19*near),front=arch(19*near);
+   path(back,'#2d4650');
+   const panels=back.slice(1).map((p,i)=>({i,depth:s*(p[1]+back[i][1])+.75*(p[2]+back[i][2])})).sort((p,q)=>p.depth-q.depth);
+   for(const {i} of panels){
+    const t=(i+.5)/(back.length-1);
+    const color=t>.4&&t<.6?'#46515b':t>.23&&t<.32?'#afcbd1':t>.68&&t<.8?'#83a8b6':'#335664';
+    path([back[i],back[i+1],front[i+1],front[i]],color,color,.35);
+   }
+   for(let j=0;j<=6;j++){
+    const ring=arch(near*(-19+j*38/6));
+    path(ring.slice(s<0?0:Math.floor(ring.length/2)-1,s<0?Math.ceil(ring.length/2)+1:undefined),null,'#121d25',1.05);
+   }
+   const x=19*near;
+   path(front,'#7897a0','#15232c',1.25);
+   path([[x,-2.7,3],[x,-2.7,10],[x,2.7,10],[x,2.7,3]],'#192c36');
+   path([[x,-2,8.8],[x,2,8.8]],null,'#ffba55',.65);
+   for(const y of [-2,0,2])path([[x,y,3],[x,y,6]],null,'#bdc7c9',.6);
+  }else if(shelter){
+   const hat=type==='Chapéu chinês',domus=type==='Domus',slab=type==='Concreto';
+   const w=hat?10:16;
+   rect(-w,w,-6,7,0,'#31404a44',null);
+   rect(-w+1,w-1,1,4,3,'#899399');
+   if(hat)bar(0,0,15,2.3);
+   else{
+    for(const x of [-w+1,w-1])bar(x,4,14,slab?3:1.6);
+    path([[-w+1,4,1],[w-1,4,1],[w-1,4,14],[-w+1,4,14]],slab?'#9fa19b':'#94bec675');
+    path([[-w,4,6],[w,4,6]],null,'#485357',1);
+   }
+   if(hat){
+    const rim=[[-10,-9,13],[10,-9,13],[10,9,13],[-10,9,13]];
+    for(let i=0;i<4;i++)path([rim[i],rim[(i+1)%4],[0,0,19]],['#a1adb0','#dbe0e0','#738184','#b7c3c4'][i]);
+   }else if(domus){
+    for(const x of [-8,8])for(let j=0;j<8;j++){
+     const arc=k=>[-6*Math.cos(k*Math.PI/8),14+4*Math.sin(k*Math.PI/8)];
+     path([[x-8,...arc(j)],[x+8,...arc(j)],[x+8,...arc(j+1)],[x-8,...arc(j+1)]],['#778994','#95a8ae','#c4d0d1','#e4edeb','#f7f7ee','#e1e6e4','#c2c9c9','#92a3a6'][j],null);
+    }
+   }else{
+    rect(-w,w,-6,6,14,slab?'#b5b2a9':'#394750');
+    for(const x of [-8,0,8])path([[x,-6,14],[x,6,14]],null,'#93a3a8',.7);
+   }
+  }else if(pole){
+   bar(0,0,type==='Placa em poste'?22:15,type==='Placa em poste'?2.6:1.2,'#48535b');
+   path([[-4,0,10],[-4,0,17],[4,0,17],[4,0,10]],'#165886','#f5f9fc',1);
+   path([[-2,0,14],[2,0,14]],null,'white',2);
+  }else{
+   // No shelter is implied for unmarked or unclassified stops.
+   g.beginPath();g.arc(32,32,6,0,Math.PI*2);g.fillStyle='#145988';g.fill();g.strokeStyle='white';g.lineWidth=2;g.stroke();
   }
+  url=canvas.toDataURL();if(streetArt.size>=200)streetArt.delete(streetArt.keys().next().value);streetArt.set(key,url);
  }
- faces.sort((a,b)=>a.depth-b.depth).forEach(f=>draw(f.pts,f.fill,f.stroke,f.width));
- // Continuous lower rail keeps the silhouette recognisable at smaller zooms.
- const railY=si>=0?4.32:-4.32;
- draw([[xStart,railY,1],[xEnd,railY,1],[xEnd,railY,1.65],[xStart,railY,1.65]],'#263f43','#163236',.4);
- const result={url:c.toDataURL('image/png'),dim,anchorX,anchorY};
- if(lineStationSprites.size>400)lineStationSprites.clear();
- lineStationSprites.set(key,result);return result;
+ const ax=mid-off.x,ay=mid-off.y;
+ return L.divIcon({className:'fb-street-stop',iconSize:[dim,dim],iconAnchor:[ax,ay],popupAnchor:[off.x,off.y-mid*.65],
+  html:'<img alt="" draggable="false" src="'+url+'" style="width:100%;height:100%;transform:rotate('+view+'deg);pointer-events:auto">'});
 }
 function lineStationIcon(kind,size,geo,row,zoom){
- if(!geo||!['tubo','prisma','chap'].includes(kind))return stopIcon(kind,size);
- const offset=lineStationOffset(geo,row[2],size,zoom,kind);
- // Conventional shelters keep the original isometric illustration (fixed diagonal),
- // while the marker's anchor positions it beside the road without altering the stop GPS.
- if(kind==='chap')return L.icon({iconUrl:STOP_ICON_ASSETS.chap,iconRetinaUrl:STOP_ICON_ASSETS.chap,iconSize:[size,size],iconAnchor:[size/2-offset.x,size/2-offset.y],popupAnchor:[offset.x,offset.y-size*.33],tooltipAnchor:[offset.x,offset.y-size*.20],className:'fb-stop-icon fb-stop-chap fb-stop-aligned'});
- const sprite=lineStationSprite(kind,size,geo.heading);if(!sprite)return stopIcon(kind,size);
- return L.icon({iconUrl:sprite.url,iconSize:[sprite.dim,sprite.dim],iconAnchor:[sprite.anchorX-offset.x,sprite.anchorY-offset.y],popupAnchor:[offset.x,offset.y-size*.33],tooltipAnchor:[offset.x,offset.y-size*.20],className:'fb-stop-icon fb-stop-'+kind+' fb-stop-aligned'});
+ if(!geo||!['chap','prisma','tubo'].includes(kind))return stopIcon(kind,size);
+ return streetStopIcon(kind,size,geo,row,zoom);
 }
 function alignLineStation(marker,row,traces){
  if(!['tubo','prisma','chap'].includes(marker.fbKind))return;
  const geo=lineStationGeometry(row,traces);if(!geo)return;
- marker.fbStationGeometry=geo;marker.fbStationRow=row;marker.fbStationZoom=map.getZoom();
+ marker.fbBearing=streetBearing;marker.fbStationGeometry=geo;marker.fbStationRow=row;marker.fbStationZoom=map.getZoom();
  marker.setIcon(lineStationIcon(marker.fbKind,marker.fbSize,geo,row,marker.fbStationZoom));
 }
 
@@ -2395,7 +2436,7 @@ function resizeLineMarkers(){
   if(!m.fbKind||!markers.hasLayer(m))continue;
   const sz=lineStopSize(m.fbKind,z);
   if(m.fbStationGeometry){
-   if(m.fbSize!==sz||m.fbStationZoom!==z){m.setIcon(lineStationIcon(m.fbKind,sz,m.fbStationGeometry,m.fbStationRow,z));m.fbSize=sz;m.fbStationZoom=z}
+   if(m.fbSize!==sz||m.fbStationZoom!==z||m.fbBearing!==streetBearing){m.fbBearing=streetBearing;m.setIcon(lineStationIcon(m.fbKind,sz,m.fbStationGeometry,m.fbStationRow,z));m.fbSize=sz;m.fbStationZoom=z}
   }else if(m.fbSize!==sz){m.setIcon(stopIcon(m.fbKind,sz));m.fbSize=sz}
  }
 }
@@ -3901,13 +3942,14 @@ function estimatedBusPoint(plan,now){
  return {...point,distance,dwelling,paused:age>=BUS_ESTIMATE_MS||distance>=plan.cap};
 }
 
-function liveBusIcon(v,col,ink,heading,zoom,line,direction=''){
+function liveBusIcon(v,col,ink,heading,zoom,line,direction='',rear=false){
  const scale=zoom>=17?1.15:zoom>=15?1:zoom>=13?.86:.70;
  const sprite=liveBusSprite(liveBusModel(v.type,line,v.id,v.line),col,heading);
  const badgeTop=22,bodyWidth=Math.round((sprite?.w||34)*scale),bodyHeight=Math.round((sprite?.h||25)*scale);
  const w=Math.max(35,bodyWidth),h=badgeTop+bodyHeight,bodyLeft=(w-bodyWidth)/2;
  const ax=sprite?bodyLeft+sprite.anchorX*scale:w/2,ay=sprite?badgeTop+sprite.anchorY*scale:h;
- return L.divIcon({className:'fb-live-bus fb-live-bus3d',html:'<b class="fb-bus3d-badge" style="background:'+esc(col)+';color:'+esc(ink)+'">'+esc(v.line)+'</b>'+(sprite?'<img class="fb-bus3d-model" title="'+esc((direction?'Sentido '+direction+' · ':'')+liveBusModelTitle(v,line))+'" style="left:'+bodyLeft+'px;top:'+badgeTop+'px;width:'+bodyWidth+'px;height:'+bodyHeight+'px" src="'+sprite.url+'" alt="" draggable="false">':''),iconSize:[w,h],iconAnchor:[ax,ay],popupAnchor:[w/2-ax,-ay]});
+ const wrap=rear?'<div class="fb-chase-body" style="transform-origin:'+ax+'px '+ay+'px">':'';
+ return L.divIcon({className:'fb-live-bus fb-live-bus3d'+(rear?' fb-chase-bus':''),html:wrap+'<b class="fb-bus3d-badge" style="background:'+esc(col)+';color:'+esc(ink)+'">'+esc(v.line)+'</b>'+(sprite?'<img class="fb-bus3d-model" title="'+esc((direction?'Sentido '+direction+' · ':'')+liveBusModelTitle(v,line))+'" style="left:'+bodyLeft+'px;top:'+badgeTop+'px;width:'+bodyWidth+'px;height:'+bodyHeight+'px" src="'+sprite.url+'" alt="" draggable="false">':'')+(rear?'</div>':''),iconSize:[w,h],iconAnchor:[ax,ay],popupAnchor:[w/2-ax,-ay]});
 }
 function stopBusAnimation(rec){if(rec.anim){cancelAnimationFrame(rec.anim);rec.anim=0}}
 // The displayed bearing belongs to the displayed position, not to the zoom
@@ -3918,13 +3960,14 @@ function paintBusIcon(rec,heading=rec.visualHeading??rec.heading,zoom=map.getZoo
  rec.visualHeading=heading;
  // Most animation frames travel along the same bearing. Skip repeated
  // sprite/model lookups and DOM replacement until something actually changes.
- const visualKey=[v.type,bucket,zoom,col,ink,rec.direction,rec.title].join('|');
+ const rear=chaseView?.rec===rec;
+ const visualKey=[rear,v.type,rear?0:bucket,zoom,col,ink,rec.direction,rec.title].join('|');
  if(rec.visualKey===visualKey)return;
- const key=[liveBusModel(v.type,cur.l,v.id,v.line),liveBusModelTitle(v,cur.l),bucket,zoom,col,ink,rec.direction].join('|');
+ const key=[rear,liveBusModel(v.type,cur.l,v.id,v.line),liveBusModelTitle(v,cur.l),rear?0:bucket,zoom,col,ink,rec.direction].join('|');
  rec.visualKey=visualKey;
  if(rec.iconKey===key)return;
  rec.marker.options.title=rec.title;
- rec.marker.setIcon(liveBusIcon(v,col,ink,heading,zoom,cur.l,rec.direction));
+ rec.marker.setIcon(liveBusIcon(v,col,ink,rear?0:heading,zoom,cur.l,rec.direction,rear));
  rec.iconKey=key;rec.displayHeading=bucket;
  const el=rec.marker.getElement?.();
  if(el){el.classList.toggle('fb-estimated',rec.estimateState?.startsWith('Posição estimada')||false);el.setAttribute('aria-label',rec.title+(rec.estimateState?' · '+rec.estimateState:''))}
@@ -3983,6 +4026,7 @@ function tickBusEstimates(){
 }
 function scheduleBusEstimates(){if(!busEstimateTimer&&!document.hidden&&!(typeof busMapZooming!=='undefined'&&busMapZooming)&&liveMapActive()&&liveBusMarkers.size)busEstimateTimer=requestAnimationFrame(tickBusEstimates)}
 function clearBusMarkers(){
+ stopChase();
  stopBusEstimateTimer();
  for(const rec of liveBusMarkers.values())stopBusAnimation(rec);
  liveBusMarkers.clear();if(liveVehicleLayer)liveVehicleLayer.clearLayers();liveVehicleSignature=null;liveBusLine=null;
@@ -4345,13 +4389,14 @@ async function consumeGpsRequest(task){
 // Automatic camera focus and follow per selected boarding stop/direction.
 // Raw GPS positions may be shown without a confirmed direction; only the
 // direction-aware forecast can label a vehicle as approaching the selected stop.
-const ARRIVAL_MAP_ZOOM=18;
+const ARRIVAL_MAP_ZOOM=17;
 let arrivalFollow=null;
 let arrivalMapFocus=null,arrivalFocusQueued=false,arrivalFocusMap=null,arrivalFocusPanelBusy=false;
 let arrivalMapApproachCache={feed:null,rows:new Map()},arrivalMapFocusedContext=null,arrivalMapStatus='';
 function updateArrivalMapStatus(text=arrivalMapStatus){
  arrivalMapStatus=text;
  const visible=lineMapActive()&&!$('sheet').classList.contains('big');
+ if(!visible||arrivalFollow?.context!==cur)stopChase();
  const el=$('fbArrivalMapStatus');
  if(el){if(el.textContent!==text)el.textContent=text;el.hidden=!text||!visible}
  const button=$('fbFollowBus');
@@ -4364,6 +4409,7 @@ function updateArrivalMapStatus(text=arrivalMapStatus){
  }
 }
 function cancelArrivalMapFocus(){
+ stopChase();
  arrivalMapFocus=null;arrivalMapFocusedContext=null;arrivalFollow=null;
  updateArrivalMapStatus('');
 }
@@ -4373,13 +4419,13 @@ function bindArrivalFocusControls(){
  if(!map||arrivalFocusMap===map)return;
  if(arrivalFocusMap){
   arrivalFocusMap.off('dragstart',cancelArrivalMapFocus);
-  arrivalFocusMap.off('dblclick',cancelArrivalMapFocus);
+  arrivalFocusMap.off('dblclick popupopen',cancelArrivalMapFocus);
   const old=arrivalFocusMap.getContainer();
   old.removeEventListener('pointerdown',arrivalFocusPointerDown);
   old.removeEventListener('touchstart',arrivalFocusTouchStart);
   old.removeEventListener('wheel',cancelArrivalMapFocus);
  }
- arrivalFocusMap=map;map.on('dragstart',cancelArrivalMapFocus);map.on('dblclick',cancelArrivalMapFocus);
+ arrivalFocusMap=map;map.on('dragstart',cancelArrivalMapFocus);map.on('dblclick popupopen',cancelArrivalMapFocus);
  const panel=map.getContainer();
  panel.addEventListener('pointerdown',arrivalFocusPointerDown,{passive:true});
  panel.addEventListener('touchstart',arrivalFocusTouchStart,{passive:true});
@@ -4399,8 +4445,50 @@ function selectApproachingVehicle(target,fleet,now){
  const rows=mapApproachingRows(target,now);
  return rows.filter(r=>available.has(r.id)).sort((a,b)=>a.remaining-b.remaining||b.ts-a.ts||String(a.id).localeCompare(String(b.id))).map(r=>available.get(r.id))[0]||null;
 }
+// Transform a parent of the Leaflet pane, never Leaflet's own pan transform.
+let chaseView=null;
+function stopChase(){
+ const view=chaseView;if(!view)return;
+ chaseView=null;streetBearing=null;
+ const {plane,rec}=view;
+ plane.style.transform='';plane.style.transformOrigin='';
+ plane.parentElement?.classList.remove('fb-chasing');
+ if(rec.marker.getElement()&&cur?.l)paintBusIcon(rec);
+ if(lineMapActive())resizeLineMarkers();
+}
+function chase(rec,space){
+ const heading=rec.visualHeading??rec.heading;
+ if(!Number.isFinite(heading))return;
+ if(!chaseView||chaseView.rec!==rec){
+  stopChase();
+  const pane=map.getPane('mapPane');
+  let plane=pane.parentElement;
+  if(!plane.classList.contains('fb-road-plane')){
+   plane=document.createElement('div');plane.className='fb-road-plane';
+   pane.before(plane);plane.append(pane);
+  }
+  chaseView={plane,rec,angle:heading};
+  map.getContainer().classList.add('fb-chasing');
+  paintBusIcon(rec);
+ }
+ const view=chaseView,{plane}=view;
+ const diff=((heading-view.angle)%360+540)%360-180;
+ view.angle+=diff;
+ const h=space.visible,w=space.w;
+ const key=[w,h,view.angle.toFixed(1)].join('|');
+ if(key===view.key)return;
+ view.key=key;
+ const scale=Math.min(3.2,Math.max(2.05,1.65*h/w+.65,.84*w/h+.8));
+ plane.style.transformOrigin=w/2+'px '+h/2+'px';
+ plane.style.transform='translateY('+h*.105+'px) perspective('+h*2.2+'px) rotateX(47deg) scale('+scale+') rotate('+(-view.angle)+'deg)';
+ plane.style.setProperty('--bearing',view.angle+'deg');
+ plane.style.setProperty('--bus-scale',Math.min(1.55,h/212)*2.05/scale);
+ const bucket=Math.round(view.angle/10)*10;
+ if(streetBearing!==bucket){streetBearing=bucket;resizeLineMarkers()}
+}
 function startArrivalFollow(v,target){
  arrivalFollow={context:cur,line:v.line,id:v.id,targetKey:arrivalTargetKey(target),lastFrame:0};
+ const rec=liveBusMarkers.get(v.id);if(rec)followArrivalVehicleFrame(v,rec,true);
  updateArrivalMapStatus('Acompanhando próximo ônibus · GPS URBS');
 }
 function followArrivalVehicleFrame(v,rec,force=false){
@@ -4410,6 +4498,7 @@ function followArrivalVehicleFrame(v,rec,force=false){
  const frame=performance.now(),dt=Math.min(80,Math.max(1,frame-(f.lastFrame||frame-16)));
  f.lastFrame=frame;
  const space=lineMapSpace();if(space.w<10||space.visible<10)return;
+ chase(rec,space);
  const p=map.latLngToContainerPoint(rec.marker.getLatLng());
  const dx=p.x-space.w/2,dy=p.y-space.visible/2;
  // No 18px dead zone or 450ms delay. During interpolation, ease in pixel
