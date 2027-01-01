@@ -3065,20 +3065,20 @@ function predict(code,stop,dir,rows,now=Date.now(),groupKey='',mapOnly=false){
  for(const r of routes){let pairs=cache.get(r.shape);if(!pairs){pairs=[gpsRouteProjections(prior,r.shape,70),gpsRouteProjections(fix,r.shape,70)];cache.set(r.shape,pairs)}
   const direct=gpsFixDistance(fix,r.stopXY);
   for(const a of pairs[0])for(const b of pairs[1]){const movement=(b.pos-a.pos)*r.sign,remaining=(r.t.pos-b.pos)*r.sign,speed=kmh(movement,dt);
-   if(movement<(mapOnly?25:45)||movement>directTravel*3+130||speed<(mapOnly?3:4)||speed>75||remaining<(mapOnly?10:35)||remaining>(mapOnly?15000:4000))continue;
+   if(movement<(mapOnly?13:45)||movement>directTravel*3+130||speed<(mapOnly?0.7:4)||speed>75||remaining<(mapOnly?-8:35)||remaining>(mapOnly?30000:4000))continue;
    // Do not forecast an entire remote portion of the loop for a vehicle
    // physically beside the selected platform. If the local approach cannot
    // be confirmed, leave the ETA to the timetable rather than guessing.
    if(direct<1000&&remaining>Math.max(1800,direct*3.5+150))continue;
    const historical=window.FootixHistoricalSpeed?.(code,todayDay(code),dayHour(ts));const effective=historical?0.7*speed+0.3*historical:speed;const eta=ts+remaining/Math.min(40,effective)*3600000/1000;
-   if(eta<now+(mapOnly?5000:15000)||eta>now+(mapOnly?60:25)*60000)continue;
-   choices.push({eta,dir:r.dir,score:a.off+b.off+r.t.off+r.penalty+Math.abs(movement-directTravel)*.05,id:v.id,ts,remaining,direct});
+   if(!mapOnly&&(eta<now+15000||eta>now+25*60000))continue;
+   choices.push({eta,dir:r.dir,score:a.off+b.off+r.t.off+r.penalty+Math.abs(movement-directTravel)*.05,id:v.id,ts,remaining:mapOnly?Math.max(0,remaining):remaining,direct});
   }
  }
  choices.sort((a,b)=>a.score-b.score);
- if(choices.length){let best=choices[0];const local=choices.filter(c=>c.direct<1000&&c.remaining<=Math.max(1000,c.direct*2+150)&&c.score<=best.score+30).sort((a,b)=>a.score-b.score||a.remaining-b.remaining);if(local.length)best=local[0];if(!choices.some(c=>c.score<best.score+30&&Math.abs(c.eta-best.eta)>120000&&!(best.direct<1000&&c.remaining>best.remaining+900)))out.push(best);}
+ if(choices.length){let best=choices[0];const local=choices.filter(c=>c.direct<1000&&c.remaining<=Math.max(1000,c.direct*2+150)&&c.score<=best.score+30).sort((a,b)=>a.score-b.score||a.remaining-b.remaining);if(local.length)best=local[0];if(!choices.some(c=>c.score<best.score+30&&(mapOnly?Math.abs(c.remaining-best.remaining)>450:Math.abs(c.eta-best.eta)>120000)&&!(best.direct<1000&&c.remaining>best.remaining+900)))out.push(best);}
  }
- return out.sort((a,b)=>a.eta-b.eta).slice(0,3);
+ return mapOnly?out.sort((a,b)=>a.remaining-b.remaining||b.ts-a.ts):out.sort((a,b)=>a.eta-b.eta).slice(0,3);
 }
 // A GPS forecast is a single timeline per vehicle/itinerary, anchored to
 // consecutive REAL URBS fixes. It never advances from the animated marker or
@@ -3748,7 +3748,7 @@ function liveBusRouteHeading(v,reference,line,selectedShape){
 // these coordinates for arrival forecasts, notifications or feedback.
 // A vehicle's fix may already be a minute or more old when the shared
 // cache updates. Extend only the bounded visual horizon, never feed/ETA age.
-const BUS_ESTIMATE_MS=220000,BUS_ESTIMATE_MAX_METERS=1800,BUS_STOP_RADIUS=20,BUS_ESTIMATE_FRAME_MS=80;
+const BUS_ESTIMATE_MS=220000,BUS_ESTIMATE_MAX_METERS=1800,BUS_STOP_RADIUS=20;
 const busPathCache=new WeakMap();
 function busPath(shape){
  if(busPathCache.has(shape))return busPathCache.get(shape);
@@ -3939,7 +3939,7 @@ function resizeLiveBusIcons(){
  scheduleBusEstimates();
 }
 let busEstimateTimer=0;
-function stopBusEstimateTimer(){if(busEstimateTimer){clearTimeout(busEstimateTimer);busEstimateTimer=0}}
+function stopBusEstimateTimer(){if(busEstimateTimer){cancelAnimationFrame(busEstimateTimer);busEstimateTimer=0}}
 function setBusEstimateState(rec,state){
  if(rec.estimateState===state)return;
  {
@@ -3971,7 +3971,7 @@ function tickBusEstimates(){
   if(!q.paused)moving=true;
   const state=q.paused?'Posição estimada · aguardando GPS':'Posição estimada pelo percurso';
   const pos=rec.marker.getLatLng();
-  if(gpsFixDistance([pos.lat,pos.lng],q.xy)>.22)rec.marker.setLatLng(q.xy);
+  if(gpsFixDistance([pos.lat,pos.lng],q.xy)>.12)rec.marker.setLatLng(q.xy);
   paintBusIcon(rec,q.heading);
   setBusEstimateState(rec,state);
   if(arrivalFollow?.context===cur&&arrivalFollow.id===v.id){
@@ -3979,9 +3979,9 @@ function tickBusEstimates(){
    if(!q.paused)followArrivalVehicleFrame(v,rec);
   }
  }
- if(moving)busEstimateTimer=setTimeout(tickBusEstimates,BUS_ESTIMATE_FRAME_MS);
+ if(moving)scheduleBusEstimates();
 }
-function scheduleBusEstimates(){if(!busEstimateTimer&&!document.hidden&&!(typeof busMapZooming!=='undefined'&&busMapZooming)&&liveMapActive()&&liveBusMarkers.size)busEstimateTimer=setTimeout(tickBusEstimates,BUS_ESTIMATE_FRAME_MS)}
+function scheduleBusEstimates(){if(!busEstimateTimer&&!document.hidden&&!(typeof busMapZooming!=='undefined'&&busMapZooming)&&liveMapActive()&&liveBusMarkers.size)busEstimateTimer=requestAnimationFrame(tickBusEstimates)}
 function clearBusMarkers(){
  stopBusEstimateTimer();
  for(const rec of liveBusMarkers.values())stopBusAnimation(rec);
@@ -4385,11 +4385,19 @@ function bindArrivalFocusControls(){
  panel.addEventListener('touchstart',arrivalFocusTouchStart,{passive:true});
  panel.addEventListener('wheel',cancelArrivalMapFocus,{passive:true});
 }
-function arrivalTargetKey(target){return target?[target.code,target.stop,target.dir,target.groupKey||''].join('|'):''}
+function arrivalTargetKey(target){return target?[target.code,target.stop,...target.options.map(x=>x.groupKey).sort()].join('|'):''}
+function cameraDirectionName(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^sentido\s+/i,'').replace(/\s*\([^)]*\)\s*/g,' ').replace(/^term\.\s*/i,'terminal ').trim().toLowerCase()}
+function cameraConfirmedDirection(v,code){
+ const line=byCod[code];if(!line||isRing(code))return '';
+ return cameraDirectionName(vehicleTravelDirection(v,line));
+}
 function selectApproachingVehicle(target,fleet,now){
- if(!target?.dir||!fleet.length)return null;
+ if(!target?.options.length||!fleet.length)return null;
+ const available=new Map(fleet.map(v=>[v.id,v]));
+ // Never select a faster but farther bus. Position ranking uses the remaining
+ // official itinerary distance; ETA/notifications retain their own forecast.
  const rows=mapApproachingRows(target,now);
- return rows.filter(r=>r.dir===target.dir&&r.eta>now+5000).sort((a,b)=>a.eta-b.eta).map(r=>fleet.find(v=>v.id===r.id)).find(Boolean)||null;
+ return rows.filter(r=>available.has(r.id)).sort((a,b)=>a.remaining-b.remaining||b.ts-a.ts||String(a.id).localeCompare(String(b.id))).map(r=>available.get(r.id))[0]||null;
 }
 function startArrivalFollow(v,target){
  arrivalFollow={context:cur,line:v.line,id:v.id,targetKey:arrivalTargetKey(target),lastFrame:0};
@@ -4398,13 +4406,18 @@ function startArrivalFollow(v,target){
 function followArrivalVehicleFrame(v,rec,force=false){
  const f=arrivalFollow,now=Date.now();
  if(!f||f.context!==cur||f.line!==v.line||f.id!==v.id||!liveMapActive()||arrivalFocusPanelBusy||$('sheet').classList.contains('big')||!validFeed(now)||!validVehicle(v,now))return;
- if(!force&&now-f.lastFrame<450)return;
- f.lastFrame=now;
+ if(busMapZooming)return;
+ const frame=performance.now(),dt=Math.min(80,Math.max(1,frame-(f.lastFrame||frame-16)));
+ f.lastFrame=frame;
  const space=lineMapSpace();if(space.w<10||space.visible<10)return;
  const p=map.latLngToContainerPoint(rec.marker.getLatLng());
- const dx=Math.round(p.x-space.w/2),dy=Math.round(p.y-space.visible/2);
- const margin=force?1:18;
- if(Math.abs(dx)>margin||Math.abs(dy)>margin)map.panBy([dx,dy],{animate:false});
+ const dx=p.x-space.w/2,dy=p.y-space.visible/2;
+ // No 18px dead zone or 450ms delay. During interpolation, ease in pixel
+ // coordinates; if URBS corrects the bus, snap the camera as well.
+ const gain=force?1:1-Math.exp(-dt/45);
+ const step=d=>Math.abs(d)>=1?Math.sign(d)*Math.max(1,Math.round(Math.abs(d)*gain)):0;
+ const x=step(dx),y=step(dy);
+ if(x||y)map.panBy([x,y],{animate:false});
 }
 function syncArrivalFollow(){
  const f=arrivalFollow;if(!f||f.context!==cur||!liveMapActive()||arrivalFocusPanelBusy||$('sheet').classList.contains('big'))return;
@@ -4426,57 +4439,55 @@ function armArrivalMapFocus(){
  arrivalMapFocus={context:cur,key:'',preview:'',mode:''};
  updateArrivalMapStatus('Buscando próximo ônibus');queueArrivalMapFocus();
 }
-// A shared terminal platform can be the end of one direction and the
-// start of another. Track the unique inbound service, not a guessed departure.
-function terminalApproachTarget(code,stop,rows,all){
- if(!terminalScheduledDeparture(code,stop)||rows.length<2||rows.some(s=>stopKind(s)!=='terminal'||dist([s[2],s[3]],[rows[0][2],rows[0][3]])>20))return null;
- const inbound=rows.filter(s=>all.some(x=>x[5]===s[5]&&x[7]===s[7]&&Number(x[4])<Number(s[4])&&x[0]!==stop)&&!all.some(x=>x[5]===s[5]&&x[7]===s[7]&&Number(x[4])>Number(s[4])&&x[0]!==stop));
- const keys=[...new Set(inbound.map(s=>s[5]+'|'+s[7]))];
- if(keys.length!==1)return null;
- return {code,stop,dir:inbound[0][5],groupKey:keys[0],terminalInbound:true};
-}
+// The camera independently evaluates every served itinerary at the nearest
+// physical boarding point. Explicit stop/direction selection still wins.
 function arrivalFocusSelection(){
  if(!cur?.stop||cur.l.METRO||cur.day!==todayDay(cur.l.COD))return null;
- const code=cur.l.COD,stop=cur.stop,all=stops[code]||[];
- let rows=all.filter(s=>s[0]===stop&&Number.isFinite(s[2])&&Number.isFinite(s[3]));
- if(!rows.length)return null;
- let groupKey='';
- try{
-  const choice=JSON.parse(cur.scheduleChoice||'null');
-  if(Array.isArray(choice)&&String(choice[2])===String(stop)&&rows.some(s=>s[5]+'|'+s[7]===choice[0]))groupKey=choice[0];
- }catch{}
+ const code=cur.l.COD,all=stops[code]||[];
+ let stop=cur.stop,groupKey='';
+ try{const choice=JSON.parse(cur.scheduleChoice||'null');if(Array.isArray(choice)&&String(choice[2])===String(stop)&&typeof choice[0]==='string')groupKey=choice[0]}catch{}
+ if(cur.auto&&!groupKey&&!cur.dir){
+  const age=Date.now()-meAt;
+  if(!Array.isArray(me)||!me.every(Number.isFinite)||!Number.isFinite(meAcc)||meAcc>80||age< -10000||age>180000)return null;
+  stop=nearStop(code);if(!stop)return null;
+ }
+ let rows=all.filter(s=>s[0]===stop&&Number.isFinite(s[2])&&Number.isFinite(s[3])&&s[5]&&s[7]);
  if(groupKey)rows=rows.filter(s=>s[5]+'|'+s[7]===groupKey);
  if(cur.dir)rows=rows.filter(s=>s[5]===cur.dir);
  if(!rows.length)return null;
- if(cur.auto&&!groupKey&&!cur.dir){
-  const age=Date.now()-meAt;
-  if(!Array.isArray(me)||!me.every(Number.isFinite)||!Number.isFinite(meAcc)||meAcc>80||age< -10000||age>180000||nearStop(code)!==stop)return null;
-  const inbound=terminalApproachTarget(code,stop,rows,all);if(inbound)return inbound;
-  if(cur.gpsState==='loading'){
-   const dirs=new Set(rows.map(s=>s[5]).filter(Boolean));if(dirs.size!==1)return null;
-   const near=rows.map(s=>({s,d:dist(me,[s[2],s[3]])})).sort((a,b)=>a.d-b.d)[0];
-   const ambiguity=Math.max(10,Math.min(40,meAcc));
-   if(all.some(s=>s[0]!==stop&&s[5]!==near.s[5]&&Number.isFinite(s[2])&&Number.isFinite(s[3])&&dist(me,[s[2],s[3]])<=near.d+ambiguity&&dist([near.s[2],near.s[3]],[s[2],s[3]])>12))return null;
-   return {code,stop,dir:near.s[5],groupKey:''};
-  }
-  if(!['ready','cached'].includes(cur.gpsState))return null;
-  const selected=selectedAlertStop(code);if(!selected)return null;
-  return {code,stop,dir:selected.dir,groupKey:selected.groupKey||''};
- }
- if(!cur.dir&&!groupKey){const inbound=terminalApproachTarget(code,stop,rows,all);if(inbound)return inbound}
- const directions=new Set(rows.map(s=>s[5]).filter(Boolean));
- if(directions.size!==1)return null;
- return {code,stop,dir:[...directions][0],groupKey};
+ // A terminal platform can belong to outgoing and incoming trips. At a
+ // shared platform rank only actual approaches, never a vehicle leaving it.
+ const incoming=rows.filter(s=>all.some(x=>x[5]===s[5]&&x[7]===s[7]&&Number(x[4])<Number(s[4])&&x[0]!==stop));
+ if(incoming.length&&!cur.dir&&!groupKey)rows=incoming;
+ const options=[...new Map(rows.map(s=>[s[5]+'|'+s[7],{dir:s[5],groupKey:s[5]+'|'+s[7]}])).values()];
+ return {code,stop,options,dir:options.length===1?options[0].dir:'',groupKey:options.length===1?options[0].groupKey:''};
+}
+function mapCameraPrior(v){
+ const t=Date.parse(v.timestamp);
+ return [v.previous,...(Array.isArray(v.history)?v.history:[]),...(vehicleDirectionTracks.get(v.id)?.fixes||[])]
+  .filter(p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Number.isFinite(Date.parse(p.timestamp))&&t-Date.parse(p.timestamp)>=10000&&t-Date.parse(p.timestamp)<=300000&&gpsFixDistance(coords(v),coords(p))>=13)
+  .sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp))[0]||null;
 }
 function mapApproachingRows(target,now){
  if(!validFeed(now))return [];
- if(arrivalMapApproachCache.feed!==feed||arrivalMapApproachCache.shapes!==shapes)arrivalMapApproachCache={feed,shapes,rows:new Map()};
- const key=[target.code,target.stop,target.dir,target.groupKey].join('|');
+ if(arrivalMapApproachCache.feed!==feed||arrivalMapApproachCache.shapes!==shapes||arrivalMapApproachCache.stops!==stops)arrivalMapApproachCache={feed,shapes,stops,rows:new Map()};
+ const key=arrivalTargetKey(target);
  if(!arrivalMapApproachCache.rows.has(key)){
-  const v=feed.vehicles.filter(v=>v.line===target.code&&validVehicle(v,now)&&gpsVehicleOnRoute(v,shapes?.[target.code]));
-  arrivalMapApproachCache.rows.set(key,predict(target.code,target.stop,target.dir,v,now,target.groupKey,true));
+  const v=feed.vehicles.filter(v=>v.line===target.code&&validVehicle(v,now)&&gpsVehicleOnRoute(v,shapes?.[target.code]))
+    .map(bus=>({...bus,previous:mapCameraPrior(bus),cameraDir:cameraConfirmedDirection(bus,target.code)}));
+  const found=new Map();
+  for(const option of target.options){
+   const candidates=v.filter(bus=>!bus.cameraDir||cameraDirectionName(option.dir)===bus.cameraDir);
+   for(const row of predict(target.code,target.stop,option.dir,candidates,now,option.groupKey,true)){
+    const old=found.get(row.id);
+    // Circular variants can repeat the same platform. Use the nearest actual
+    // incoming passage, not the next complete circuit.
+    if(!old||row.remaining<old.remaining||row.remaining===old.remaining&&row.score<old.score)found.set(row.id,row);
+   }
+  }
+  arrivalMapApproachCache.rows.set(key,[...found.values()]);
  }
- return arrivalMapApproachCache.rows.get(key).filter(r=>r.dir===target.dir&&Number.isFinite(r.eta)&&r.eta>now+5000&&Number.isFinite(r.ts)&&now-r.ts<=MAX_AGE&&r.ts<=now+10000);
+ return arrivalMapApproachCache.rows.get(key).filter(r=>Number.isFinite(r.remaining)&&r.remaining>=0&&Number.isFinite(r.ts)&&now-r.ts<=MAX_AGE&&r.ts<=now+10000);
 }
 function focusArrivalCamera(xy,zoom,text){
  if(!Array.isArray(xy)||xy.length!==2||!xy.every(Number.isFinite))return false;
@@ -4511,7 +4522,7 @@ function attemptArrivalMapFocus(){
  // While there is no confirmed approaching vehicle, leave the camera alone.
  // The stop and route remain visible and can still be selected manually.
  if(cur.l.METRO||cur.day!==todayDay(cur.l.COD)){arrivalMapFocus=null;updateArrivalMapStatus('');return}
- updateArrivalMapStatus(target?.dir?'Aguardando ônibus neste sentido':'Aguardando localização/sentido');
+ updateArrivalMapStatus(target?.options.length?'Aguardando ônibus neste sentido':'Aguardando localização/sentido');
 }
 function queueArrivalMapFocus(){
  if(!arrivalMapFocus||arrivalFocusQueued)return;
