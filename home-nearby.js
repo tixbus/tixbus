@@ -1,3 +1,42 @@
+/* URBS fares effective 01/01/2027 (Municipal Decree 2.158/2026).
+   Debit/credit and Sunday/holiday amounts confirmed on the URBS fare notice.
+   Install after the inline app functions; metropolitan fares stay independent. */
+(()=>{
+ 'use strict';
+ if(typeof fareMini!=='function'||typeof routeFareQuote!=='function')return;
+ const cents=Object.freeze({regular:590,discount:295,bankRegular:603,bankDiscount:302});
+ const money=v=>'R$ '+(v/100).toFixed(2).replace('.',',');
+ const tourist=l=>!!l&&!l.METRO&&(l.NOME_COR==='TURISMO'||['JARDINEIRA','TURISMO'].includes(l.CATEGORIA_SERVICO));
+ const originalMini=fareMini;
+ fareMini=function(l,cash,detail=false){
+  if(l?.METRO)return originalMini.call(this,l,cash,detail);
+  if(tourist(l))return '<div class="fare-mini"><div class="fare-row"><span>Tarifa Linha Turismo</span><span>'+money(5000)+' · 24h</span></div><div class="fare-row"><span>Dinheiro, crédito ou débito</span>'+fareCashIcon('Dinheiro aceito')+fareBrands()+'</div></div>';
+  // Retain the original presentation and boarding restrictions.
+  const values={'R$ 6,00':money(cents.regular),'R$ 3,00':money(cents.discount),'R$ 6,13':money(cents.bankRegular),'R$ 3,07':money(cents.bankDiscount)};
+  return originalMini.call(this,l,cash,detail).replace(/R\$ (?:6,00|3,00|6,13|3,07)/g,v=>values[v]);
+ };
+ const originalQuote=routeFareQuote;
+ routeFareQuote=function(legs){
+  const quote=originalQuote.call(this,legs);
+  for(const [method,q] of Object.entries(quote)){
+   q.charges.forEach((charge,i)=>{
+    const g=legs[i];if(!g||g.p.metro||charge.kind!=='paid')return;
+    const l=byCod[g.p.c];
+    if(tourist(l)){charge.value=5000;return;}
+    if(charge.value===null)return; // Keep unavailable payment methods unknown.
+    const d=serviceDay('',Math.floor(g.depart/1440)),discount=d.regular==='3'||d.holiday;
+    charge.value=method==='bank'?(discount?cents.bankDiscount:cents.bankRegular):(discount?cents.discount:cents.regular);
+   });
+   // Physical/temporal integrations remain zero, AMEP and free lines untouched.
+   q.cents=q.charges.some(c=>c.value===null)?null:q.charges.reduce((sum,c)=>sum+c.value,0);
+  }
+  return quote;
+ };
+ // The document may have rendered its initial catalogue before this external JS.
+ // Refresh once if populated; subsequent renders already use the new amounts.
+ if(typeof renderList==='function'&&typeof lines!=='undefined'&&Array.isArray(lines)&&document.getElementById('list')?.querySelector('.card'))renderList();
+})();
+
 /* Home: nearby boarding lines, using only the on-device stop catalogue and GPS. */
 (()=>{
  'use strict';
