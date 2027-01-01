@@ -175,3 +175,25 @@
 
 // Passenger layout and location monitoring are kept separate from the daily data loader.
 (()=>{const script=document.createElement('script');script.src='./passenger-ui.js?v=6';script.async=false;document.head.append(script)})();
+
+// Load the experimental visual layer only when the existing GPS camera has
+// actually selected an approaching bus. No new requests on the home screen.
+(()=>{
+ const view=document.getElementById('vMap'),sheet=document.getElementById('sheet'),status=document.getElementById('fbArrivalMapStatus'),follow=document.getElementById('fbFollowBus');
+ if(!view||!sheet||!status||!follow)return;
+ let loading=false,lastAttempt=0;
+ const ready=()=>!document.hidden&&view.classList.contains('on')&&sheet.classList.contains('on')&&!sheet.classList.contains('big')&&follow.getAttribute('aria-pressed')==='true'&&!status.hidden&&/^Acompanhando próximo ônibus/i.test(status.textContent||'');
+ const load=()=>{
+  if(loading||Date.now()-lastAttempt<30000||!ready())return;
+  loading=true;lastAttempt=Date.now();
+  const script=document.createElement('script');
+  script.src='./tixbus-live-map3d.js?v=20270101-1';script.async=true;
+  script.onload=()=>{observer.disconnect();document.removeEventListener('visibilitychange',load)};
+  script.onerror=()=>{loading=false;script.remove()};
+  document.head.append(script);
+ };
+ const observer=new MutationObserver(load);
+ for(const e of [view,sheet,status,follow])observer.observe(e,{attributes:true,attributeFilter:['class','hidden','aria-pressed'],childList:e===status,characterData:e===status,subtree:e===status});
+ document.addEventListener('visibilitychange',load);
+ load();
+})();
