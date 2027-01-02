@@ -8,7 +8,7 @@
  #homeNearby[hidden]{display:none!important}#homeNearby{margin:16px 0 20px}
  .home-near-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
  .home-near-head h2{margin:0;font-size:17px}.home-near-head button{font:inherit;font-size:12px;border:0;background:none;color:var(--ac);padding:7px;white-space:nowrap}
- .home-near-list{display:grid;gap:7px}.home-near-line{width:100%;min-width:0;text-align:left;border:1px solid var(--bd);background:var(--card);color:var(--fg);display:flex;align-items:center;gap:11px;border-radius:14px;padding:11px 12px;font:inherit}
+ .home-near-list{display:grid;gap:7px}.home-near-card{display:flex;align-items:center;min-width:0;border:1px solid var(--bd);background:var(--card);border-radius:14px;padding-right:6px}.home-near-line{flex:1;min-width:0;text-align:left;border:0;background:transparent;color:var(--fg);display:flex;align-items:center;gap:9px;border-radius:14px;padding:11px 5px 11px 12px;font:inherit}.home-near-card>.star{flex:none}
  .home-near-line .code{flex:0 0 auto;min-width:47px;font-size:15px;padding:7px 6px;text-align:center;border-radius:8px}
  .home-near-line .near-name{min-width:0;flex:1}.home-near-line .near-name b{display:block;font-size:14px;overflow-wrap:anywhere;line-height:1.25}.home-near-line small{display:block;color:var(--mut);margin-top:3px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .home-near-line .near-distance{color:var(--ac);font-size:12px;font-weight:700;white-space:nowrap}.home-near-empty{margin:0;color:var(--mut);font-size:13px}
@@ -57,7 +57,7 @@
  function cards(result){
   return result.length?'<div class="home-near-list">'+result.map(x=>{
    const l=x.line,code=esc(l.AMEP_CODE||l.COD),action=x.trip?'amepNearOpen':'line',value=x.trip?[x.code,x.trip,x.id].join('|'):x.code;
-   return '<button type="button" class="home-near-line" data-a="'+action+'" data-v="'+esc(value)+'" data-s="'+esc(x.id)+'"><span class="code" style="background:'+lc(l)+';color:'+fg(l)+'">'+code+'</span><span class="near-name"><b>'+esc(l.NOME)+'</b><small>'+esc(displayStopName(x.name))+'</small></span><span class="near-distance">'+esc(fD(x.d))+'</span></button>';
+   return '<div class="home-near-card"><button type="button" class="home-near-line" data-a="'+action+'" data-v="'+esc(value)+'" data-s="'+esc(x.id)+'"><span class="code" style="background:'+lc(l)+';color:'+fg(l)+'">'+code+'</span><span class="near-name"><b>'+esc(l.NOME)+'</b><small>'+esc(displayStopName(x.name))+'</small></span><span class="near-distance">'+esc(fD(x.d))+'</span></button>'+favoriteButton(x.code,true)+'</div>';
   }).join('')+'</div>':'<p class="home-near-empty">Nenhuma linha em paradas a até 800 m.</p>';
  }
  function paint(){
@@ -238,11 +238,11 @@
  }
  function urbanCard({s}){
   const codes=[...(s.lines||[])].filter(code=>byCod[code]).slice(0,8);
-  return `<div class="card tix-point-result"><div class="tix-point-top"><span class="tix-point-icon">${icon('pin')}</span><div class="i"><b>${esc(displayStopName(s.name))}</b><small>Ponto ${esc(String(s.id))} · URBS</small></div><button type="button" class="chip" data-a="see" data-v="${esc(String(s.id))}">Mapa</button></div>${codes.length?`<div class="chips tix-point-lines">${codes.map(code=>`<button type="button" class="chip" data-a="line" data-v="${esc(code)}" data-s="${esc(String(s.id))}"><b style="color:${lc(byCod[code])}">${esc(byCod[code].AMEP_CODE||code)}</b> ${esc(byCod[code].NOME)}</button>`).join('')}</div>`:''}</div>`;
+  return `<div class="card tix-point-result"><div class="tix-point-top"><span class="tix-point-icon">${icon('pin')}</span><div class="i"><b>${esc(displayStopName(s.name))}</b><small>Ponto ${esc(String(s.id))} · URBS</small></div><button type="button" class="chip" data-a="see" data-v="${esc(String(s.id))}">Mapa</button></div>${codes.length?`<div class="chips tix-point-lines">${codes.map(code=>favoriteChip(code,`<button type="button" class="chip" data-a="line" data-v="${esc(code)}" data-s="${esc(String(s.id))}"><b style="color:${lc(byCod[code])}">${esc(byCod[code].AMEP_CODE||code)}</b> ${esc(byCod[code].NOME)}</button>`)).join('')}</div>`:''}</div>`;
  }
  function metroCard({s}){
   const links=[...s.links.values()].filter(([code,,trip,id])=>byCod[code]&&trip&&id).slice(0,8);
-  return `<div class="card tix-point-result"><div class="tix-point-top"><span class="tix-point-icon">${icon('pin')}</span><div class="i"><b>${esc(s.n)}</b><small>Ponto · AMEP</small></div>${links.length?`<button type="button" class="chip" data-a="amepNearMap" data-v="${esc([links[0][0],links[0][2],links[0][3]].join('|'))}">Mapa</button>`:''}</div>${links.length?`<div class="chips tix-point-lines">${links.map(([c,,trip,id])=>`<button type="button" class="chip" data-a="amepNearOpen" data-v="${esc([c,trip,id].join('|'))}"><b style="color:${lc(byCod[c])}">${esc(byCod[c].AMEP_CODE||c)}</b> ${esc(byCod[c].NOME)}</button>`).join('')}</div>`:''}</div>`;
+  return `<div class="card tix-point-result"><div class="tix-point-top"><span class="tix-point-icon">${icon('pin')}</span><div class="i"><b>${esc(s.n)}</b><small>Ponto · AMEP</small></div>${links.length?`<button type="button" class="chip" data-a="amepNearMap" data-v="${esc([links[0][0],links[0][2],links[0][3]].join('|'))}">Mapa</button>`:''}</div>${links.length?`<div class="chips tix-point-lines">${links.map(([c,,trip,id])=>favoriteChip(c,`<button type="button" class="chip" data-a="amepNearOpen" data-v="${esc([c,trip,id].join('|'))}"><b style="color:${lc(byCod[c])}">${esc(byCod[c].AMEP_CODE||c)}</b> ${esc(byCod[c].NOME)}</button>`)).join('')}</div>`:''}</div>`;
  }
  function addLocations(query){
   if(!home.classList.contains('on')||line.value.trim()!==query||!Array.isArray(lines))return;
