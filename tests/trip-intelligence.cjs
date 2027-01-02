@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const src=fs.readFileSync(path.join(__dirname,'../trip-intelligence.js'),'utf8');
+const src=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const engine=src.slice(src.indexOf('const TixTripEngine='),src.indexOf('let tixTripNoticeReg'));
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const routeProject=(a,u,v)=>{const dx=v[0]-u[0],dy=v[1]-u[1],t=Math.max(0,Math.min(1,((a[0]-u[0])*dx+(a[1]-u[1])*dy)/(dx*dx+dy*dy||1)));const q=[u[0]+dx*t,u[1]+dy*t];return {q,t,e:dist(a,q)}};

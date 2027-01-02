@@ -57,7 +57,7 @@
  function cards(result){
   return result.length?'<div class="home-near-list">'+result.map(x=>{
    const l=x.line,code=esc(l.AMEP_CODE||l.COD),action=x.trip?'amepNearOpen':'line',value=x.trip?[x.code,x.trip,x.id].join('|'):x.code;
-   return '<div class="home-near-card"><button type="button" class="home-near-line" data-a="'+action+'" data-v="'+esc(value)+'" data-s="'+esc(x.id)+'"><span class="code" style="background:'+lc(l)+';color:'+fg(l)+'">'+code+'</span><span class="near-name"><b>'+esc(l.NOME)+'</b><small>'+esc(displayStopName(x.name))+'</small></span><span class="near-distance">'+esc(fD(x.d))+'</span></button>'+favoriteButton(x.code,true)+'</div>';
+   return '<div class="home-near-card"><button type="button" class="home-near-line" data-a="'+action+'" data-v="'+esc(value)+'" data-s="'+esc(x.id)+'"><span class="code" style="background:'+lc(l)+';color:'+fg(l)+'">'+code+'</span><span class="near-name"><b>'+esc(l.NOME)+'</b><small>'+esc(displayStopName(x.name))+'</small></span><span class="near-distance">'+esc(fD(x.d))+'</span></button></div>';
   }).join('')+'</div>':'<p class="home-near-empty">Nenhuma linha em paradas a até 800 m.</p>';
  }
  function paint(){
