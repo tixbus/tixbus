@@ -1971,7 +1971,47 @@ function tixTrack(pts,col,name){
  const road=L.polyline(pts,{color:col,weight:tixTrackWidth(map.getZoom()),opacity:.95,lineCap:'round',lineJoin:'round',className:'tix-route'}).bindTooltip(name);
  road.tixTrack=true;road.addTo(paths);
 }
+// A named clockwise or counterclockwise circuit can show route direction
+// at the selected stop even when no vehicle is reporting. Never add a fake bus.
+function tixCircuitSigns(){
+ if(tixCircuitGroup)markers.removeLayer(tixCircuitGroup);
+ tixCircuitGroup=null;
+ if(!lineMapActive()||map.getZoom()<16||cur.l.METRO||!mk[cur.stop])return;
+ const name=String(cur.l.NOME).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+ if(!/\(\s*(?:ANTI[- ]?)?HORARIO\s*\)/.test(name))return;
+ if(!tixPathTools)return;
+ const {busPath,busPathCandidates,busPathPoint}=tixPathTools;
+ const target=mk[cur.stop].getLatLng(),z=map.getZoom();
+ let best;
+ for(const [id,shape] of Object.entries(shapes[cur.l.COD]||{})){
+  if(cur.shape&&id!==cur.shape||shape.length<4||map.distance(shape[0],shape.at(-1))>120)continue;
+  const path=busPath(shape),p=busPathCandidates([target.lat,target.lng],path,65)[0];
+  if(!p||best&&p.off>=best.off)continue;
+  let area=0;
+  for(let i=0;i<shape.length;i++){
+   const a=shape[i],b=shape[(i+1)%shape.length];area+=a[1]*b[0]-b[1]*a[0];
+  }
+  if(Math.abs(area)<.00001)continue;
+  best={...p,path,sign:(area<0)!==name.includes('ANTI')?1:-1};
+ }
+ if(!best)return;
+ const gap=76*156543.03392*Math.cos(target.lat*Math.PI/180)/2**z;
+ const group=tixCircuitGroup=L.layerGroup().addTo(markers);
+ for(let j=-14;j<=14;j++){
+  if(!j)continue;
+  const at=best.pos+j*gap;if(at<=0||at>=best.path.length)continue;
+  tixPlaceArrow(group,busPathPoint(best.path,at,best.sign),z);
+ }
+}
+let tixCircuitGroup=null,tixPathTools=null;
+function tixPlaceArrow(group,{heading,xy},z){
+ const size=z>=18?12:z===17?9:7;
+ const icon=L.divIcon({className:'tix-chevron',iconSize:[size,size],iconAnchor:[size/2,size/2],
+   html:'<svg viewBox="0 0 12 12" style="display:block;transform:rotate('+heading+'deg)"><path d="M1 11V6L6 1L11 6V11L6 6Z" fill="white"/></svg>'});
+ L.marker(xy,{icon,pane:'overlayPane',keyboard:false,interactive:false,zIndexOffset:10000}).addTo(group);
+}
 function tixMapLabels(){
+ tixCircuitSigns();
  if(!lineMapActive())return;
  const z=map.getZoom();
  paths.eachLayer(p=>{if(p.tixTrack&&p.options.weight!==tixTrackWidth(z))p.setStyle({weight:tixTrackWidth(z)})});
@@ -2003,7 +2043,7 @@ function fbAreaClear(){fbAreaLayer?.clearLayers();$('fbAreaStatus').textContent=
 function fbAreaSync(){const visible=fbAreaAllowed();$('fbAreaControls').hidden=!visible;if(!visible)fbAreaClear();syncLineMapControl();}
 function fbAreaFind(){if(!fbAreaAllowed())return;const center=map.getCenter(),radius=Number($('fbAreaRadius').value);if(![100,250,500].includes(radius))return;fbAreaClear();chkMad();const xy=[center.lat,center.lng],hits=allStops.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lng)).map(s=>({s,d:dist(xy,[s.lat,s.lng])})).filter(x=>x.d<=radius).sort((a,b)=>a.d-b.d);L.circle(xy,{radius,color:'#0d9488',weight:2,fillOpacity:.07,interactive:false}).addTo(fbAreaLayer);for(const {s,d} of hits){stopMarker([s.id,s.name,s.lat,s.lng,'','',s.type],{size:42}).addTo(fbAreaLayer).bindPopup(()=>popHtml(s.id,s.name,Math.round(d)+' m do centro',false,''));}const linesFound=new Set(hits.flatMap(x=>[...x.s.lines]));$('fbAreaStatus').textContent=hits.length?`${hits.length} paradas · ${linesFound.size} linhas · raio de ${radius} m. Toque em uma parada.`:`Nenhuma parada neste raio de ${radius} m. Amplie ou mova o mapa.`;$('fbAreaClear').hidden=false;}
 function setupFbArea(){fbAreaLayer=L.layerGroup().addTo(map);$('fbAreaSearch').onclick=fbAreaFind;$('fbAreaRadius').onchange=()=>{if(!$('fbAreaClear').hidden)fbAreaFind()};$('fbAreaClear').onclick=fbAreaClear;const obs=new MutationObserver(fbAreaSync);for(const id of ['vMap','sheet','rtBack','app'])obs.observe($(id),{attributes:true,attributeFilter:['class']});fbAreaSync();}
-function openLine(c,stop){const l=byCod[c];if(!l)return;mapSection='Lines';cur={l,auto:!stop&&!l.METRO,gpsState:!stop&&!l.METRO?'loading':'manual',day:todayDay(c),dayAuto:true,stop:l.METRO?'':stop||defStop(c),shape:'',dir:'',tab:'h'};if(l.METRO)amepInit(l,stop);go('Map');$('sheet').className='on';$('sheet').style.removeProperty('height');sheetHead();draw(!stop);body();if(l.METRO&&!stop&&cur.amepAuto)amepLocate();else if(cur.auto)autoLoc();if(stop&&!focusLineStop(stop,16,true))fitLineMap()}
+function openLine(c,stop){const l=byCod[c];if(!l)return;mapSection='Lines';cur={l,auto:!stop&&!l.METRO,gpsState:!stop&&!l.METRO?'loading':'manual',day:todayDay(c),dayAuto:true,stop:l.METRO?'':stop||defStop(c),shape:'',dir:'',tab:'h'};if(l.METRO)amepInit(l,stop);go('Map');$('sheet').className='on';$('sheet').style.removeProperty('height');sheetHead();draw(!stop);body();if(l.METRO&&!stop&&cur.amepAuto)amepLocate();else if(cur.auto)autoLoc();if(stop&&!focusLineStop(stop,18,false))fitLineMap()}
 function sheetLineColors(l){const e=$('sheet'),color=lc(l),rgb=color.slice(1).match(/.{2}/g).map(v=>parseInt(v,16));const lum=a=>a.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0),ratio=(a,b)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05),hex=a=>'#'+a.map(v=>v.toString(16).padStart(2,'0')).join(''),readable=(background,target)=>{const b=lum(background);for(let i=0;i<=100;i++){const x=rgb.map(v=>Math.round(v+(target-v)*i/100));if(ratio(lum(x),b)>=4.5)return hex(x)}return target===0?'#000000':'#ffffff'};e.style.setProperty('--line-color',color);e.style.setProperty('--line-ink',lum(rgb)>.179?'#000000':'#ffffff');e.style.setProperty('--line-readable-light',readable([255,255,255],0));e.style.setProperty('--line-readable-dark',readable([22,32,51],255))}
 function sheetHead(){const l=cur.l;sheetLineColors(l);$('sheet').innerHTML=`<button type="button" class="grip" data-a="big" aria-controls="sb" aria-expanded="${$('sheet').classList.contains('big')}" aria-label="${$('sheet').classList.contains('big')?'Recolher painel e mostrar mapa':'Expandir painel e ocultar mapa'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg><span>${$('sheet').classList.contains('big')?'Mostrar mapa':'Expandir painel'}</span></button><div class="sh"><span class="code" style="background:${lc(l)};color:${fg(l)}">${esc(l.AMEP_CODE||l.COD)}</span><div class="i"><div class="n">${esc(l.NOME)}</div><div class="m">${labels[ck(l)]||''}${l.SHARED_AMEP?' · URBS/AMEP':l.METRO?' · AMEP':''}${ck(l)==='MADRUGUEIRO'?' · a partir da meia-noite':''}${l.SOMENTE_CARTAO==='S'?' · só cartão':''}</div></div><button class="star ${fav.has(canonicalLineCode(l.COD))?'on':''}" data-a="fav" data-v="${l.COD}">${fav.has(canonicalLineCode(l.COD))?'★':'☆'}</button><button class="star" data-a="share" aria-label="Compartilhar horários" title="Compartilhar horários">${uiIcon('share')}</button><button class="star" data-a="close">✕</button></div>${fareMini(l,false,true)}<div class="tabs" style=""><button data-a="tab" data-v="h" class="${cur.tab==='h'?'on':''}">🕒 Horários</button><button data-a="tab" data-v="r" class="${cur.tab==='r'?'on':''}">🛣️ Percurso</button></div><div id="sb"></div>`}
 function body(){const sb=$('sb');if(!sb)return;if(cur.l.METRO){sb.innerHTML=metroTab(cur.l);if(cur.tab==='r'&&sb.querySelector('.fb-diagram-near'))requestAnimationFrame(()=>{if(cur?.l.METRO&&cur.tab==='r')centerDiagram(false)});return}sb.innerHTML=cur.tab==='r'?routeTab():cur.tab==='h'?sched():cur.tab==='p'?stopTab():shapeTab();updateLiveLabel();if(cur.tab==='r'&&sb.querySelector('.fb-diagram-near'))requestAnimationFrame(()=>{if(cur?.tab==='r')centerDiagram(false)});const n=sb.querySelector('.nx');sb.scrollTop=sb.querySelector('.arrival')?0:n?n.offsetTop-sb.offsetTop-170:0}
@@ -3871,6 +3911,7 @@ function liveBusRouteHeading(v,reference,line,selectedShape){
 // cache updates. Extend only the bounded visual horizon, never feed/ETA age.
 const BUS_ESTIMATE_MS=220000,BUS_ESTIMATE_MAX_METERS=1800,BUS_STOP_RADIUS=20;
 const busPathCache=new WeakMap();
+tixPathTools={busPath,busPathCandidates,busPathPoint};
 function busPath(shape){
  if(busPathCache.has(shape))return busPathCache.get(shape);
  const cum=[0];for(let i=1;i<shape.length;i++)cum.push(cum[i-1]+gpsFixDistance(shape[i-1],shape[i]));
@@ -4487,11 +4528,9 @@ function tixDrawArrows(rec){
  const reach=Math.min(32,Math.ceil(Math.max(map.getSize().x,map.getSize().y)/78)+5);
  for(let j=cell*4-reach;j<=cell*4+reach;j++){
   const at=j*gap;if(at<2||at>plan.path.length-2)continue;
-  const {heading,xy}=busPathPoint(plan.path,at,plan.sign);
-  const size=z>=18?12:z===17?9:7;
-  const icon=L.divIcon({className:'tix-chevron',iconSize:[size,size],iconAnchor:[size/2,size/2],
-    html:'<svg viewBox="0 0 12 12" style="display:block;transform:rotate('+heading+'deg)"><path d="M1 11V6L6 1L11 6V11L6 6Z" fill="white"/></svg>'});
-  L.marker(xy,{icon,pane:'overlayPane',keyboard:false,interactive:false,zIndexOffset:10000}).addTo(group);
+  const point=busPathPoint(plan.path,at,plan.sign);
+  if(tixCircuitGroup&&mk[cur.stop]&&map.distance(point.xy,mk[cur.stop].getLatLng())<gap*13)continue;
+  tixPlaceArrow(group,point,z);
  }
 }
 const ARRIVAL_MAP_ZOOM=18;
