@@ -2,7 +2,9 @@
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('notificationclick',event=>{
- const d=event.notification.data||{};event.notification.close();
+ const d=event.notification.data||{};
+ if(d.type==='TIXBUS_TRIP_PROGRESS'){event.waitUntil((async()=>{const clientsList=await self.clients.matchAll({type:'window',includeUncontrolled:true});const target=clientsList.find(c=>c.url.startsWith(self.registration.scope));if(target){await target.focus()}else{event.notification.close();await self.clients.openWindow(self.registration.scope)}})());return}
+ event.notification.close();
  if(!/^[A-Z0-9]{3}$/.test(String(d.code||''))||!/^\d{1,12}$/.test(String(d.stopId||'')))return;
  event.waitUntil((async()=>{
   const clientsList=await self.clients.matchAll({type:'window',includeUncontrolled:true});

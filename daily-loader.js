@@ -110,7 +110,7 @@
    const list=document.getElementById('list'),counter=document.getElementById('lineCount');
    if(!list||!counter||!Array.isArray(data?.[0])||!data[0].length||typeof lineAlpha!=='function')return false;
    if(new URLSearchParams(location.search).has('linha'))return false;
-   const catalog=unifySharedLines(data[0].map(l=>({...l}))).sort(lineAlpha);
+   const catalog=unifySharedLines(data[0].map(l=>({...l}))).sort(window.TixBusLinePopularityCompare||lineAlpha);
    const preview=document.createElement('section');preview.id='tixEarlyCatalogue';
    const count=document.createElement('div');count.className='m';count.setAttribute('aria-live','polite');
    const cards=document.createElement('div');
