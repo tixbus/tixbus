@@ -1975,19 +1975,19 @@ function tixStreetMap(){
    img.alt='';img.crossOrigin='anonymous';
    img.onload=()=>{
     let out=img;
-    // High-DPI street tiles are kept at their native resolution.
+    if(coords.z>=16&&img.crossOrigin)try{out=tixRelief(img,coords)}catch{}
     out.style.cssText='display:block;width:100%;height:100%;max-width:none';
     tile.append(out);done(null,tile);
    };
    img.onerror=()=>{
-    if(!img.dataset.osm){img.dataset.osm='1';img.removeAttribute('crossorigin');img.src='https://tile.openstreetmap.org/'+coords.z+'/'+coords.x+'/'+coords.y+'.png';return}
+    if(img.crossOrigin){img.removeAttribute('crossorigin');img.src=img.src;return}
     done(Error('Mapa indisponível'),tile);
    };
-   img.src='https://basemaps.cartocdn.com/rastertiles/voyager/'+coords.z+'/'+coords.x+'/'+coords.y+'@2x.png';
+   img.src='https://tile.openstreetmap.org/'+coords.z+'/'+coords.x+'/'+coords.y+'.png';
    return tile;
   }
  });
- return new Tiles({maxZoom:19,keepBuffer:1,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://carto.com/attributions">CARTO</a>'});
+ return new Tiles({maxZoom:19,keepBuffer:1,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
 }
 function tixTrackWidth(z){return z>=18?11:z>=17?9:z>=16?7:z>=15?5:3.5}
 function tixTrack(pts,col,name){
@@ -2062,7 +2062,17 @@ function tixLocateDot(){
 
 /* Cartography for the close line view. The existing Leaflet map remains the
    authoritative interaction, GPS, route and stop coordinate space. */
-let tixVector=null,tixVectorLoading=false,tixVectorFailed=false,tixVectorFrame=0;
+let tixVector=null,tixVectorLoading=false,tixVectorFailed=false,tixVectorFrame=0,tixGlLoading=null;
+function tixVectorLoad(){
+ if(window.maplibregl)return Promise.resolve(window.maplibregl);
+ if(tixGlLoading)return tixGlLoading;
+ tixGlLoading=new Promise((resolve,reject)=>{
+  const css=document.createElement('link');css.rel='stylesheet';css.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css';document.head.append(css);
+  const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js';
+  script.onload=()=>window.maplibregl?resolve(window.maplibregl):reject(Error('MapLibre indisponível'));
+  script.onerror=()=>{script.remove();reject(Error('MapLibre indisponível'))};document.head.append(script);
+ });return tixGlLoading;
+}
 function tixVectorStyle(m){
  const layers=m.getStyle()?.layers||[];
  const set=(l,p,v)=>{try{m.setPaintProperty(l.id,p,v)}catch{}};
@@ -2098,7 +2108,7 @@ function tixVectorSync(){
  if(!tixVector){
   if(tixVectorLoading)return;
   tixVectorLoading=true;
-  ndLoad().then(gl=>{
+  tixVectorLoad().then(gl=>{
    if(!oblique||!lineMapActive())return;
    const el=document.createElement('div');el.className='tix-vector-map';el.style.visibility='hidden';el.setAttribute('aria-hidden','true');oblique.wrap.prepend(el);
    try{
