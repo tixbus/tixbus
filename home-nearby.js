@@ -79,3 +79,91 @@
  setInterval(()=>{if(active())sync()},45000);
  sync();
 })();
+
+/* TixBus flexible header — presentation only; preserves the existing inputs,
+   navigation, account actions, route rendering and theme preferences. */
+(()=>{
+ 'use strict';
+ const app=document.getElementById('app'),home=document.getElementById('vLines');
+ const header=app?.querySelector(':scope > header'),logo=header?.querySelector('.home-logo');
+ const line=document.getElementById('q'),station=document.getElementById('stationQ');
+ const search=home?.querySelector('.fb-home-search'),account=document.getElementById('fbAccountButton');
+ const donate=header?.querySelector('[data-a="fbDonate"]'),theme=document.getElementById('thb');
+ if(!header||!logo||!line||!station||!search||!account||!donate||!theme||header.classList.contains('tix-compact-head'))return;
+ const paths={menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',saved:'<path d="M6 4h12a1 1 0 0 1 1 1v16l-7-4-7 4V5a1 1 0 0 1 1-1Z"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',bus:'<rect x="5" y="3" width="14" height="16" rx="3"/><path d="M5 12h14M8 3v9m8-9v9M7 19v2m10-2v2M8 16h.01m8 0h.01"/>',route:'<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a4 4 0 0 0 0-8H9a3 3 0 0 1 0-6h4"/>',pin:'<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',theme:'<path d="M20.9 13.4A9 9 0 1 1 10.6 3.1 7 7 0 0 0 20.9 13.4Z"/>',heart:'<path d="M20.8 4.8a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.4a5.5 5.5 0 0 0 0-7.8Z"/>'};
+ const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
+ const button=(className,label,graphic)=>{const b=document.createElement('button');b.type='button';b.className=className;b.setAttribute('aria-label',label);b.title=label;b.innerHTML=icon(graphic);return b};
+ const style=document.createElement('style');style.id='tix-flexible-header-style';style.textContent=`
+ #app>header.tix-compact-head{--tix-head-bg:var(--card);display:grid;grid-template-columns:minmax(76px,1fr) auto minmax(92px,1fr);grid-template-areas:'menu brand actions' 'search search search';gap:0 7px;align-items:center;padding:5px max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));min-width:0;flex:none;background:var(--tix-head-bg);border-bottom:1px solid var(--bd)}
+ [data-palette="black"] #app>header.tix-compact-head{--tix-head-bg:#080808}
+ #app.navDrive>header.tix-compact-head{display:none}
+ #app>header.tix-compact-head:not(.tix-head-home){grid-template-areas:'menu brand actions';padding-bottom:5px}
+ #app>header.tix-compact-head>h1{grid-area:brand;justify-self:center;display:grid;place-items:center;margin:0;flex:none;min-width:0}
+ #app>header.tix-compact-head .home-logo{display:grid;place-items:center;width:62px;height:62px;max-width:none;padding:0;border-radius:15px}
+ #app>header.tix-compact-head .tix-brand-tile{display:block;width:55px;height:55px;border-radius:13px;background:#101114 url('./tixbus-brand-2027.jpg') center center/166.5% 166.5% no-repeat;box-shadow:0 1px 4px #0002}
+ #app>header.tix-compact-head .tix-head-menu{grid-area:menu;justify-self:start}
+ #app>header.tix-compact-head .tix-head-actions{grid-area:actions;justify-self:end;display:flex;align-items:center;justify-content:flex-end;gap:5px;min-width:0}
+ #app>header.tix-compact-head .tix-head-btn{appearance:none;display:grid;place-items:center;width:42px;height:44px;flex:none;border:0;border-radius:12px;background:transparent;color:var(--fg);padding:0;cursor:pointer}
+ #app>header.tix-compact-head .tix-head-btn svg{width:24px;height:24px;display:block}
+ #app>header.tix-compact-head .tix-head-btn:active,#app>header.tix-compact-head #fbAccountButton:active{background:var(--ch)}
+ #app>header.tix-compact-head #fbAccountButton{position:relative;display:grid;place-items:center;width:40px;height:40px;min-height:40px;max-width:none;flex:none;font-size:0;padding:0;margin:0;border:1px solid var(--bd);border-radius:50%;background:var(--ch);color:var(--fg);cursor:pointer}
+ #app>header.tix-compact-head #fbAccountButton::before{content:'';display:block;width:24px;height:24px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='3.3'/%3E%3Cpath d='M5 20v-2a7 7 0 0 1 14 0v2'/%3E%3C/svg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='3.3'/%3E%3Cpath d='M5 20v-2a7 7 0 0 1 14 0v2'/%3E%3C/svg%3E") center/contain no-repeat}
+ #app>header.tix-compact-head [data-tix-legacy]{display:none!important}
+ #app>header.tix-compact-head .tix-head-search{grid-area:search;display:flex;align-items:center;gap:7px;min-width:0;height:44px;margin:1px 0 0;padding:0 9px 0 12px;background:var(--ch);border:1px solid var(--bd);border-radius:24px;overflow:hidden}
+ #app>header.tix-compact-head:not(.tix-head-home) .tix-head-search{display:none}
+ #app>header.tix-compact-head .tix-head-search>svg{width:20px;height:20px;flex:none;color:var(--mut)}
+ #app>header.tix-compact-head .tix-head-search input.s{display:block;flex:1;width:0;min-width:0;height:42px;color:var(--fg);padding:0 2px;margin:0;background:none;border:0;border-radius:0;outline:0;font-size:16px;box-shadow:none}
+ #app>header.tix-compact-head .tix-head-search input.s[hidden]{display:none!important}
+ #app>header.tix-compact-head .tix-head-search input.s::placeholder{color:var(--mut);opacity:1}
+ #app>header.tix-compact-head .tix-head-search:focus-within{border-color:var(--ac);box-shadow:0 0 0 2px color-mix(in srgb,var(--ac) 15%,transparent)}
+ #app>header.tix-compact-head .tix-mode{appearance:none;width:86px;flex:0 0 86px;margin:0;padding:0 17px 0 8px;height:29px;color:var(--fg);background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%238b9099' stroke-linecap='round' stroke-width='1.7'/%3E%3C/svg%3E") right 2px center/14px no-repeat;border:0;border-left:1px solid var(--bd);border-radius:0;font:650 12px system-ui;cursor:pointer}
+ #app>header.tix-compact-head :is(.tix-head-btn,#fbAccountButton,.tix-mode):focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+ #tixHeadMenu{width:min(310px,calc(100vw - 30px));max-height:calc(100dvh - 40px);margin:max(12px,env(safe-area-inset-top)) auto auto max(12px,env(safe-area-inset-left));padding:10px;border:1px solid var(--bd);border-radius:20px;background:var(--card);color:var(--fg);box-shadow:0 14px 50px #0006}
+ #tixHeadMenu::backdrop{background:#0007;backdrop-filter:blur(2px)}
+ #tixHeadMenu .tix-menu-top{display:flex;align-items:center;justify-content:space-between;padding:3px 4px 7px 10px;border-bottom:1px solid var(--bd);margin-bottom:5px}
+ #tixHeadMenu .tix-menu-top strong{font-size:17px;font-weight:700}
+ #tixHeadMenu button{appearance:none;display:flex;align-items:center;gap:13px;width:100%;min-height:48px;padding:9px 12px;border:0;border-radius:12px;background:transparent;color:var(--fg);font:600 14px system-ui;text-align:left;cursor:pointer}
+ #tixHeadMenu button:active,#tixHeadMenu button:hover{background:var(--ch)}
+ #tixHeadMenu button:focus-visible{outline:2px solid var(--ac)}
+ #tixHeadMenu button svg{width:22px;height:22px;flex:none;color:var(--mut)}
+ #tixHeadMenu .tix-menu-top button{width:38px;min-height:38px;padding:8px;justify-content:center}
+ #tixHeadMenu .tix-menu-rule{height:1px;background:var(--bd);margin:5px 0}
+ @media(max-width:360px){#app>header.tix-compact-head{padding-inline:10px;grid-template-columns:minmax(64px,1fr) auto minmax(88px,1fr);gap:0 4px}#app>header.tix-compact-head .tix-head-search{padding-inline:9px 6px;gap:5px}#app>header.tix-compact-head .tix-mode{width:76px;flex-basis:76px;font-size:11px}}
+ @media(min-width:780px){#app>header.tix-compact-head.tix-head-home{grid-template-columns:60px 72px minmax(200px,650px) minmax(102px,1fr);grid-template-areas:'menu brand search actions';column-gap:14px;padding:6px 22px}#app>header.tix-compact-head .tix-head-search{margin:0}#app>header.tix-compact-head:not(.tix-head-home){padding:6px 22px}}
+ `;
+ document.head.append(style);
+ const menuButton=button('tix-head-btn tix-head-menu','Abrir menu','menu');menuButton.setAttribute('aria-haspopup','dialog');menuButton.setAttribute('aria-controls','tixHeadMenu');
+ const saved=button('tix-head-btn','Linhas favoritas','saved');saved.dataset.a='go';saved.dataset.v='Fav';
+ const actions=document.createElement('div');actions.className='tix-head-actions';actions.append(saved,account);
+ const mark=document.createElement('span');mark.className='tix-brand-tile';mark.setAttribute('aria-hidden','true');logo.replaceChildren(mark);
+ donate.dataset.tixLegacy='';theme.dataset.tixLegacy='';
+ const menu=document.createElement('dialog');menu.id='tixHeadMenu';menu.setAttribute('aria-labelledby','tixHeadMenuTitle');
+ menu.innerHTML=`<div class="tix-menu-top"><strong id="tixHeadMenuTitle">Menu</strong><button type="button" data-menu-close aria-label="Fechar menu">${icon('close')}</button></div>`;
+ const addMenu=(label,graphic,callback)=>{const b=document.createElement('button');b.type='button';b.innerHTML=icon(graphic)+'<span>'+label+'</span>';b.addEventListener('click',()=>{menu.close();callback()});menu.append(b)};
+ const go=name=>document.querySelector('#nav button[data-v="'+name+'"]')?.click();
+ addMenu('Linhas','bus',()=>go('Lines'));addMenu('Planejar rota','route',()=>go('Route'));addMenu('Paradas próximas','pin',()=>go('Near'));addMenu('Favoritas','saved',()=>go('Fav'));
+ const divider=document.createElement('div');divider.className='tix-menu-rule';menu.append(divider);
+ addMenu('Aparência','theme',()=>theme.click());addMenu('Apoiar o TixBus','heart',()=>donate.click());
+ menu.querySelector('[data-menu-close]').addEventListener('click',()=>menu.close());
+ menu.addEventListener('click',e=>{if(e.target===menu){const r=menu.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)menu.close()}});
+ menu.addEventListener('close',()=>{menuButton.setAttribute('aria-expanded','false')});
+ menuButton.setAttribute('aria-expanded','false');menuButton.addEventListener('click',()=>{if(!menu.open){menu.showModal();menuButton.setAttribute('aria-expanded','true')}});
+ document.body.append(menu);
+ const searchIcon=document.createElement('span');searchIcon.innerHTML=icon('search');
+ const mode=document.createElement('select');mode.className='tix-mode';mode.setAttribute('aria-label','Tipo de busca');mode.innerHTML='<option value="lines">Linhas</option><option value="stations">Paradas</option>';
+ line.placeholder='Buscar linha ou número';station.placeholder='Buscar terminal ou tubo';
+ function swap(next,transfer=false){
+  const old=mode.value==='stations'?station:line,newInput=next==='stations'?station:line;
+  const previous=old.value;mode.value=next;line.hidden=next==='stations';station.hidden=next!=='stations';
+  if(transfer&&old!==newInput){old.value='';newInput.value=previous;newInput.dispatchEvent(new Event('input',{bubbles:true}));newInput.focus({preventScroll:true})}
+ }
+ let currentMode=station.value.trim()?'stations':'lines';
+ mode.addEventListener('change',()=>{const next=mode.value;mode.value=currentMode;swap(next,true);currentMode=next});
+ function sync(){const next=station.value.trim()?'stations':line.value.trim()?'lines':currentMode;currentMode=next;swap(next);header.classList.toggle('tix-head-home',home.classList.contains('on'))}
+ for(const input of [line,station])input.addEventListener('input',()=>{currentMode=input===station?'stations':'lines';swap(currentMode)});
+ document.getElementById('chips')?.addEventListener('click',()=>{currentMode='lines';swap(currentMode)});
+ search.classList.add('tix-head-search');search.prepend(searchIcon.firstElementChild);search.append(mode);header.append(menuButton,actions,search);header.classList.add('tix-compact-head');sync();
+ new MutationObserver(sync).observe(home,{attributes:true,attributeFilter:['class']});
+ // New visual identity on the web; keep installable PWA/Android assets intact.
+ for(const link of document.querySelectorAll('link[rel="icon"],link[rel="shortcut icon"]')){link.removeAttribute('media');link.type='image/jpeg';link.removeAttribute('sizes');link.href='./tixbus-brand-2027.jpg'}
+})();
