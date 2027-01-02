@@ -787,7 +787,7 @@ select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);bac
 .rt-swap{position:absolute;right:12px;top:50%;margin-top:-18px;width:36px;height:36px;border-radius:50%;border:1px solid var(--bd);background:var(--card);color:var(--ac);font-size:18px}
 .rt-edit{margin-bottom:10px}.rt-edit .chip{margin:0 4px 8px 0}
 .rt-opt{background:var(--card);border-radius:16px;padding:12px;margin:10px 0;box-shadow:0 1px 2px #0001}
-.rt-oh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}.rt-oh b{font-size:22px}.rt-oh span{color:var(--mut);font-size:13px}.rt-oh em{font-style:normal;background:var(--ac);color:#fff;border-radius:99px;padding:2px 9px;font-size:12px}.rt-fare{margin-left:auto;font-weight:600;color:var(--fg)!important}
+.rt-oh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}.rt-oh b{font-size:22px}.rt-oh span{color:var(--mut);font-size:13px}.rt-oh em{font-style:normal;background:var(--ac);color:#fff;border-radius:99px;padding:2px 9px;font-size:12px}.rt-fare{margin-left:auto;font-weight:600;color:var(--fg)!important}.rt-oh.rt-oh-compact{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:6px 12px}.rt-oh-compact>.rt-fare{font-size:18px;white-space:nowrap;justify-self:end;grid-column:2;grid-row:1}.rt-oh-compact>em{grid-column:1/-1;justify-self:start}
 .rt-st{padding:6px 2px;font-size:14px}.rt-st.free{color:var(--ac);font-weight:600}.rt-st.paid{color:#d97706;font-weight:600}
 .rt-leg{border-left:5px solid var(--ac);background:var(--ch);border-radius:0 12px 12px 0;padding:10px 12px;margin:4px 0;display:flex;flex-direction:column;gap:3px;font-size:14px}.rt-lh{display:flex;align-items:center;gap:8px}.rt-lh .code{min-width:46px;padding:4px 6px}.rt-leg .chip{align-self:flex-start;margin-top:6px}
 .rtpin{background:none;border:0;font-size:24px;line-height:26px;text-align:center}
@@ -2779,7 +2779,7 @@ function routeFareQuote(legs){
 const routeMoney=q=>q.cents===null?'Não confirmado':amepFareMoney(q.cents);
 const sn=s=>esc(displayStopName(s[1]));
 function optHtml(r,i){const ni=r.legs.length-1,tag=i===0?'Mais rápida · tempo total':'',lab=ni===0?'Direto':ni+(ni>1?' conexões':' conexão');
- let h=`<div class="rt-opt"><div class="rt-oh"><b>${Math.round(r.tot)} min</b><span>${lab} · ${r.paid} ${r.paid===1?'passagem':'passagens'} · chegada ~${fmt((r.start+Math.ceil(r.tot))%1440)}</span>${tag?`<em>${tag}</em>`:''}<span class="rt-fare">${routeMoney(r.quote.transit)}</span></div>`;
+ let h=`<div class="rt-opt"><div class="rt-oh rt-oh-compact"><b>${Math.round(r.tot)} min</b><span class="rt-fare">${routeMoney(r.quote.transit)}</span>${tag?`<em>${tag}</em>`:''}</div>`;
  h+=`<div class="rt-st">🚶 Caminhe ${fD(r.w1)} (${wmin(r.w1)} min) até <b>${sn(r.legs[0].board)}</b></div>`;
  r.legs.forEach((g,j)=>{const l=byCod[g.p.c],col=lc(l);
   if(j)h+=r.quote.transit.charges[j].kind==='temporal'?'<div class="rt-st free">Integração temporal Metrocard · sem nova tarifa (até 2h30)</div>':g.free?`<div class="rt-st free">🔁 Integração em <b>${sn(r.legs[j-1].alight)}</b> · sem pagar nova passagem</div>`:`<div class="rt-st paid">💲 Troque de ponto${g.gap>25?` (${fD(g.gap)} a pé)`:''} em <b>${sn(g.board)}</b> · nova tarifa prevista</div>`;
