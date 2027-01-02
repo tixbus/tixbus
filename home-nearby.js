@@ -33,50 +33,117 @@
   }
   return [...best.values()].sort((a,b)=>a.d-b.d||String(a.code).localeCompare(String(b.code),'pt-BR',{numeric:true})).slice(0,limit);
  }
- function active(){return !document.hidden&&home.classList.contains('on')&&Array.isArray(lines)&&!$('q').value.trim()&&!$('stationQ').value.trim()&&!cat}
- function fresh(){return !permissionDenied&&Array.isArray(me)&&me.every(Number.isFinite)&&Number.isFinite(meAcc)&&meAcc<=100&&Date.now()-meAt<=120000&&meAt<=Date.now()+10000}
- let lastRender='',lastRequest=0,pending=false,denied=false,asked=false,positionAllowed=false,permissionDenied=false;
+ function visible(){return !document.hidden&&home.classList.contains('on')}
+ function active(){return visible()&&Array.isArray(lines)&&!$('q').value.trim()&&!$('stationQ').value.trim()&&!cat}
+ const GEO_OPTIONS={enableHighAccuracy:true,maximumAge:30000,timeout:12000};
+ const CACHE_KEY='tixbus-home-nearby-v1',MAX_AGE=120000,REFRESH=30000;
+ let lastRender='',lastRequest=0,pending=false,positionAllowed=false,permissionDenied=false,watch=null,watchEpoch=0,permissionEpoch=0,locationError=false;
+ function fresh(){return !permissionDenied&&Array.isArray(me)&&me.length===2&&me.every(Number.isFinite)&&Number.isFinite(meAcc)&&meAcc<=100&&Date.now()-meAt<=MAX_AGE&&meAt<=Date.now()+10000}
+ // Cache only the latest nearby line/stop results, not GPS coordinates, on this device.
+ // Never display cached results after denial, outside their expiry, or without a granted permission.
+ function clearCache(){try{localStorage.removeItem(CACHE_KEY)}catch{}}
+ function readCache(){
+  if(!positionAllowed||permissionDenied)return null;
+  try{
+   const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
+   if(!c||!Array.isArray(c.rows)||!Number.isFinite(c.at)||Date.now()-c.at>MAX_AGE||c.at>Date.now()+10000){clearCache();return null}
+   return c.rows.slice(0,LIMIT).filter(x=>x&&byCod[x.code]&&typeof x.id==='string'&&typeof x.name==='string'&&typeof x.trip==='string'&&Number.isFinite(x.d)&&x.d>=0&&x.d<=RADIUS).map(x=>({...x,line:byCod[x.code]}));
+  }catch{return null}
+ }
+ function saveCache(rows){
+  if(!positionAllowed||permissionDenied||!fresh())return;
+  try{localStorage.setItem(CACHE_KEY,JSON.stringify({at:meAt,rows:rows.map(({code,id,name,d,trip})=>({code,id:String(id),name,d:Math.round(d),trip:String(trip||'')}))}))}catch{}
+ }
+ function cards(result){
+  return result.length?'<div class="home-near-list">'+result.map(x=>{
+   const l=x.line,code=esc(l.AMEP_CODE||l.COD),action=x.trip?'amepNearOpen':'line',value=x.trip?[x.code,x.trip,x.id].join('|'):x.code;
+   return '<button type="button" class="home-near-line" data-a="'+action+'" data-v="'+esc(value)+'" data-s="'+esc(x.id)+'"><span class="code" style="background:'+lc(l)+';color:'+fg(l)+'">'+code+'</span><span class="near-name"><b>'+esc(l.NOME)+'</b><small>'+esc(displayStopName(x.name))+'</small></span><span class="near-distance">'+esc(fD(x.d))+'</span></button>';
+  }).join('')+'</div>':'<p class="home-near-empty">Nenhuma linha em paradas a até 800 m.</p>';
+ }
  function paint(){
   if(!active()){box.hidden=true;return}
-  box.hidden=false;
-  let content='';
+  box.hidden=false;let content='',action='';
   if(fresh()){
    let metro=[];try{metro=amepIndex()}catch{}
-   const result=findHomeLines(allStops,metro,me,byCod,dist);
-   content=result.length?'<div class="home-near-list">'+result.map(x=>{
-    const l=x.line,code=esc(l.AMEP_CODE||l.COD),action=x.trip?'amepNearOpen':'line',value=x.trip?[x.code,x.trip,x.id].join('|'):x.code;
-    return '<button type="button" class="home-near-line" data-a="'+action+'" data-v="'+esc(value)+'" data-s="'+esc(x.id)+'"><span class="code" style="background:'+lc(l)+';color:'+fg(l)+'">'+code+'</span><span class="near-name"><b>'+esc(l.NOME)+'</b><small>'+esc(displayStopName(x.name))+'</small></span><span class="near-distance">'+esc(fD(x.d))+'</span></button>';
-   }).join('')+'</div>':'<p class="home-near-empty">Nenhuma linha em paradas a até 800 m.</p>';
-  }else content='<p class="home-near-empty">'+(pending?'Buscando sua localização…':denied?'Localização indisponível. Permita o GPS para ver linhas próximas.':'Use sua localização para ver as linhas mais próximas.')+'</p>';
-  const html='<div class="home-near-head"><h2>Linhas perto de você</h2>'+(fresh()?'<button type="button" data-a="go" data-v="Near">Ver todas</button>':pending?'':'<button type="button" data-a="homeNearbyLocate">Localizar</button>')+'</div>'+content;
+   const result=findHomeLines(allStops,metro,me,byCod,dist);saveCache(result);content=cards(result);
+   action='<button type="button" data-a="go" data-v="Near">Ver todas</button>';
+  }else{
+   const cached=readCache();
+   if(cached&&cached.length){content='<p class="home-near-empty" role="status" style="margin-bottom:7px">Atualizando localização…</p>'+cards(cached)}
+   else if(!navigator.geolocation){content='<p class="home-near-empty" role="status">Localização indisponível neste dispositivo.</p>'}
+   else if(permissionDenied){content='<p class="home-near-empty" role="status">Permita o acesso à localização para ver linhas próximas.</p>';action='<button type="button" data-a="homeNearbyLocate">Permitir</button>'}
+   else if(locationError&&!pending){content='<p class="home-near-empty" role="status">Tentando atualizar sua localização…</p>';action='<button type="button" data-a="homeNearbyLocate">Tentar agora</button>'}
+   else content='<p class="home-near-empty" role="status">Buscando linhas próximas…</p>';
+  }
+  const html='<div class="home-near-head"><h2>Linhas perto de você</h2>'+action+'</div>'+content;
   if(lastRender!==html){lastRender=html;box.innerHTML=html}
  }
- function locate(manual=false){
-  if(!active()||pending||!navigator.geolocation)return;
-  if(!manual&&(!positionAllowed||Date.now()-lastRequest<45000))return;
-  lastRequest=Date.now();pending=true;denied=false;paint();
-  navigator.geolocation.getCurrentPosition(p=>{
-   pending=false;positionAllowed=true;permissionDenied=false;
-   if(!active())return;
-   const {latitude,longitude,accuracy}=p.coords;
-   if(Number.isFinite(latitude)&&Number.isFinite(longitude)&&Number.isFinite(accuracy)&&accuracy<=100){me=[latitude,longitude];meAcc=accuracy;meAt=p.timestamp||Date.now()}else denied=true;
-   paint();
-  },error=>{pending=false;denied=true;if(error?.code===1){positionAllowed=false;permissionDenied=true}paint()},{enableHighAccuracy:true,maximumAge:30000,timeout:12000});
+ function stopWatch(){
+  watchEpoch++;
+  if(watch!==null){try{navigator.geolocation?.clearWatch(watch)}catch{}watch=null}
  }
- function sync(){
-  if(!active()){box.hidden=true;return}
+ function updatePosition(p){
+  if(permissionDenied)return;
+  positionAllowed=true;locationError=false;
+  const {latitude,longitude,accuracy}=p.coords||{},ts=Number(p.timestamp)||Date.now();
+  const valid=Number.isFinite(latitude)&&Number.isFinite(longitude)&&Math.abs(latitude)<=90&&Math.abs(longitude)<=180&&Number.isFinite(accuracy)&&accuracy<=100&&ts>=Date.now()-MAX_AGE&&ts<=Date.now()+10000;
+  if(valid&&(!Array.isArray(me)||ts>=meAt)){me=[latitude,longitude];meAcc=accuracy;meAt=ts}
+  else if(!valid&&!fresh())locationError=true;
   paint();
-  if(fresh())positionAllowed=true;
-  if(positionAllowed){if(!fresh()||Date.now()-lastRequest>=45000)locate();return}
-  if(asked)return;asked=true;
-  try{navigator.permissions?.query({name:'geolocation'}).then(p=>{positionAllowed=p.state==='granted';denied=p.state==='denied';permissionDenied=denied;if(positionAllowed)locate();else paint();p.onchange=()=>{positionAllowed=p.state==='granted';denied=p.state==='denied';permissionDenied=denied;if(positionAllowed)locate();paint()}}).catch(()=>{})}catch{}
+ }
+ function rejectPosition(err){
+  locationError=true;
+  if(err?.code===1){permissionDenied=true;positionAllowed=false;permissionEpoch++;clearCache();stopWatch()}
+  paint();
+ }
+ function startWatch(){
+  if(!visible()||!positionAllowed||permissionDenied||watch!==null||!navigator.geolocation?.watchPosition)return;
+  const epoch=++watchEpoch;
+  try{watch=navigator.geolocation.watchPosition(p=>{if(epoch===watchEpoch&&visible())updatePosition(p)},e=>{if(epoch===watchEpoch&&visible())rejectPosition(e)},GEO_OPTIONS)}catch{watch=null}
+ }
+ function complete(result,epoch){
+  pending=false;
+  if(epoch!==permissionEpoch){paint();return}
+  if(result?.position){updatePosition(result.position);startWatch()}else rejectPosition(result?.error);
+ }
+ function locate(manual=false){
+  if(!visible()||!navigator.geolocation||pending||(!manual&&permissionDenied))return;
+  if(!manual&&lastRequest&&Date.now()-lastRequest<REFRESH)return;
+  if(manual){permissionDenied=false;locationError=false;permissionEpoch++}
+  lastRequest=Date.now();pending=true;const epoch=permissionEpoch;paint();
+  try{navigator.geolocation.getCurrentPosition(position=>complete({position},epoch),error=>complete({error},epoch),GEO_OPTIONS)}
+  catch(error){complete({error},epoch)}
+ }
+ function sync(force=false){
+  if(!visible()){stopWatch();box.hidden=true;return}
+  paint();
+  if(fresh()&&!permissionDenied)positionAllowed=true;
+  if(positionAllowed)startWatch();
+  if(force===true&&!pending&&!permissionDenied)lastRequest=0;
+  if(!pending&&!permissionDenied&&(!lastRequest||Date.now()-lastRequest>=REFRESH))locate();
  }
  act.homeNearbyLocate=()=>locate(true);
  window.TixBusHomeNearby=sync;
- const observer=new MutationObserver(sync);observer.observe(home,{attributes:true,attributeFilter:['class']});
- document.addEventListener('visibilitychange',sync);
- window.addEventListener('pageshow',sync);
- setInterval(()=>{if(active())sync()},45000);
+ // Reuse the request started in the document head, well before the catalogue is ready.
+ const boot=window.TixBusHomeGeoBoot;
+ if(boot&&typeof boot.then==='function'){pending=true;lastRequest=Date.now();const epoch=permissionEpoch;boot.then(result=>complete(result,epoch),error=>complete({error},epoch))}
+ try{
+  const permission=navigator.permissions?.query({name:'geolocation'});
+  permission?.then(p=>{
+   function changed(){
+    const wasDenied=permissionDenied;
+    if(p.state==='denied'){if(!permissionDenied)permissionEpoch++;permissionDenied=true;positionAllowed=false;clearCache();stopWatch();paint();return}
+    if(p.state==='granted'){permissionDenied=false;positionAllowed=true;if(wasDenied)lastRequest=0;startWatch();paint();if(!pending)locate();return}
+    // A browser in prompt state can request permission automatically on opening.
+    if(wasDenied){permissionDenied=false;positionAllowed=false;lastRequest=0;sync(true)}
+   }
+   changed();p.onchange=changed;
+  }).catch(()=>{});
+ }catch{}
+ const observer=new MutationObserver(()=>sync(true));observer.observe(home,{attributes:true,attributeFilter:['class']});
+ document.addEventListener('visibilitychange',()=>sync(true));
+ window.addEventListener('pageshow',()=>sync(true));
+ setInterval(()=>sync(),REFRESH);
  sync();
 })();
 
@@ -94,13 +161,13 @@
  const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
  const button=(className,label,graphic)=>{const b=document.createElement('button');b.type='button';b.className=className;b.setAttribute('aria-label',label);b.title=label;b.innerHTML=icon(graphic);return b};
  const style=document.createElement('style');style.id='tix-flexible-header-style';style.textContent=`
- #app>header.tix-compact-head{--tix-head-bg:var(--card);display:grid;grid-template-columns:minmax(76px,1fr) auto minmax(92px,1fr);grid-template-areas:'menu brand actions' 'search search search';gap:0 7px;align-items:center;padding:3px max(14px,env(safe-area-inset-right)) 6px max(14px,env(safe-area-inset-left));min-width:0;flex:none;background:var(--tix-head-bg);border-bottom:1px solid var(--bd)}
+ #app>header.tix-compact-head{--tix-head-bg:var(--card);display:grid;grid-template-columns:minmax(76px,1fr) auto minmax(92px,1fr);grid-template-areas:'menu brand actions' 'search search search';gap:5px 7px;align-items:center;padding:8px max(14px,env(safe-area-inset-right)) 7px max(14px,env(safe-area-inset-left));min-width:0;flex:none;background:var(--tix-head-bg);border-bottom:1px solid var(--bd)}
  [data-palette="black"] #app>header.tix-compact-head{--tix-head-bg:#080808}
  #app.navDrive>header.tix-compact-head{display:none}
  #app>header.tix-compact-head:not(.tix-head-home){grid-template-areas:'menu brand actions';padding-bottom:3px}
  #app>header.tix-compact-head>h1{grid-area:brand;justify-self:center;display:grid;place-items:center;margin:0;flex:none;min-width:0}
- #app>header.tix-compact-head .home-logo{display:grid;place-items:center;width:58px;height:52px;max-width:none;padding:0;border-radius:0}
- #app>header.tix-compact-head .tix-brand-tile{display:block;width:54px;height:48px;border-radius:0;background:transparent url('./tixbus-logo-2027.jpg') center/contain no-repeat;box-shadow:none}
+ #app>header.tix-compact-head .home-logo{display:grid;place-items:center;width:68px;height:48px;max-width:none;padding:0;border-radius:0}
+ #app>header.tix-compact-head .tix-brand-tile{display:block;width:64px;height:40px;border-radius:0;background:transparent url('./tixbus-symbol-2027.jpg') center/contain no-repeat;box-shadow:none}
  [data-theme="dark"] #app>header.tix-compact-head .tix-brand-tile{mix-blend-mode:screen}
  [data-theme="light"] #app>header.tix-compact-head .tix-brand-tile{filter:invert(1);mix-blend-mode:multiply}
  #app>header.tix-compact-head .tix-head-menu{grid-area:menu;justify-self:start}
@@ -130,7 +197,7 @@
  #tixHeadMenu button svg{width:22px;height:22px;flex:none;color:var(--mut)}
  #tixHeadMenu .tix-menu-top button{width:38px;min-height:38px;padding:8px;justify-content:center}
  #tixHeadMenu .tix-menu-rule{height:1px;background:var(--bd);margin:5px 0}
- @media(max-width:360px){#app>header.tix-compact-head{padding-inline:10px;grid-template-columns:minmax(64px,1fr) auto minmax(88px,1fr);gap:0 4px}#app>header.tix-compact-head .tix-head-search{padding-inline:9px 6px;gap:5px}}
+ @media(max-width:360px){#app>header.tix-compact-head{padding-inline:10px;grid-template-columns:minmax(64px,1fr) auto minmax(88px,1fr);gap:5px 4px}#app>header.tix-compact-head .tix-head-search{padding-inline:9px 6px;gap:5px}}
  @media(min-width:780px){#app>header.tix-compact-head.tix-head-home{grid-template-columns:60px 72px minmax(200px,650px) minmax(102px,1fr);grid-template-areas:'menu brand search actions';column-gap:14px;padding:4px 22px}#app>header.tix-compact-head .tix-head-search{margin:0}#app>header.tix-compact-head:not(.tix-head-home){padding:4px 22px}}
  `;
  document.head.append(style);

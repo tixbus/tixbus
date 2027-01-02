@@ -122,7 +122,7 @@
     if(station?.value.trim()){count.textContent='Preparando estações e terminais…';cards.replaceChildren();return}
     const filtered=catalog.filter(l=>tokens.every(t=>lineSearchNorm([l.COD,l.AMEP_CODE,l.NOME,l.CIDADE,categoryName(l)].join(' ')).includes(t)));
     count.textContent=(query?'':'Todas as categorias · ')+filtered.length+' linha'+(filtered.length===1?'':'s');
-    cards.innerHTML=filtered.slice(0,query?filtered.length:limit).map(l=>'<div class="card" role="button" tabindex="0" data-early-code="'+esc(l.COD)+'"><span class="code" style="background:'+lc(l)+';color:'+fg(l)+'">'+esc(l.AMEP_CODE||l.COD)+'</span><div class="i"><div class="n">'+esc(l.NOME)+'</div><div class="m">'+esc(categoryName(l))+(l.SHARED_AMEP?' · URBS/AMEP':l.METRO?' · AMEP':'')+'</div></div></div>').join('')+(!query&&filtered.length>limit?'<button class="act fb-load-more" type="button" data-early-more>Mostrar mais linhas · '+limit+' de '+filtered.length+'</button>':'');
+    cards.innerHTML=filtered.slice(0,query?filtered.length:limit).map(l=>'<div class="card" role="button" tabindex="0" data-early-code="'+esc(l.COD)+'"><span class="code" style="background:'+lc(l)+';color:'+fg(l)+'">'+esc(l.AMEP_CODE||l.COD)+'</span><div class="i"><div class="n">'+esc(l.NOME)+'</div><div class="m">'+esc(categoryName(l))+(' • '+(l.SHARED_AMEP?'URBS/AMEP':l.METRO?'AMEP':'URBS'))+'</div></div></div>').join('')+(!query&&filtered.length>limit?'<button class="act fb-load-more" type="button" data-early-more>Mostrar mais linhas · '+limit+' de '+filtered.length+'</button>':'');
    }
    function search(){selected='';limit=80;paint()}
    function choose(e){
