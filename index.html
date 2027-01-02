@@ -1111,6 +1111,18 @@ button.fb-picker-stop{width:100%;display:flex;align-items:center;gap:10px;text-a
 #vMap #fbArrivalMapStatus{top:46px;font-size:10px;pointer-events:none}
 #vMap:has(#sheet.on) .leaflet-control-attribution{font-size:9px}
 #vMap:has(#sheet.on) .leaflet-bottom.leaflet-right{bottom:56%}
+.tix-camera{position:absolute;inset:0;pointer-events:none}
+.tix-camera>.leaflet-map-pane{pointer-events:auto}
+.tix-camera.angled{will-change:transform}
+.tix-camera.angled .tix-bus-body{transform:rotate(var(--turn)) scale(var(--vehicle))}
+.tix-camera.angled .fb-bus3d-badge{transform:translateX(-50%) scale(.73,.97);transform-origin:bottom}
+.tix-camera.angled .tix-tube-img{transform:rotate(var(--turn)) scale(.68)}
+.tix-camera.angled .fb-stop-chap,.tix-camera.angled .fb-stop-terminal{scale:.65;rotate:var(--turn)}
+#map .tix-camera.angled .tix-stop-name{background:transparent;box-shadow:none;border:none;overflow:visible}
+#map .tix-camera.angled .tix-stop-name:before{display:none}
+.tix-camera.angled .tix-label-text{display:block;transform:rotate(var(--turn)) scale(var(--shrink),var(--stretch)) translateY(-53px);padding:5px 8px;background:white;color:#141414;border:1px solid #252525;border-radius:7px;box-shadow:0 2px 3px #0002}
+#map .tix-camera.angled .tix-route{stroke-width:9px}
+@media(prefers-reduced-motion:no-preference){.tix-camera.angled,.angled .tix-bus-body,.angled .tix-tube-img{transition:transform .22s ease-out}}
 </style><style id="tix-startup-css">
 /* Decorative splash: the existing app initializes underneath it. */
 #tixStartup{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#000;opacity:1;transition:opacity 140ms ease-out;overflow:hidden;touch-action:manipulation}
@@ -1947,6 +1959,7 @@ function tixRelief(img,coords){
 }
 function tixStreetMap(){
  const Tiles=L.GridLayer.extend({
+  _getTiledPixelBounds(center){const b=L.GridLayer.prototype._getTiledPixelBounds.call(this,center);if(this._map.getZoom()<16)return b;const d=b.getSize().multiplyBy(.15);return L.bounds(b.min.subtract(d),b.max.add(d))},
   createTile(coords,done){
    const tile=document.createElement('div'),img=new Image();
    img.alt='';img.crossOrigin='anonymous';
@@ -2019,10 +2032,11 @@ function tixMapLabels(){
  for(const m of Object.values(mk)){
   if(!m.fbStationRow)continue;
   const wanted=m===current&&z>=16;
-  if(!!m.tixNamed===wanted)continue;
+  if(!!m.tixNamed===wanted&&(!wanted||m.tixNamedTilt===!!oblique))continue;
+  m.tixNamedTilt=!!oblique;
   m.tixNamed=wanted;
   const title=displayStopName(m.fbStationRow[1]);
-  m.unbindTooltip().bindTooltip(esc(wanted?title.replace(/^Estação\s+Tubo\s+/i,''):title),{permanent:wanted,direction:'top',className:wanted?'tix-stop-name':'',offset:[0,wanted?-Math.ceil(m.fbSize*.32)-6:-8]});
+  m.unbindTooltip().bindTooltip('<span class="tix-label-text">'+esc(wanted?title.replace(/^Estação\s+Tubo\s+/i,''):title)+'</span>',{permanent:wanted,direction:wanted&&oblique?'center':'top',className:wanted?'tix-stop-name':'',offset:[0,wanted&&oblique?0:wanted?-Math.ceil(m.fbSize*.32)-6:-8]});
  }
 }
 let tixMeTimer=0;
@@ -2533,13 +2547,47 @@ function lineStationSprite(kind,size,heading){
  if(lineStationSprites.size>400)lineStationSprites.clear();
  lineStationSprites.set(key,result);return result;
 }
+// Side/rear camera: project the road tangent toward the upper right.
+let oblique=null,viewBearing=0;
+function streetPerspective(heading){
+ const {w,visible:h}=lineMapSpace();
+ if(!Number.isFinite(heading)||w<30||h<30)return;
+ // At 42 degrees of pitch a 52 degree bearing projects at 30 degrees.
+ const aim=heading-52;
+ const next=oblique?viewBearing+((aim-viewBearing)%360+540)%360-180:aim;
+ if(oblique&&oblique.w===w&&oblique.h===h&&Math.abs(next-viewBearing)<2)return;
+ const pane=map.getPane('mapPane');
+ let wrap=pane.parentElement;
+ if(!wrap.classList.contains('tix-camera')){
+  wrap=document.createElement('div');wrap.className='tix-camera';
+  pane.before(wrap);wrap.append(pane);
+ }
+ const scale=Math.min(2.7,Math.max(1.68,1.16*h/w+.65,.42*w/h+.98));
+ viewBearing=next;
+ oblique={wrap,w,h,scale};
+ wrap.style.transformOrigin=w/2+'px '+h/2+'px';
+ wrap.style.transform='translateY('+h*.04+'px) perspective('+Math.max(950,h*3.6)+'px) rotateX(42deg) scale('+scale+') rotate('+(-next)+'deg)';
+ wrap.style.setProperty('--turn',next+'deg');
+ wrap.style.setProperty('--shrink',1/scale);
+ wrap.style.setProperty('--stretch',1.345/scale);
+ wrap.classList.add('angled');
+ resizeLineMarkers();
+}
+function flatStreet(){
+ if(!oblique)return;
+ const {wrap}=oblique;
+ oblique=null;viewBearing=0;wrap.classList.remove('angled');
+ wrap.style.transform='';wrap.style.removeProperty('--turn');wrap.style.removeProperty('--shrink');wrap.style.removeProperty('--stretch');
+ resizeLineMarkers();
+}
 function lineStationIcon(kind,size,geo,row,zoom){
  if(!geo||!['tubo','prisma','chap'].includes(kind))return stopIcon(kind,size);
  const offset=lineStationOffset(geo,row[2],size,zoom,kind);
  // Conventional shelters keep the original isometric illustration (fixed diagonal),
  // while the marker's anchor positions it beside the road without altering the stop GPS.
  if(kind==='chap')return L.icon({iconUrl:STOP_ICON_ASSETS.chap,iconRetinaUrl:STOP_ICON_ASSETS.chap,iconSize:[size,size],iconAnchor:[size/2-offset.x,size/2-offset.y],popupAnchor:[offset.x,offset.y-size*.33],tooltipAnchor:[offset.x,offset.y-size*.20],className:'fb-stop-icon fb-stop-chap fb-stop-aligned'});
- const sprite=lineStationSprite(kind,size,geo.heading);if(!sprite)return stopIcon(kind,size);
+ const sprite=lineStationSprite(kind,size,geo.heading-viewBearing);if(!sprite)return stopIcon(kind,size);
+ if(oblique)return L.divIcon({className:'fb-stop-icon tix-glass',iconSize:[sprite.dim,sprite.dim],iconAnchor:[sprite.anchorX-offset.x,sprite.anchorY-offset.y],popupAnchor:[offset.x,offset.y-size*.33],tooltipAnchor:[offset.x,offset.y],html:'<img alt="" class="tix-tube-img" style="width:100%;height:100%;transform-origin:'+sprite.anchorX+'px '+sprite.anchorY+'px" src="'+sprite.url+'">'});
  return L.icon({iconUrl:sprite.url,iconSize:[sprite.dim,sprite.dim],iconAnchor:[sprite.anchorX-offset.x,sprite.anchorY-offset.y],popupAnchor:[offset.x,offset.y-size*.33],tooltipAnchor:[offset.x,offset.y-size*.20],className:'fb-stop-icon fb-stop-'+kind+' fb-stop-aligned'});
 }
 function alignLineStation(marker,row,traces){
@@ -2556,7 +2604,7 @@ function resizeLineMarkers(){
   if(!m.fbKind||!markers.hasLayer(m))continue;
   const sz=lineStopSize(m.fbKind,z);
   if(m.fbStationGeometry){
-   if(m.fbSize!==sz||m.fbStationZoom!==z){m.setIcon(lineStationIcon(m.fbKind,sz,m.fbStationGeometry,m.fbStationRow,z));m.fbSize=sz;m.fbStationZoom=z}
+   if(m.fbSize!==sz||m.fbStationZoom!==z||m.tixAngle!==viewBearing||m.tixTilt!==!!oblique){m.tixAngle=viewBearing;m.tixTilt=!!oblique;m.setIcon(lineStationIcon(m.fbKind,sz,m.fbStationGeometry,m.fbStationRow,z));m.fbSize=sz;m.fbStationZoom=z}
   }else if(m.fbSize!==sz){m.setIcon(stopIcon(m.fbKind,sz));m.fbSize=sz}
  }
 }
@@ -4065,11 +4113,13 @@ function estimatedBusPoint(plan,now){
 
 function liveBusIcon(v,col,ink,heading,zoom,line,direction=''){
  const scale=zoom>=19?2.25:zoom>=18?1.94:zoom>=17?1.57:zoom>=16?1.29:zoom>=15?1:zoom>=13?.86:.70;
- const sprite=liveBusSprite(liveBusModel(v.type,line,v.id,v.line),col,heading);
+ const sprite=liveBusSprite(liveBusModel(v.type,line,v.id,v.line),col,(heading-viewBearing+3600)%360);
  const badgeTop=22,bodyWidth=Math.round((sprite?.w||34)*scale),bodyHeight=Math.round((sprite?.h||25)*scale);
  const w=Math.max(35,bodyWidth),h=badgeTop+bodyHeight,bodyLeft=(w-bodyWidth)/2;
  const ax=sprite?bodyLeft+sprite.anchorX*scale:w/2,ay=sprite?badgeTop+sprite.anchorY*scale:h;
- return L.divIcon({className:'fb-live-bus fb-live-bus3d',html:'<b class="fb-bus3d-badge" style="background:'+esc(col)+';color:'+esc(ink)+'">'+esc(v.line)+'</b>'+(sprite?'<img class="fb-bus3d-model" title="'+esc((direction?'Sentido '+direction+' · ':'')+liveBusModelTitle(v,line))+'" style="left:'+bodyLeft+'px;top:'+badgeTop+'px;width:'+bodyWidth+'px;height:'+bodyHeight+'px" src="'+sprite.url+'" alt="" draggable="false">':''),iconSize:[w,h],iconAnchor:[ax,ay],popupAnchor:[w/2-ax,-ay]});
+ const vehicleScale=oblique?Math.min(1.67,Math.max(.94,Math.min(oblique.w*.40,oblique.h*.62)/Math.max(bodyHeight,bodyWidth)))/oblique.scale:1;
+ const body='<div class="tix-bus-body" style="position:absolute;inset:0;transform-origin:'+ax+'px '+ay+'px;--vehicle:'+vehicleScale+'">';
+ return L.divIcon({className:'fb-live-bus fb-live-bus3d',html:body+'<b class="fb-bus3d-badge" style="background:'+esc(col)+';color:'+esc(ink)+'">'+esc(v.line)+'</b>'+(sprite?'<img class="fb-bus3d-model" title="'+esc((direction?'Sentido '+direction+' · ':'')+liveBusModelTitle(v,line))+'" style="left:'+bodyLeft+'px;top:'+badgeTop+'px;width:'+bodyWidth+'px;height:'+bodyHeight+'px" src="'+sprite.url+'" alt="" draggable="false">':'')+'</div>',iconSize:[w,h],iconAnchor:[ax,ay],popupAnchor:[w/2-ax,-ay]});
 }
 function stopBusAnimation(rec){if(rec.anim){cancelAnimationFrame(rec.anim);rec.anim=0}}
 // The displayed bearing belongs to the displayed position, not to the zoom
@@ -4080,9 +4130,9 @@ function paintBusIcon(rec,heading=rec.visualHeading??rec.heading,zoom=map.getZoo
  rec.visualHeading=heading;
  // Most animation frames travel along the same bearing. Skip repeated
  // sprite/model lookups and DOM replacement until something actually changes.
- const visualKey=[v.type,bucket,zoom,col,ink,rec.direction,rec.title].join('|');
+ const visualKey=[viewBearing,!!oblique,v.type,bucket,zoom,col,ink,rec.direction,rec.title].join('|');
  if(rec.visualKey===visualKey)return;
- const key=[liveBusModel(v.type,cur.l,v.id,v.line),liveBusModelTitle(v,cur.l),bucket,zoom,col,ink,rec.direction].join('|');
+ const key=[viewBearing,!!oblique,liveBusModel(v.type,cur.l,v.id,v.line),liveBusModelTitle(v,cur.l),bucket,zoom,col,ink,rec.direction].join('|');
  rec.visualKey=visualKey;
  if(rec.iconKey===key)return;
  rec.marker.options.title=rec.title;
@@ -4540,6 +4590,7 @@ let arrivalMapApproachCache={feed:null,rows:new Map()},arrivalMapFocusedContext=
 function updateArrivalMapStatus(text=arrivalMapStatus){
  arrivalMapStatus=text;
  const visible=lineMapActive()&&!$('sheet').classList.contains('big');
+ if(!visible)streetReset();
  const el=$('fbArrivalMapStatus');
  if(el){if(el.textContent!==text)el.textContent=text;el.hidden=!text||!visible}
  const button=$('fbFollowBus');
@@ -4558,6 +4609,45 @@ function cancelArrivalMapFocus(){
 }
 function arrivalFocusPointerDown(){if(!arrivalFollow)cancelArrivalMapFocus()}
 function arrivalFocusTouchStart(e){if(e.touches?.length>1)cancelArrivalMapFocus()}
+let streetDrag=false,streetQueued=false;
+function streetReset(){
+ if(!oblique)return;
+ flatStreet();if(lineMapActive())tixMapLabels();
+ if(liveMapActive())for(const rec of liveBusMarkers.values())paintBusIcon(rec);
+}
+function streetView(rec){
+ if(!lineMapActive()||map.getZoom()<16||map.getContainer().querySelector('.leaflet-popup')||streetDrag||$('sheet').classList.contains('big')){streetReset();return}
+ const sp=lineMapSpace();
+ let focus=rec||liveBusMarkers.get(arrivalFollow?.id);
+ if(!focus){
+  let best=Math.min(sp.w,sp.visible)*.55;
+  for(const b of liveBusMarkers.values()){
+   const p=map.latLngToContainerPoint(b.marker.getLatLng());
+   const d=Math.hypot(p.x-sp.w/2,p.y-sp.visible/2);
+   if(d<best){best=d;focus=b}
+  }
+ }
+ const geo=mk[cur.stop]?.fbStationGeometry;
+ let heading=focus?.visualHeading??focus?.heading??geo?.heading;
+ if(!Number.isFinite(heading)){
+  const center=map.containerPointToLatLng([sp.w/2,sp.visible/2]);
+  heading=lineStationGeometry([null,null,center.lat,center.lng],Object.values(shapes[cur.l.COD]||{}))?.heading;
+ }
+ if(!Number.isFinite(heading)){streetReset();return}
+ const prev=oblique;
+ streetPerspective(heading);if(!prev&&oblique)tixMapLabels();
+ if(prev!==oblique)for(const b of liveBusMarkers.values())paintBusIcon(b);
+}
+function queueStreet(){
+ if(streetQueued)return;
+ streetQueued=true;requestAnimationFrame(()=>{streetQueued=false;if(!busMapZooming)streetView()});
+}
+function bindStreet(m){
+ m.on('dragstart zoomstart',()=>{streetDrag=true;streetReset()});
+ m.on('dragend zoomend',()=>{streetDrag=false;queueStreet()});
+ m.on('resize popupclose',queueStreet);
+ m.on('popupopen',streetReset);
+}
 function bindArrivalFocusControls(){
  if(!map||arrivalFocusMap===map)return;
  if(arrivalFocusMap){
@@ -4568,7 +4658,7 @@ function bindArrivalFocusControls(){
   old.removeEventListener('touchstart',arrivalFocusTouchStart);
   old.removeEventListener('wheel',cancelArrivalMapFocus);
  }
- arrivalFocusMap=map;map.on('dragstart',cancelArrivalMapFocus);map.on('dblclick',cancelArrivalMapFocus);
+ arrivalFocusMap=map;bindStreet(map);map.on('dragstart',cancelArrivalMapFocus);map.on('dblclick',cancelArrivalMapFocus);
  const panel=map.getContainer();
  panel.addEventListener('pointerdown',arrivalFocusPointerDown,{passive:true});
  panel.addEventListener('touchstart',arrivalFocusTouchStart,{passive:true});
@@ -4590,7 +4680,7 @@ function selectApproachingVehicle(target,fleet,now){
 }
 function startArrivalFollow(v,target){
  arrivalFollow={context:cur,line:v.line,id:v.id,targetKey:arrivalTargetKey(target),lastFrame:0};
- tixDrawArrows(liveBusMarkers.get(v.id));
+ streetView(liveBusMarkers.get(v.id));tixDrawArrows(liveBusMarkers.get(v.id));
  updateArrivalMapStatus('Acompanhando próximo ônibus · GPS URBS');
 }
 function followArrivalVehicleFrame(v,rec,force=false){
@@ -4600,6 +4690,7 @@ function followArrivalVehicleFrame(v,rec,force=false){
  const frame=performance.now(),dt=Math.min(80,Math.max(1,frame-(f.lastFrame||frame-16)));
  f.lastFrame=frame;
  const space=lineMapSpace();if(space.w<10||space.visible<10)return;
+ if(!oblique||busAngleDiff(rec.visualHeading,viewBearing+52)>2)streetView(rec);
  const p=map.latLngToContainerPoint(rec.marker.getLatLng());
  const dx=p.x-space.w/2,dy=p.y-space.visible/2;
  // No 18px dead zone or 450ms delay. During interpolation, ease in pixel
@@ -4610,7 +4701,7 @@ function followArrivalVehicleFrame(v,rec,force=false){
  if(x||y)map.panBy([x,y],{animate:false});
 }
 function syncArrivalFollow(){
- const f=arrivalFollow;if(!f||f.context!==cur||!liveMapActive()||arrivalFocusPanelBusy||$('sheet').classList.contains('big'))return;
+ const f=arrivalFollow;if(!f&&liveMapActive())queueStreet();if(!f||f.context!==cur||!liveMapActive()||arrivalFocusPanelBusy||$('sheet').classList.contains('big'))return;
  const now=Date.now(),target=arrivalFocusSelection();
  const fleet=validFeed(now)?feed.vehicles.filter(v=>v.line===f.line&&validVehicle(v,now)&&gpsVehicleOnRoute(v,shapes?.[f.line])):[];
  const v=selectApproachingVehicle(target,fleet,now);
@@ -4627,7 +4718,7 @@ function armArrivalMapFocus(){
  // The timeout starts once the map is visible, not while the timetable panel
  // is expanded and the passenger is choosing their boarding platform.
  arrivalMapFocus={context:cur,key:'',preview:'',mode:''};
- updateArrivalMapStatus('Buscando próximo ônibus');queueArrivalMapFocus();
+ updateArrivalMapStatus('Buscando próximo ônibus');queueArrivalMapFocus();queueStreet();
 }
 // The camera independently evaluates every served itinerary at the nearest
 // physical boarding point. Explicit stop/direction selection still wins.
