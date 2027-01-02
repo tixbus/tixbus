@@ -99,8 +99,10 @@
  #app.navDrive>header.tix-compact-head{display:none}
  #app>header.tix-compact-head:not(.tix-head-home){grid-template-areas:'menu brand actions';padding-bottom:5px}
  #app>header.tix-compact-head>h1{grid-area:brand;justify-self:center;display:grid;place-items:center;margin:0;flex:none;min-width:0}
- #app>header.tix-compact-head .home-logo{display:grid;place-items:center;width:62px;height:62px;max-width:none;padding:0;border-radius:15px}
- #app>header.tix-compact-head .tix-brand-tile{display:block;width:55px;height:55px;border-radius:13px;background:#101114 url('./tixbus-brand-2027.jpg') center center/166.5% 166.5% no-repeat;box-shadow:0 1px 4px #0002}
+ #app>header.tix-compact-head .home-logo{display:grid;place-items:center;width:68px;height:62px;max-width:none;padding:0;border-radius:0}
+ #app>header.tix-compact-head .tix-brand-tile{display:block;width:64px;height:58px;border-radius:0;background:transparent url('./tixbus-logo-2027.jpg') center/contain no-repeat;box-shadow:none}
+ [data-theme="dark"] #app>header.tix-compact-head .tix-brand-tile{mix-blend-mode:screen}
+ [data-theme="light"] #app>header.tix-compact-head .tix-brand-tile{filter:invert(1);mix-blend-mode:multiply}
  #app>header.tix-compact-head .tix-head-menu{grid-area:menu;justify-self:start}
  #app>header.tix-compact-head .tix-head-actions{grid-area:actions;justify-self:end;display:flex;align-items:center;justify-content:flex-end;gap:5px;min-width:0}
  #app>header.tix-compact-head .tix-head-btn{appearance:none;display:grid;place-items:center;width:42px;height:44px;flex:none;border:0;border-radius:12px;background:transparent;color:var(--fg);padding:0;cursor:pointer}
@@ -133,8 +135,7 @@
  `;
  document.head.append(style);
  const menuButton=button('tix-head-btn tix-head-menu','Abrir menu','menu');menuButton.setAttribute('aria-haspopup','dialog');menuButton.setAttribute('aria-controls','tixHeadMenu');
- const saved=button('tix-head-btn','Linhas favoritas','saved');saved.dataset.a='go';saved.dataset.v='Fav';
- const actions=document.createElement('div');actions.className='tix-head-actions';actions.append(saved,account);
+ const actions=document.createElement('div');actions.className='tix-head-actions';actions.append(account);
  const mark=document.createElement('span');mark.className='tix-brand-tile';mark.setAttribute('aria-hidden','true');logo.replaceChildren(mark);
  donate.dataset.tixLegacy='';theme.dataset.tixLegacy='';
  const menu=document.createElement('dialog');menu.id='tixHeadMenu';menu.setAttribute('aria-labelledby','tixHeadMenuTitle');
@@ -188,7 +189,7 @@
   if(urban.length)h.push('<h2 class="fb-search-group">Pontos · URBS</h2>'+urban.slice(0,placeLimit).map(urbanCard).join(''));
   if(metro.length)h.push('<h2 class="fb-search-group">Pontos · AMEP</h2>'+metro.slice(0,placeLimit).map(metroCard).join(''));
   if([stations,metStations,urban,metro].some(a=>a.length>placeLimit))h.push('<button type="button" class="act fb-load-more" data-a="tixMoreSearchPlaces">Mostrar mais pontos e estações</button>');
-  box.insertAdjacentHTML('beforeend',h.join(''));count.textContent=`${hits.length} linha${hits.length===1?'':'s'} · ${total} local${total===1?'':'is'}`;
+  box.insertAdjacentHTML('beforeend',h.join(''));count.textContent=`${hits.length} linha${hits.length===1?'':'s'} · ${total} ${total===1?'local':'locais'}`;
  }
  const originalRender=renderList;
  renderList=function(...args){const result=originalRender.apply(this,args);clearTimeout(pendingSearch);const query=line.value.trim();if(query!==lastQuery){lastQuery=query;placeLimit=12}if(query&&home.classList.contains('on'))pendingSearch=setTimeout(()=>{try{addLocations(query)}catch(e){console.warn('Busca de locais indisponível; as linhas continuam disponíveis.',e)}},150);return result};
@@ -199,5 +200,5 @@
  renderFav=function(...args){const result=originalFav.apply(this,args);reorderFavorites();return result};
  reorderFavorites();if(line.value.trim())renderList();
  // New visual identity on the web; keep installable PWA/Android assets intact.
- for(const link of document.querySelectorAll('link[rel="icon"],link[rel="shortcut icon"]')){link.removeAttribute('media');link.type='image/jpeg';link.removeAttribute('sizes');link.href='./tixbus-brand-2027.jpg'}
+ for(const link of document.querySelectorAll('link[rel="icon"],link[rel="shortcut icon"]')){link.removeAttribute('media');link.type='image/jpeg';link.removeAttribute('sizes');link.href='./tixbus-logo-2027.jpg'}
 })();
