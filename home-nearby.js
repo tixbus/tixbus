@@ -116,8 +116,8 @@
  #app>header.tix-compact-head .tix-head-search input.s[hidden]{display:none!important}
  #app>header.tix-compact-head .tix-head-search input.s::placeholder{color:var(--mut);opacity:1}
  #app>header.tix-compact-head .tix-head-search:focus-within{border-color:var(--ac);box-shadow:0 0 0 2px color-mix(in srgb,var(--ac) 15%,transparent)}
- #app>header.tix-compact-head .tix-mode{appearance:none;width:86px;flex:0 0 86px;margin:0;padding:0 17px 0 8px;height:29px;color:var(--fg);background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%238b9099' stroke-linecap='round' stroke-width='1.7'/%3E%3C/svg%3E") right 2px center/14px no-repeat;border:0;border-left:1px solid var(--bd);border-radius:0;font:650 12px system-ui;cursor:pointer}
- #app>header.tix-compact-head :is(.tix-head-btn,#fbAccountButton,.tix-mode):focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+ #app>header.tix-compact-head :is(.tix-head-btn,#fbAccountButton):focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+ .tix-point-result{display:block}.tix-point-top{display:flex;align-items:center;gap:9px;min-width:0}.tix-point-top b{display:block;overflow-wrap:anywhere;font-size:14px}.tix-point-top small{display:block;color:var(--mut);font-size:12px;margin-top:4px}.tix-point-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:var(--ch);color:var(--mut);flex:none}.tix-point-icon svg{width:22px;height:22px}.tix-point-lines{margin:9px 0 0;padding:0;gap:6px}.tix-point-lines .chip{font-size:12px}.tix-point-top .chip{flex:none;font-size:12px;padding:7px 10px}
  #tixHeadMenu{width:min(310px,calc(100vw - 30px));max-height:calc(100dvh - 40px);margin:max(12px,env(safe-area-inset-top)) auto auto max(12px,env(safe-area-inset-left));padding:10px;border:1px solid var(--bd);border-radius:20px;background:var(--card);color:var(--fg);box-shadow:0 14px 50px #0006}
  #tixHeadMenu::backdrop{background:#0007;backdrop-filter:blur(2px)}
  #tixHeadMenu .tix-menu-top{display:flex;align-items:center;justify-content:space-between;padding:3px 4px 7px 10px;border-bottom:1px solid var(--bd);margin-bottom:5px}
@@ -128,7 +128,7 @@
  #tixHeadMenu button svg{width:22px;height:22px;flex:none;color:var(--mut)}
  #tixHeadMenu .tix-menu-top button{width:38px;min-height:38px;padding:8px;justify-content:center}
  #tixHeadMenu .tix-menu-rule{height:1px;background:var(--bd);margin:5px 0}
- @media(max-width:360px){#app>header.tix-compact-head{padding-inline:10px;grid-template-columns:minmax(64px,1fr) auto minmax(88px,1fr);gap:0 4px}#app>header.tix-compact-head .tix-head-search{padding-inline:9px 6px;gap:5px}#app>header.tix-compact-head .tix-mode{width:76px;flex-basis:76px;font-size:11px}}
+ @media(max-width:360px){#app>header.tix-compact-head{padding-inline:10px;grid-template-columns:minmax(64px,1fr) auto minmax(88px,1fr);gap:0 4px}#app>header.tix-compact-head .tix-head-search{padding-inline:9px 6px;gap:5px}}
  @media(min-width:780px){#app>header.tix-compact-head.tix-head-home{grid-template-columns:60px 72px minmax(200px,650px) minmax(102px,1fr);grid-template-areas:'menu brand search actions';column-gap:14px;padding:6px 22px}#app>header.tix-compact-head .tix-head-search{margin:0}#app>header.tix-compact-head:not(.tix-head-home){padding:6px 22px}}
  `;
  document.head.append(style);
@@ -149,21 +149,55 @@
  menu.addEventListener('close',()=>{menuButton.setAttribute('aria-expanded','false')});
  menuButton.setAttribute('aria-expanded','false');menuButton.addEventListener('click',()=>{if(!menu.open){menu.showModal();menuButton.setAttribute('aria-expanded','true')}});
  document.body.append(menu);
+ /* One search: existing line engine renders immediately. Locations are appended
+    after the lines, using the existing stop indexes and the navigation actions. */
  const searchIcon=document.createElement('span');searchIcon.innerHTML=icon('search');
- const mode=document.createElement('select');mode.className='tix-mode';mode.setAttribute('aria-label','Tipo de busca');mode.innerHTML='<option value="lines">Linhas</option><option value="stations">Paradas</option>';
- line.placeholder='Buscar linha ou número';station.placeholder='Buscar terminal ou tubo';
- function swap(next,transfer=false){
-  const old=mode.value==='stations'?station:line,newInput=next==='stations'?station:line;
-  const previous=old.value;mode.value=next;line.hidden=next==='stations';station.hidden=next!=='stations';
-  if(transfer&&old!==newInput){old.value='';newInput.value=previous;newInput.dispatchEvent(new Event('input',{bubbles:true}));newInput.focus({preventScroll:true})}
- }
- let currentMode=station.value.trim()?'stations':'lines';
- mode.addEventListener('change',()=>{const next=mode.value;mode.value=currentMode;swap(next,true);currentMode=next});
- function sync(){const next=station.value.trim()?'stations':line.value.trim()?'lines':currentMode;currentMode=next;swap(next);header.classList.toggle('tix-head-home',home.classList.contains('on'))}
- for(const input of [line,station])input.addEventListener('input',()=>{currentMode=input===station?'stations':'lines';swap(currentMode)});
- document.getElementById('chips')?.addEventListener('click',()=>{currentMode='lines';swap(currentMode)});
- search.classList.add('tix-head-search');search.prepend(searchIcon.firstElementChild);search.append(mode);header.append(menuButton,actions,search);header.classList.add('tix-compact-head');sync();
+ line.placeholder='Buscar linha, ponto ou estação';line.setAttribute('aria-label','Buscar linha, ponto, terminal ou estação');
+ if(station.value.trim()&&!line.value.trim())line.value=station.value;station.value='';station.hidden=true;
+ function sync(){header.classList.toggle('tix-head-home',home.classList.contains('on'))}
+ search.classList.add('tix-head-search');search.prepend(searchIcon.firstElementChild);header.append(menuButton,actions,search);header.classList.add('tix-compact-head');sync();
  new MutationObserver(sync).observe(home,{attributes:true,attributeFilter:['class']});
+ let placeLimit=12,lastQuery='',pendingSearch=0,urbanSource=null,urbanIndex=[];
+ const norm=v=>lineSearchNorm(v),rank=(n,q)=>n===q?0:n.startsWith(q)?1:2;
+ function urbanPoints(q,tokens){
+  if(!Array.isArray(allStops))return [];
+  if(urbanSource!==allStops||urbanIndex.length===0&&allStops.length){urbanSource=allStops;urbanIndex=allStops.filter(s=>s.id!=null&&s.name&&!['terminal','tubo','prisma'].includes(stopKind(s))).map(s=>({s,n:norm(displayStopName(s.name)),hay:norm('ponto '+s.id+' '+displayStopName(s.name))}))}
+  return urbanIndex.filter(({s,hay})=>/^\d+$/.test(q)?String(s.id)===q:tokens.every(t=>hay.includes(t))).sort((a,b)=>rank(a.n,q)-rank(b.n,q)||a.n.localeCompare(b.n,'pt-BR',{numeric:true}));
+ }
+ function metroPoints(q,tokens){
+  if(/^\d+$/.test(q))return [];
+  return amepIndex().filter(x=>x.n&&!/^(terminal|esta[çc][ãa]o|tubo)\b/i.test(x.n)).map(s=>({s,n:norm(s.n)})).filter(({n})=>tokens.every(t=>('ponto '+n).includes(t))).sort((a,b)=>rank(a.n,q)-rank(b.n,q)||a.n.localeCompare(b.n,'pt-BR',{numeric:true}));
+ }
+ function urbanCard({s}){
+  const codes=[...(s.lines||[])].filter(code=>byCod[code]).slice(0,8);
+  return `<div class="card tix-point-result"><div class="tix-point-top"><span class="tix-point-icon">${icon('pin')}</span><div class="i"><b>${esc(displayStopName(s.name))}</b><small>Ponto ${esc(String(s.id))} · URBS</small></div><button type="button" class="chip" data-a="see" data-v="${esc(String(s.id))}">Mapa</button></div>${codes.length?`<div class="chips tix-point-lines">${codes.map(code=>`<button type="button" class="chip" data-a="line" data-v="${esc(code)}" data-s="${esc(String(s.id))}"><b style="color:${lc(byCod[code])}">${esc(byCod[code].AMEP_CODE||code)}</b> ${esc(byCod[code].NOME)}</button>`).join('')}</div>`:''}</div>`;
+ }
+ function metroCard({s}){
+  const links=[...s.links.values()].filter(([code,,trip,id])=>byCod[code]&&trip&&id).slice(0,8);
+  return `<div class="card tix-point-result"><div class="tix-point-top"><span class="tix-point-icon">${icon('pin')}</span><div class="i"><b>${esc(s.n)}</b><small>Ponto · AMEP</small></div>${links.length?`<button type="button" class="chip" data-a="amepNearMap" data-v="${esc([links[0][0],links[0][2],links[0][3]].join('|'))}">Mapa</button>`:''}</div>${links.length?`<div class="chips tix-point-lines">${links.map(([c,,trip,id])=>`<button type="button" class="chip" data-a="amepNearOpen" data-v="${esc([c,trip,id].join('|'))}"><b style="color:${lc(byCod[c])}">${esc(byCod[c].AMEP_CODE||c)}</b> ${esc(byCod[c].NOME)}</button>`).join('')}</div>`:''}</div>`;
+ }
+ function addLocations(query){
+  if(!home.classList.contains('on')||line.value.trim()!==query||!Array.isArray(lines))return;
+  const q=norm(query);if(q.length<2)return;const tokens=q.split(' '),box=document.getElementById('list'),count=document.getElementById('lineCount');
+  if(!box||!count)return;
+  const hits=matchingLines(query),stations=matchingStations(query),metStations=matchingAmepStations(query),urban=urbanPoints(q,tokens),metro=metroPoints(q,tokens);
+  const total=stations.length+metStations.length+urban.length+metro.length;if(!total)return;
+  if(!hits.length)box.replaceChildren();else box.insertAdjacentHTML('afterbegin','<h2 class="fb-search-group">Linhas de ônibus</h2>');
+  const h=[];if(stations.length){prepareStationSearchIcons();h.push('<h2 class="fb-search-group">Estações e terminais · URBS</h2>'+stations.slice(0,placeLimit).map(stationResultCard).join(''))}
+  if(metStations.length)h.push(amepStationSearch(metStations,placeLimit));
+  if(urban.length)h.push('<h2 class="fb-search-group">Pontos · URBS</h2>'+urban.slice(0,placeLimit).map(urbanCard).join(''));
+  if(metro.length)h.push('<h2 class="fb-search-group">Pontos · AMEP</h2>'+metro.slice(0,placeLimit).map(metroCard).join(''));
+  if([stations,metStations,urban,metro].some(a=>a.length>placeLimit))h.push('<button type="button" class="act fb-load-more" data-a="tixMoreSearchPlaces">Mostrar mais pontos e estações</button>');
+  box.insertAdjacentHTML('beforeend',h.join(''));count.textContent=`${hits.length} linha${hits.length===1?'':'s'} · ${total} local${total===1?'':'is'}`;
+ }
+ const originalRender=renderList;
+ renderList=function(...args){const result=originalRender.apply(this,args);clearTimeout(pendingSearch);const query=line.value.trim();if(query!==lastQuery){lastQuery=query;placeLimit=12}if(query&&home.classList.contains('on'))pendingSearch=setTimeout(()=>{try{addLocations(query)}catch(e){console.warn('Busca de locais indisponível; as linhas continuam disponíveis.',e)}},150);return result};
+ act.tixMoreSearchPlaces=()=>{placeLimit+=12;renderList()};
+ // Reorder actual rendered favourite cards: no change to storage or click handlers.
+ const originalFav=renderFav;
+ function reorderFavorites(){const box=document.getElementById('favBox');if(!box)return;const nodes=[...box.children],p=nodes.findIndex(n=>n.matches('h2')&&n.textContent.trim()==='Pontos fixados'),l=nodes.findIndex(n=>n.matches('h2')&&n.textContent.trim()==='Linhas favoritas');if(p>=0&&l>p)for(const n of nodes.slice(p,l))box.append(n)}
+ renderFav=function(...args){const result=originalFav.apply(this,args);reorderFavorites();return result};
+ reorderFavorites();if(line.value.trim())renderList();
  // New visual identity on the web; keep installable PWA/Android assets intact.
  for(const link of document.querySelectorAll('link[rel="icon"],link[rel="shortcut icon"]')){link.removeAttribute('media');link.type='image/jpeg';link.removeAttribute('sizes');link.href='./tixbus-brand-2027.jpg'}
 })();
